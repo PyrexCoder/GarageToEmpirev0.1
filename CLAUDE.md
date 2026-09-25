@@ -149,6 +149,33 @@ Event state is kept in `data.events` so `Economy.lua` and the UI can read it.
 **Purchases:** client `Purchases.lua` opens Roblox prompts (ids of 0 show "isn't set up yet"). `GamepassService` caches ownership on join and live-updates. `DevProductService.ProcessReceipt` is the only handler: grants, remembers the PurchaseId in `data.receipts` (last 50), saves, and returns PurchaseGranted only if the save succeeded. Gamepasses: DoubleCash (×2 revenue), AutoRestock, PremiumAdReach (ad level 3), PremiumDecor, VIPHQSkin (no effect yet). Dev products: InstantRestock, AdBoost24h, RebirthSkip, PremiumDecor set, credit packs. All ids are placeholders in `Constants.lua` — replace before publish.
 **UI:** Ops Computer → **Store** tab (Credits + daily streak, credit packs, loans, sign styles with preview, premium decor, gamepasses, boosts); Inventory tab "⚡ Now · N Credits"; Stats card shows Credits and loan left. Studio dev: +100 Credits, Toggle passes, Next day.
 
+## Phase 3.5 — Own brand, not dropshipping (designed, awaiting confirmation — not built)
+Goal: stay clearly apart from Dropshipping Tycoon. Packing stays automatic (no manual box carrying). AutoRestock gamepass and Buyer staff stay the automated restock path.
+
+**Own-brand products (Product Launch).** Pick a product type (ProductCatalog types unchanged) → pick quality → name it (≤24 chars, TextService-filtered, rejected on failure). `data.inventory[skuId].quality` ("Budget" | "Standard" | "Premium") and `.customName`; the name shows in order toasts, reviews, shelf labels.
+| Quality | Restock cost | Sell price | Star odds | Review followers |
+|---|---|---|---|---|
+| Budget | 0.7× | 0.75× | shifted down | 1× |
+| Standard | 1× | 1× | base | 1× |
+| Premium | 1.5× | 1.5× | shifted up | 1.5× |
+Changing quality later costs 50% of the product's unlock cost (relaunch fee); stock already on hand keeps selling at its old quality until gone (stock tracked per quality batch).
+
+**Customer stars.** Every order gets a customer rating 1–5★. Base weights 1★ 30%, 2★ 30%, 3★ 25%, 4★ 10%, 5★ 5%; more followers and Premium shift weight toward 4–5★, Budget toward 1★; Founder Perks can add 5★ odds. Order total × star multiplier: 1★ 0.8, 2★ 0.9, 3★ 1.0, 4★ 1.25, 5★ 1.5. Accepting a 4–5★ order leaves a review (Brand Feed) that adds followers (×1.5 for Premium). Declining has no penalty except Rush (−2% followers); Return orders lose their decline penalty. CustomerService auto-accepts only 3★+ Normal orders.
+
+**Phone apps.** Home screen = **Brand Feed**: follower count, recent reviews, creator outcomes. Apps: **Storefront** (order queue), **DMs** (creator offers), **Retail** (T3+).
+
+**Retail Placement (replaces WholesaleDeal, T3+).** A store offers to carry one SKU for 10 min. Accepting gives that SKU passive sales at 0.5× its sell rate on top of online sales, from your stock, with the store keeping 30%. If the SKU gets bad reputation during the contract, the store drops it and you lose 5% followers. WholesaleDeal, `inventory.reserved` and the Dock pallet are removed.
+
+**Hiring at Desks.** An empty Desk has a ProximityPrompt "Post Job": pick a role, see 3 random candidates (name, speed 0.8–1.2× effect, wage scaled to speed), hire one; reroll for a small fee. Staff sit at their Desk. An occupied Desk's prompt fires them. `data.staff` becomes per-desk hires (`{ deskUid, role, name, speed, wage }`).
+
+**Restock at Shelves.** Each Shelf has a ProximityPrompt "Restock [product name]" (full/partial restock, instant delivery with Credits).
+
+**Ops Computer** keeps only **Analytics** and **Ads**. Phone keeps Storefront, DMs, Retail and Brand Feed.
+
+**Save Layout / Rebuild.** Placed items and tile levels are saved per tier (`data.savedLayouts[tier]`). After Sell the Brand, a "Rebuild Layout" button re-buys and places everything you can afford, in the saved order.
+
+**Founder Perks.** Each Sell the Brand offers 3 random perks; pick 1. Perks stack across rebirths and persist (`data.perks`). Examples: +10% creator success, +1 free Shelf in the starter kit, −3s van cycle, +5% 5★ customer odds.
+
 ## Style
 Clean, bright, modern startup/e-commerce dashboard. Not cartoonish.
 - All panels use `src/client/UI/Theme.lua` (colours, fonts, `Card`, `Label`, `Button`, `Bar`, `Stack`/`Row`). Don't hard-code colours or fonts in panels.

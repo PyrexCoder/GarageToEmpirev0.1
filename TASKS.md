@@ -227,6 +227,37 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [ ] VIPHQSkin: decide what it changes (listed, no effect yet)
 - [ ] Verify in Studio
 
+## Phase 3.5 — Own brand, not dropshipping (designed — awaiting confirmation, not built)
+Packing stays automatic; AutoRestock gamepass and Buyer staff stay the automated restock path.
+### Own-brand products (Product Launch)
+- [ ] Launch flow: product type → quality (Budget / Standard / Premium) → name (≤24 chars, TextService-filtered)
+- [ ] `inventory[skuId].quality`, `.customName`; name in order toasts, reviews, shelf labels
+- [ ] Budget: restock 0.7×, price 0.75×, star odds down · Premium: restock 1.5×, price 1.5×, star odds up, reviews 1.5× followers
+- [ ] Change quality later for 50% of unlock cost; existing stock sells at its old quality until gone
+### Customer stars
+- [ ] Each order rolls 1–5★ (1★ 30%, 2★ 30%, 3★ 25%, 4★ 10%, 5★ 5%; better with followers / Premium / perks)
+- [ ] Total × 0.8 / 0.9 / 1.0 / 1.25 / 1.5 by stars; accepted 4–5★ orders leave a review that adds followers
+- [ ] Declining: no penalty except Rush; remove the Return decline penalty
+- [ ] CustomerService auto-accepts only 3★+ Normal orders
+### Phone
+- [ ] Home = Brand Feed (followers, recent reviews, creator outcomes); apps Storefront (orders), DMs (creator offers), Retail (T3+)
+### Retail Placement (replaces WholesaleDeal)
+- [ ] T3+: a store offers to carry one SKU for 10 min; passive sales 0.5× its sell rate from your stock, store keeps 30%
+- [ ] Bad reputation on that SKU during the contract → store drops it, −5% followers
+- [ ] Remove WholesaleDeal, `inventory.reserved` and the Dock pallet
+### Hiring at Desks
+- [ ] Empty Desk ProximityPrompt "Post Job" → pick role → 3 candidates (name, speed 0.8–1.2×, wage scaled) → hire; reroll for a small fee
+- [ ] Staff sit at their Desk; occupied Desk prompt fires them; staff stored per desk
+### Restock at Shelves
+- [ ] Shelf ProximityPrompt "Restock [product name]" (full/partial, instant delivery with Credits)
+### Ops Computer / Phone split
+- [ ] Ops Computer keeps only Analytics and Ads
+### Save Layout / Rebuild
+- [ ] Save placed items + tile levels per tier; after Sell the Brand, "Rebuild Layout" re-buys and places what you can afford, in order
+### Founder Perks
+- [ ] On Sell the Brand pick 1 of 3 random perks; perks stack across rebirths and persist
+- [ ] Verify in Studio
+
 ## Phase 4 — UI Polish
 - [x] Ad levels (0–3, level 3 locked without gamepass) — Ops Computer → Ads
 - [x] InventoryPanel with restock buttons + incoming timer (done in Phase 1)
