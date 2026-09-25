@@ -148,7 +148,7 @@ function Economy.MoveRequirements(data)
 		rating = rating,
 		ratingOk = rating >= Constants.MOVE_RATING_REQUIRED,
 		cost = cost,
-		cashOk = data.cash >= cost,
+		cashOk = Economy.CanInvest(data, cost),
 	}
 	req.ready = req.revenueOk and req.ratingOk and req.cashOk
 	return req
@@ -166,6 +166,25 @@ function Economy.CheapestRestock(data)
 		end
 	end
 	return bestId, bestCost
+end
+
+-- Cash kept back for restocking: investments (tiles, stations, decor, launches,
+-- moving) can't take cash below the cheapest restock of an owned product.
+-- Restocks, ads and wages are not limited by it.
+function Economy.RestockReserve(data)
+	local _, cost = Economy.CheapestRestock(data)
+	return if cost == math.huge then 0 else cost
+end
+
+function Economy.SpendableCash(data)
+	return math.max(0, data.cash - Economy.RestockReserve(data))
+end
+
+-- ok, errorCode for an investment of `cost`
+function Economy.CanInvest(data, cost)
+	if data.cash < cost then return false, "insufficient_funds" end
+	if cost > 0 and data.cash - cost < Economy.RestockReserve(data) then return false, "restock_reserve" end
+	return true
 end
 
 -- Returns the skuId that gets a free emergency restock when the player can't

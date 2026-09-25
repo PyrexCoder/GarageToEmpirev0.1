@@ -6,6 +6,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local ERROR_TEXT = {
 	insufficient_funds = "Not enough cash",
+	restock_reserve = "You need to keep enough cash for a restock",
 	tier_locked = "Upgrade your facility to unlock this product",
 	no_slots = "No free Shelf — place another Shelf in Build mode",
 	invalid_item = "That item doesn't exist",

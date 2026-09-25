@@ -540,13 +540,6 @@ local function itemUnderMouse()
 	return nil
 end
 
--- True if spending `cost` would leave less than the cheapest restock
-local function leavesTooLittle(data, cost)
-	if cost <= 0 then return false end
-	local _, cheapest = Economy.CheapestRestock(data)
-	return cheapest ~= math.huge and data.cash - cost < cheapest
-end
-
 -- Per-frame preview ------------------------------------------------------------
 local hoverCell = nil -- { key, valid }
 
@@ -580,7 +573,7 @@ RunService.RenderStepped:Connect(function()
 		end
 		local key = Grid.Key(cx, cz)
 		local level = data.tiles[key] or 0
-		local text, valid, warn
+		local text, valid
 		if tool == "sellTiles" then
 			if level <= 1 then
 				text, valid = if level == 1 then "Concrete can't be sold" else "Not bought", false
@@ -592,14 +585,18 @@ RunService.RenderStepped:Connect(function()
 			text, valid = "Polished (max)", false
 		else
 			local cost = BuildRules.TileCost(tier, level + 1)
-			valid = data.cash >= cost
-			warn = valid and leavesTooLittle(data, cost)
+			local payErr
+			valid, payErr = Economy.CanInvest(data, cost)
 			text = ("%s %s %s"):format(if level == 0 then "Buy" else "Upgrade to", TILE_NAMES[level + 1], Format.Money(cost))
-			if warn then text ..= " · leaves too little to restock" end
+			if payErr == "restock_reserve" then
+				text ..= (" · keeping %s for restocks"):format(Format.Money(Economy.RestockReserve(data)))
+			elseif payErr then
+				text ..= " · not enough cash"
+			end
 		end
 		ghost.Size = Vector3.new(Grid.CELL - 0.1, 0.5, Grid.CELL - 0.1)
 		ghost.CFrame = Grid.FootprintCFrame(buildArea, tier, { 1, 1 }, cx, cz, 0) * CFrame.new(0, 0.3, 0)
-		ghost.Color = if not valid then COLORS.Invalid elseif warn then Theme.Colors.Warning else COLORS.Valid
+		ghost.Color = if valid then COLORS.Valid else COLORS.Invalid
 		ghost.Parent = workspace
 		cursorLabel.Text = text
 		cursorLabel.Visible = true
@@ -618,14 +615,11 @@ RunService.RenderStepped:Connect(function()
 	local key = Grid.Key(ax, az)
 	local ok, err = BuildRules.CanPlace(data, selectedId, key, rotation, movingUid)
 	local text
-	local warn = false
 	if tool == "place" then
 		local stored = BuildRules.StoredEntry(data, selectedId)
 		local cost = if stored then 0 else BuildRules.ItemCost(data, selectedId)
-		if ok and cost > data.cash then ok, err = false, "insufficient_funds" end
-		warn = ok and leavesTooLittle(data, cost)
+		if ok and cost > 0 then ok, err = Economy.CanInvest(data, cost) end
 		text = def.name .. " · " .. (if stored then "Free (storage)" else Format.Money(cost))
-		if warn then text ..= " · leaves too little to restock" end
 	else
 		text = "Move " .. def.name
 	end
@@ -635,6 +629,7 @@ RunService.RenderStepped:Connect(function()
 			tile_not_bought = "buy the floor first",
 			cell_occupied = "space taken",
 			insufficient_funds = "not enough cash",
+			restock_reserve = ("keeping %s for restocks"):format(Format.Money(Economy.RestockReserve(data))),
 		})[err] or "can't place")
 	end
 
@@ -642,7 +637,7 @@ RunService.RenderStepped:Connect(function()
 	local height = math.max(def.height, 0.5)
 	ghost.Size = Vector3.new(def.footprint[1] * Grid.CELL - 0.3, height, def.footprint[2] * Grid.CELL - 0.3)
 	ghost.CFrame = cf * CFrame.new(0, height / 2, 0)
-	ghost.Color = if not ok then COLORS.Invalid elseif warn then Theme.Colors.Warning else COLORS.Valid
+	ghost.Color = if ok then COLORS.Valid else COLORS.Invalid
 	ghost.Parent = workspace
 	cursorLabel.Text = text
 	cursorLabel.Visible = true

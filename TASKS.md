@@ -102,10 +102,11 @@
 ### Soft-lock fixes (playtest feedback)
 - [x] `SellTileUpgrade`: refund 50% of an epoxy/polished upgrade ("Sell upgrades" tool in the Floor tab); concrete can't be sold
 - [x] Emergency restock: fully stuck players get their cheapest restock free
-- [x] Build preview warns (orange) when a purchase would leave too little cash to restock
+- [x] Restock reserve replaces the warning: tiles, stations, decor, launches and moving can't take cash below the cheapest restock; Stats card shows spendable cash
 - [ ] Phase 4: small-screen / mobile scaling
 
 ## Later
+- [ ] Loans unlocked with a second (premium) currency — design proposed, awaiting decisions
 - [ ] Expand `ProductCatalog` to ~15 SKUs (2–4 per tier) so Tier 4 shelves stay useful
 
 ## Phase 2.5 — Economy Depth (after Progression, before Monetization)

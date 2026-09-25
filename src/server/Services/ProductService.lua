@@ -21,7 +21,8 @@ function ProductService.BuySKU(player, skuId)
 	if data.ownedSKUs[skuId] then return false, "already_owned" end
 	-- Product slots come from placed Shelves (Economy.Layout)
 	if countOwned(data) >= Economy.SkuSlots(data) then return false, "no_slots" end
-	if data.cash < sku.unlockCost then return false, "insufficient_funds" end
+	local canPay, payErr = Economy.CanInvest(data, sku.unlockCost)
+	if not canPay then return false, payErr end
 
 	data.cash -= sku.unlockCost
 	data.ownedSKUs[skuId] = true

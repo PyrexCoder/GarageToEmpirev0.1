@@ -58,18 +58,20 @@ local popLabel = Theme.Label(cashRow, "", "Title", {
 	Size = UDim2.new(1, 0, 1, 0),
 })
 
-local pendingLeft, pendingRight = splitRow(stats, 3, "Body", "Caption")
+-- What can be spent on tiles/stations/launches; the rest is kept for a restock
+local reserveLabel = Theme.Label(stats, "", "Caption", { LayoutOrder = 3 })
+local pendingLeft, pendingRight = splitRow(stats, 4, "Body", "Caption")
 local _, payoutFill = Theme.Bar(stats, 6, C.Success)
-payoutFill.Parent.LayoutOrder = 4
+payoutFill.Parent.LayoutOrder = 5
 
 local shipBtn = Theme.Button(stats, "", "Secondary", UDim2.new(1, 0, 0, 30))
-shipBtn.LayoutOrder = 5
+shipBtn.LayoutOrder = 6
 shipBtn.TextSize = 13
 shipBtn.Activated:Connect(function()
 	Remotes.ShipNow:FireServer()
 end)
 
-local incomeLeft, followersRight = splitRow(stats, 6, "Body", "Caption")
+local incomeLeft, followersRight = splitRow(stats, 7, "Body", "Caption")
 
 -- Facility card ----------------------------------------------------------------
 local facility = Theme.Card(column, UDim.new(1, 0))
@@ -207,6 +209,10 @@ local function render(data)
 		cashLabel.Text = Format.Money(data.cash)
 	end
 
+	local reserve = Economy.RestockReserve(data)
+	reserveLabel.Visible = reserve > 0
+	reserveLabel.Text = ("Spendable %s  ·  %s kept for restocks"):format(Format.Money(Economy.SpendableCash(data)), Format.Money(reserve))
+
 	local net = netRate(data, workspace:GetServerTimeNow())
 	incomeLeft.Text = (net >= 0 and "+" or "") .. Format.Rate(net)
 	incomeLeft.TextColor3 = if net >= 0 then C.Success else C.Danger
@@ -231,7 +237,7 @@ local function render(data)
 		nextLabel.Text = "TO MOVE TO " .. string.upper(nextName)
 		requirement(reqLabels[1], req.revenueOk, ("Revenue %s / %s"):format(Format.Money(data.stats.totalRevenue), Format.Money(req.threshold)))
 		requirement(reqLabels[2], req.ratingOk, ("Rating %d%% / %d%%"):format(math.floor(req.rating * 100), Constants.MOVE_RATING_REQUIRED * 100))
-		requirement(reqLabels[3], req.cashOk, ("Cash %s / %s"):format(Format.Money(data.cash), Format.Money(req.cost)))
+		requirement(reqLabels[3], req.cashOk, ("Cash %s / %s + %s reserve"):format(Format.Money(data.cash), Format.Money(req.cost), Format.Money(reserve)))
 		moveBtn.Text = ("Move to %s  ·  %s"):format(nextName, Format.Money(req.cost))
 	end
 	rebirthBtn.Visible = data.stats.totalRevenue >= Constants.REBIRTH_REVENUE_THRESHOLD

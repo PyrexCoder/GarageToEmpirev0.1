@@ -370,7 +370,7 @@ local function render(data)
 				-- Relaunching a product you've sold before comes with no starting stock
 				local verb = if data.launchedSKUs and data.launchedSKUs[skuId] then "Relaunch" else "Launch"
 				shop.Button.Text = if sku.unlockCost == 0 then verb .. " · Free" else ("%s · %s"):format(verb, Format.Money(sku.unlockCost))
-				canBuy = data.cash >= sku.unlockCost
+				canBuy = Economy.CanInvest(data, sku.unlockCost)
 			end
 			shop.Button.BackgroundColor3 = if canBuy then COLORS.Primary else COLORS.Disabled
 		end

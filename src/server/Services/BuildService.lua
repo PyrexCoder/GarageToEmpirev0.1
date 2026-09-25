@@ -77,7 +77,8 @@ function BuildService.BuyTile(player, cellKey)
 	if not x or not Grid.InBounds(data.facilityTier, x, z) then return false, "invalid_cell" end
 	if (data.tiles[cellKey] or 0) >= 1 then return false, "already_bought" end
 	local cost = BuildRules.TileCost(data.facilityTier, 1)
-	if data.cash < cost then return false, "insufficient_funds" end
+	local canPay, payErr = Economy.CanInvest(data, cost)
+	if not canPay then return false, payErr end
 	data.cash -= cost
 	data.tiles[cellKey] = 1
 	data.layoutVersion += 1
@@ -95,7 +96,8 @@ function BuildService.UpgradeTile(player, cellKey)
 	if level < 1 then return false, "tile_not_bought" end
 	if level >= Constants.MAX_TILE_LEVEL then return false, "max_level" end
 	local cost = BuildRules.TileCost(data.facilityTier, level + 1)
-	if data.cash < cost then return false, "insufficient_funds" end
+	local canPay, payErr = Economy.CanInvest(data, cost)
+	if not canPay then return false, payErr end
 	data.cash -= cost
 	data.tiles[cellKey] = level + 1
 	data.layoutVersion += 1
@@ -139,7 +141,8 @@ function BuildService.PlaceItem(player, itemId, cellKey, rotation)
 		local def = BuildRules.Item(itemId)
 		if def.max and BuildRules.OwnedCount(data, itemId) >= def.max then return false, "max_owned" end
 		local cost = BuildRules.ItemCost(data, itemId)
-		if data.cash < cost then return false, "insufficient_funds" end
+		local canPay, payErr = Economy.CanInvest(data, cost)
+		if not canPay then return false, payErr end
 		data.cash -= cost
 		entry = { uid = newUid(data), itemId = itemId, paid = cost }
 	end
@@ -185,7 +188,7 @@ function BuildService.MoveFacility(player, skipRequirements)
 	if not skipRequirements then
 		if not req.revenueOk then return false, "revenue_too_low" end
 		if not req.ratingOk then return false, "rating_too_low" end
-		if not req.cashOk then return false, "insufficient_funds" end
+		if not req.cashOk then return false, select(2, Economy.CanInvest(data, req.cost)) end
 		data.cash -= req.cost
 	end
 
