@@ -20,6 +20,7 @@ local COLORS = {
 	Success = Color3.fromRGB(22, 163, 74),
 	Disabled = Color3.fromRGB(200, 204, 212),
 	Warning = Color3.fromRGB(220, 38, 38),
+	LowStock = Color3.fromRGB(234, 88, 12),
 }
 
 -- Catalog in display order: by tier, then price
@@ -291,8 +292,17 @@ local function render(data)
 			row.Stock.TextColor3 = if inv.stock == 0 then COLORS.Warning else COLORS.Text
 			row.Ad.Text = if inv.adSpendLevel == 0
 				then "Ads off"
+				elseif inv.stock == 0 then ("Ads Lv%d · paused"):format(inv.adSpendLevel)
 				else ("Ads Lv%d · -%s"):format(inv.adSpendLevel, Format.Rate(Economy.AdCostPerSecond(sku, inv.adSpendLevel)))
-			row.Restock.BackgroundColor3 = if data.cash >= sku.restockCost then COLORS.Success else COLORS.Disabled
+
+			-- Orange when it will sell out soon and nothing is on the way
+			local lowStock = inv.incoming == 0 and Economy.SecondsOfStock(sku, inv, data, now) <= Constants.LOW_STOCK_SECONDS
+			if lowStock and inv.stock > 0 then
+				row.Stock.TextColor3 = COLORS.LowStock
+			end
+			row.Restock.BackgroundColor3 = if data.cash < sku.restockCost then COLORS.Disabled
+				elseif lowStock then COLORS.LowStock
+				else COLORS.Success
 		end
 
 		local shop = shopRows[skuId]

@@ -21,15 +21,15 @@ function AdSpendService.SetLevel(player, skuId, level)
 	return true
 end
 
--- Runs before ProductService.Tick
+-- Runs before ProductService.Tick. Ads are paused (not charged) while a SKU is out of stock.
 function AdSpendService.Tick(player, dt)
 	local data = DataService.Get(player)
 	if not data then return end
 	for skuId, inv in pairs(data.inventory) do
-		if inv.adSpendLevel > 0 then
-			local sku = ProductCatalog[skuId]
-			if sku then
-				local cost = Economy.AdCostPerSecond(sku, inv.adSpendLevel) * dt
+		local sku = ProductCatalog[skuId]
+		if sku then
+			local cost = Economy.ActiveAdCostPerSecond(sku, inv) * dt
+			if cost > 0 then
 				data.cash = math.max(0, data.cash - cost)
 			end
 		end

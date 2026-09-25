@@ -34,6 +34,34 @@ Every `SELL_TICK_SECONDS` (5s) per player, in this order: `InventoryService.Tick
 
 Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not `task.delay`), so they survive leaving. `InventoryService.Reconcile` runs once after load.
 
+## Economy rules
+- All rate math (sell rate, revenue/sec, ad cost, multipliers) lives in `src/shared/Economy.lua`. Server uses it for payouts, client for display, so shown $/sec always matches.
+- Ads are only charged while a SKU has stock.
+- New players and rebirths start with `Constants.STARTER_SKUS` (Basic Tee, Phone Case), ads off.
+- Studio-only dev tools: `DevService` + `DevPanel` (AddCash, NextTier, DeliverNow, ResetSave), gated by `RunService:IsStudio()`.
+
+## Phase 2.5 design (not built yet — see TASKS.md)
+**Numbers.** `shared/NumberFormat.lua`: 3 significant digits + K, M, B, T, Qa, Qi, then aa, ab … az, ba …, no cap. All client money text goes through it. Cash is a plain number; never save NaN/inf.
+
+**Customers.** `CustomerService` (server) receives sales from `ProductService.Tick` and fires `OrderPlaced(skuId, revenue)` (Server→Client) per unit sold. Client shows "New order · [name] · +$X" toasts (throttled) and, if the facility model has an `EntryPoint` Attachment, a client-only NPC that walks in and despawns.
+
+**Random events** (per player, every 60–180s, announced with `EventFired(eventId, payload)`):
+| Event | Effect |
+|---|---|
+| BulkOrder | One random in-stock SKU sells 10x on the next tick, once (capped by stock) |
+| Viral | +1 free ad level on all SKUs for 30s (no ad cost) |
+| SupplierDelay | Next restock's supply delay ×2 |
+Event state is kept in `data.events` so `Economy.lua` and the UI can read it.
+
+**Staff.** `data.staff = { [role] = count }`; definitions in `shared/StaffCatalog.lua` (hireCost, wagePerTick, max, unlockTier). Hire via `HireStaff(role)` (Client→Server) → `StaffService.Hire` (tier, max, cash checks). Wages come out in `AdSpendService.Tick`.
+| Role | Effect | Max | Unlock |
+|---|---|---|---|
+| Packer | −20% supply delay each | 3 | Tier 1 |
+| Marketer | +0.15 sell-rate multiplier each | 3 | Tier 1 |
+| Buyer | Auto-restock (like AutoRestock gamepass) | 1 | Tier 3 |
+| Manager | +25% all revenue | 1 | Tier 4 |
+The AutoRestock gamepass stays a separate always-on path; Buyer is its own check.
+
 ## Monetization
 Gamepasses: DoubleCash, AutoRestock, PremiumAdReach, VIPHQSkin. Dev products: InstantRestock, AdBoost24h, RebirthSkip. IDs are placeholders in `Constants.lua` — replace before publish.
 

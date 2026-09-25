@@ -28,4 +28,17 @@ function Economy.AdCostPerSecond(sku, adLevel)
 	return sku.adCostPerLevel * adLevel
 end
 
+-- What ads actually cost right now: paused (free) while the SKU is out of stock
+function Economy.ActiveAdCostPerSecond(sku, inv)
+	if inv.stock <= 0 then return 0 end
+	return Economy.AdCostPerSecond(sku, inv.adSpendLevel)
+end
+
+-- Seconds until the SKU sells out at its current rate (math.huge if not selling)
+function Economy.SecondsOfStock(sku, inv, data, now)
+	local rate = Economy.SellRate(sku, Economy.EffectiveAdLevel(data, inv, now))
+	if rate <= 0 then return math.huge end
+	return inv.stock / rate
+end
+
 return Economy

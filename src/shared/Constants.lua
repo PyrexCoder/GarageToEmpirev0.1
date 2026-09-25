@@ -18,6 +18,7 @@ return {
 	LEADERBOARD_REFRESH_SECONDS = 60,
 	LEADERBOARD_SIZE = 20,
 	AUTOSAVE_SECONDS = 120,
+	LOW_STOCK_SECONDS = 20, -- UI warns when a product will sell out within this many seconds
 
 	-- PLACEHOLDER IDS — replace before publishing
 	GAMEPASS_DOUBLE_CASH_ID = 0,
