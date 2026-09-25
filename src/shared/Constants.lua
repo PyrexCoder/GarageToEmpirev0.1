@@ -1,7 +1,7 @@
 return {
 	SELL_TICK_SECONDS = 5,
 	-- Products every new player (and every rebirth) starts with
-	STARTER_SKUS = { "basic_tshirt", "phone_case" },
+	STARTER_SKUS = { "basic_tshirt" },
 	STARTING_CASH = 100,
 
 	-- lifetime revenue required to reach each tier (index = tier)

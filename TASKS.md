@@ -16,7 +16,7 @@
 - [x] Stock-out = zero sales (no negative stock)
 - [x] Dashboard renders cash; InventoryPanel renders per-SKU stock/incoming timer, ad level, Restock, Launch
 - [x] Per-product and total $/sec shown (shared `Economy.lua` so UI matches server payouts)
-- [x] New players start with Basic Tee + Phone Case, ads off; Garage has 2 slots
+- [x] New players start with Basic Tee only, ads off; Garage has 2 slots so a second product (e.g. Phone Case, $250) can be launched before Storage Unit
 - [x] Ads pause (no charge) while a product is out of stock
 - [x] Tier-up toast ("Upgraded to Storage Unit! 3 product slots")
 - [x] Smooth cash ticker between 5s server updates (display only, snaps to server value)
