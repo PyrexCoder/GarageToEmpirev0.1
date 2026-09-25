@@ -70,13 +70,16 @@ Design only — not built yet. See CLAUDE.md → "Phase 2.5 design" for the rule
 - [ ] `InboxService` (server): new message every 40–120s, max 4 pending, unanswered messages expire after 45s
 - [ ] `src/shared/CreatorPool.lua`: generated creator names + follower counts. Buckets: Small 1K–50K (T1+), Mid 50K–1M (T2+), Big 1M+ (T3+)
 - [ ] CreatorOffer fields: creatorName, creatorFollowers, skuId, askType (FreeStock units | CashFee | None), isScam (server only), tells
+- [ ] Scam rate at generation: Small 12.5%, Mid 10%, Big 10%. Scams always resolve as a dud with the follower loss (Big: bad outcome)
 - [ ] Accept pays the ask (stock or cash) up front, then resolves after 20–60s:
   - [ ] Small: 60% modest (+2–5% of creator followers), 15% viral (+15–25%), 25% dud (0; scam: −5% your followers)
   - [ ] Mid: 70% modest, 10% viral, 20% dud (0; scam: −8%)
   - [ ] Big: 75% good, 5% viral, 20% bad (−15% followers + SKU `badRepUntil = now + 300`, halving its sell rate)
 - [ ] Scams carry 1–2 tells (asks cash upfront, round follower numbers, "guaranteed results", no product mentioned); non-scams never use those phrases
 - [ ] WholesaleDeal (T3+): buyerName, skuId, units, pricePerUnit (1.3–2.0x sellPrice), deadlineAt
-- [ ] Accept reserves stock (`inventory[skuId].reserved`, not sellable). At deadline: reserved ≥ units → payout + followers +3%; otherwise release the stock, followers −6%
+- [ ] Accept reserves stock (`inventory[skuId].reserved`, not sellable); new deliveries keep topping up the reservation until the deadline. At deadline: reserved ≥ units → payout + followers +3%; otherwise release the stock, followers −6%
+- [ ] Persistence: accepted creator deals and accepted wholesale deals are saved and resolve on return (like restocks); deadlines that passed while offline resolve on load. Unanswered inbox messages are not saved
+- [ ] Rebirth keeps 25% of followers (min 100): "you sold the brand, the audience goes with it; you keep your founder following"
 - [ ] Remotes: `InboxUpdated` (S→C), `InboxRespond(messageId, accepted)` (C→S)
 - [ ] PhoneUI bottom-right: buzz + slide-in on new message; newest-first list; card = sender, follower count, offer, tells as normal text (no scam label), Accept / Ignore
 - [ ] Outcomes post back as follow-up messages ("@creator posted your Hoodie — +2,400 followers" / "@creator called it a scam — −900 followers")
@@ -92,7 +95,7 @@ Design only — not built yet. See CLAUDE.md → "Phase 2.5 design" for the rule
 - [ ] AdSpendSlider (0–3, level 3 locked without gamepass)
 - [x] InventoryPanel with restock buttons + incoming timer (done in Phase 1)
 - [ ] LeaderboardPanel
-- [ ] Rebirth confirm modal
+- [ ] Rebirth confirm modal — must show "You keep X followers" once followers exist (Phase 2.5)
 
 ## Phase 5 — Launch Prep
 - [ ] Replace DataService internals with ProfileService (session locking)

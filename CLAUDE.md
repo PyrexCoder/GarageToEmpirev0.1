@@ -71,8 +71,10 @@ The AutoRestock gamepass stays a separate always-on path; Buyer is its own check
 | Mid | 70% | 10% | 20%: 0 (scam: −8%) |
 | Big | 75% | 5% | 20%: −15% followers + SKU `badRepUntil = now+300` (sell rate ×0.5) |
 
-  `isScam` never reaches the client. Scams show 1–2 tells as normal message text (asks cash upfront, round follower numbers, "guaranteed results", no product mentioned); non-scams never use them.
-- *WholesaleDeal* (T3+): buyerName, skuId, units, pricePerUnit 1.3–2.0x, deadlineAt. Accept reserves stock (`inventory[skuId].reserved`, unsellable). At deadline: reserved ≥ units → payout, followers +3%; else stock released, followers −6%.
+  Scam rate: Small 12.5%, Mid/Big 10%, rolled when the message is generated; scams always resolve as dud/bad with the follower loss. `isScam` never reaches the client. Scams show 1–2 tells as normal message text (asks cash upfront, round follower numbers, "guaranteed results", no product mentioned); non-scams never use them.
+- *WholesaleDeal* (T3+): buyerName, skuId, units, pricePerUnit 1.3–2.0x, deadlineAt. Accept reserves stock (`inventory[skuId].reserved`, unsellable); new deliveries keep filling the reservation until the deadline. At deadline: reserved ≥ units → payout, followers +3%; else stock released, followers −6%.
+- *Persistence:* accepted creator deals and wholesale deals are saved and resolve on return, like restocks; wholesale deadlines passed while offline resolve on load. Unanswered inbox messages are not saved.
+- *Rebirth:* keep 25% of followers (min 100) — you sold the brand and its audience, you keep your founder following. The rebirth confirm modal shows "You keep X followers."
 - *PhoneUI* (bottom-right): buzz + slide-in, newest first, cards with sender, followers, offer, Accept/Ignore. Outcomes arrive as follow-up messages. Dashboard shows followers via NumberFormat.
 
 ## Monetization
