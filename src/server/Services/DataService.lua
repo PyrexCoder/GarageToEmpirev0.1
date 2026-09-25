@@ -119,6 +119,14 @@ function DataService.Load(player)
 	return data
 end
 
+-- Replaces the player's data with fresh defaults (Studio dev tools only)
+function DataService.Reset(player)
+	if not cache[player.UserId] then return nil end
+	local data = deepCopy(PlayerDataSchema)
+	cache[player.UserId] = data
+	return data
+end
+
 function DataService.Sync(player)
 	local data = cache[player.UserId]
 	if data then

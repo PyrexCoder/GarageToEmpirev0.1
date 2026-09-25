@@ -27,11 +27,13 @@ local RebirthService = require(Services.RebirthService)
 local LeaderboardService = require(Services.LeaderboardService)
 local GamepassService = require(Services.GamepassService)
 local DevProductService = require(Services.DevProductService)
+local DevService = require(Services.DevService)
 
 DataService.StartAutosave()
 GamepassService.Start()
 DevProductService.Start()
 LeaderboardService.Start()
+DevService.Start() -- Studio only
 
 -- 3. Player lifecycle
 local function onPlayerAdded(player)
