@@ -178,7 +178,7 @@ return {
 	GAMEPASS_DOUBLE_CASH_ID = 0,
 	GAMEPASS_AUTO_RESTOCK_ID = 0,
 	GAMEPASS_AD_REACH_ID = 0,
-	GAMEPASS_VIP_HQ_SKIN_ID = 0,
+	GAMEPASS_VIP_BRAND_PACK_ID = 0, -- cosmetic: black-and-gold facility trim, gold van, VIP head tag
 	GAMEPASS_PREMIUM_DECOR_ID = 0, -- unlocks every premium decor item
 	DEVPRODUCT_INSTANT_RESTOCK = 0,
 	DEVPRODUCT_AD_BOOST = 0,

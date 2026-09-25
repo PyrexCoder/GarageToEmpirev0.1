@@ -79,7 +79,7 @@ return {
 		DoubleCash = false,
 		AutoRestock = false,
 		PremiumAdReach = false,
-		VIPHQSkin = false,
+		VIPBrandPack = false,
 		PremiumDecor = false,
 	},
 

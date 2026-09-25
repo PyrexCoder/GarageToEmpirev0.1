@@ -326,6 +326,15 @@ local function arrive(payoutAt, seconds, onParked)
 		text.Parent = gui
 		gui.Parent = sign
 	end
+	-- VIP Brand Pack: gold van body
+	if data and data.gamepasses and data.gamepasses.VIPBrandPack then
+		for _, d in ipairs(van:GetDescendants()) do
+			if d:IsA("BasePart") and (d.Name == "Body" or d.Name == "Cab" or d:GetAttribute("Paint") == "body") then
+				d.Color = Color3.fromRGB(212, 175, 55)
+				d.Material = Enum.Material.Metal
+			end
+		end
+	end
 	van:PivotTo(spawnAt.WorldCFrame)
 	van.Parent = workspace
 	vanForPayoutAt = payoutAt

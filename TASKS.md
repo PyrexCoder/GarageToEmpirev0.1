@@ -224,29 +224,29 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] DevProductService.ProcessReceipt — idempotent via PurchaseIds saved in the player's data; PurchaseGranted only after the save succeeds
 - [x] Store tab lists passes and boosts (placeholder ids show "isn't set up yet")
 - [x] Studio dev tools: +100 Credits, Toggle passes, Next day
-- [ ] VIPHQSkin: decide what it changes (listed, no effect yet)
+- [x] VIP Brand Pack (renamed from VIP HQ Skin): black-and-gold facility trim at every tier, gold van, gold "VIP" head tag; cosmetic only
 - [ ] Verify in Studio
 
-## Phase 3.5 — Own brand, not dropshipping (designed — awaiting confirmation, not built)
+## Phase 3.5 — Own brand, not dropshipping (confirmed — not built; start after the PLAYTEST.md results)
 Packing stays automatic; AutoRestock gamepass and Buyer staff stay the automated restock path.
 ### Own-brand products (Product Launch)
-- [ ] Launch flow: product type → quality (Budget / Standard / Premium) → name (≤24 chars, TextService-filtered)
+- [ ] Empty Shelf ProximityPrompt "Launch product" → product type → quality (Budget / Standard / Premium) → name (≤24 chars, TextService-filtered)
 - [ ] `inventory[skuId].quality`, `.customName`; name in order toasts, reviews, shelf labels
 - [ ] Budget: restock 0.7×, price 0.75×, star odds down · Premium: restock 1.5×, price 1.5×, star odds up, reviews 1.5× followers
 - [ ] Change quality later for 50% of unlock cost; existing stock sells at its old quality until gone
 ### Customer stars
-- [ ] Each order rolls 1–5★ (1★ 30%, 2★ 30%, 3★ 25%, 4★ 10%, 5★ 5%; better with followers / Premium / perks)
-- [ ] Total × 0.8 / 0.9 / 1.0 / 1.25 / 1.5 by stars; accepted 4–5★ orders leave a review that adds followers
+- [ ] Each order rolls 1–5★ (1★ 30%, 2★ 30%, 3★ 25%, 4★ 10%, 5★ 5%); Premium moves 10 pts 1★→4–5★ (Budget reverse); followers up to 10 more pts (full at 1M); perks add 5★ odds
+- [ ] Total × 0.8 / 0.9 / 1.0 / 1.25 / 1.5 by stars; accepted 4–5★ orders leave a review: 4★ +0.3%, 5★ +0.6% of followers (min 1, ×1.5 Premium), review gains capped at +3% of followers per minute
 - [ ] Declining: no penalty except Rush; remove the Return decline penalty
 - [ ] CustomerService auto-accepts only 3★+ Normal orders
 ### Phone
-- [ ] Home = Brand Feed (followers, recent reviews, creator outcomes); apps Storefront (orders), DMs (creator offers), Retail (T3+)
+- [ ] Home = Brand Feed (followers, recent reviews, creator outcomes); apps Storefront (orders), DMs (creator offers), Retail (T3+), Store (Credits/loans/passes, moved from the Ops Computer)
 ### Retail Placement (replaces WholesaleDeal)
-- [ ] T3+: a store offers to carry one SKU for 10 min; passive sales 0.5× its sell rate from your stock, store keeps 30%
+- [ ] T3+: a store offers to carry one SKU for 10 min; passive sales 0.5× its sell rate from your stock, store keeps 30%; not counted toward the customer ceiling
 - [ ] Bad reputation on that SKU during the contract → store drops it, −5% followers
 - [ ] Remove WholesaleDeal, `inventory.reserved` and the Dock pallet
 ### Hiring at Desks
-- [ ] Empty Desk ProximityPrompt "Post Job" → pick role → 3 candidates (name, speed 0.8–1.2×, wage scaled) → hire; reroll for a small fee
+- [ ] Empty Desk ProximityPrompt "Post Job" → pick role → 3 candidates (name, speed 0.8–1.2×, wage scaled) → hire; reroll costs 5% of the role's hire cost
 - [ ] Staff sit at their Desk; occupied Desk prompt fires them; staff stored per desk
 ### Restock at Shelves
 - [ ] Shelf ProximityPrompt "Restock [product name]" (full/partial, instant delivery with Credits)

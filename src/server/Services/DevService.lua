@@ -9,6 +9,7 @@ local FacilityService = require(script.Parent.FacilityService)
 local InventoryService = require(script.Parent.InventoryService)
 local BuildService = require(script.Parent.BuildService)
 local InboxService = require(script.Parent.InboxService)
+local GamepassService = require(script.Parent.GamepassService)
 local OrderService = require(script.Parent.OrderService)
 
 local DevService = {}
@@ -32,6 +33,7 @@ local COMMANDS = {
 			data.gamepasses[key] = not allOn
 		end
 		print("[DevService] Gamepasses", if allOn then "off" else "on")
+		GamepassService.Refresh(player)
 	end,
 
 	-- Next join counts as a new day (tests the daily Credits streak)

@@ -322,6 +322,35 @@ function FacilityService.ApplyCustomization(player)
 	local model = playerModel[player.UserId]
 	if not data or not model then return end
 
+	-- VIP Brand Pack: black-and-gold trim around the building's exterior (every tier)
+	local oldTrim = model:FindFirstChild("VIPTrim")
+	if oldTrim then oldTrim:Destroy() end
+	if data.gamepasses.VIPBrandPack then
+		local trim = Instance.new("Model")
+		trim.Name = "VIPTrim"
+		local cf, size = model:GetBoundingBox()
+		local gold, black = Color3.fromRGB(212, 175, 55), Color3.fromRGB(17, 17, 17)
+		local w, h, d = size.X, size.Y, size.Z
+		local function band(name, bandSize, offset, color)
+			local p = Instance.new("Part")
+			p.Name = name
+			p.Anchored, p.CanCollide, p.CanQuery = true, false, false
+			p.Size = bandSize
+			p.CFrame = cf * CFrame.new(offset)
+			p.Color = color
+			p.Material = if color == gold then Enum.Material.Metal else Enum.Material.SmoothPlastic
+			p.Parent = trim
+		end
+		for _, side in ipairs({ -1, 1 }) do
+			-- Gold roofline and black base band on all four sides
+			band("GoldFront", Vector3.new(w + 0.6, 0.8, 0.4), Vector3.new(0, h / 2 - 0.4, side * (d / 2 + 0.2)), gold)
+			band("GoldSide", Vector3.new(0.4, 0.8, d + 0.6), Vector3.new(side * (w / 2 + 0.2), h / 2 - 0.4, 0), gold)
+			band("BlackFront", Vector3.new(w + 0.6, 1.2, 0.4), Vector3.new(0, -h / 2 + 0.6, side * (d / 2 + 0.2)), black)
+			band("BlackSide", Vector3.new(0.4, 1.2, d + 0.6), Vector3.new(side * (w / 2 + 0.2), -h / 2 + 0.6, 0), black)
+		end
+		trim.Parent = model
+	end
+
 	local wallColor = Constants.PAINT_COLORS[data.paint.walls].color
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") and (d.Name:sub(1, 4) == "Wall" or d:GetAttribute("Paint") == "walls") then

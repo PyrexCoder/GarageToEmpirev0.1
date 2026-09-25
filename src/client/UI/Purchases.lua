@@ -14,7 +14,7 @@ Purchases.GAMEPASSES = {
 	{ key = "AutoRestock", name = "Auto Restock", id = Constants.GAMEPASS_AUTO_RESTOCK_ID, text = "Empty products restock themselves" },
 	{ key = "PremiumAdReach", name = "Premium Ad Reach", id = Constants.GAMEPASS_AD_REACH_ID, text = "Unlocks ad level 3" },
 	{ key = "PremiumDecor", name = "Premium Decor", id = Constants.GAMEPASS_PREMIUM_DECOR_ID, text = "Every premium decor item" },
-	{ key = "VIPHQSkin", name = "VIP HQ Skin", id = Constants.GAMEPASS_VIP_HQ_SKIN_ID, text = "VIP look for your HQ" },
+	{ key = "VIPBrandPack", name = "VIP Brand Pack", id = Constants.GAMEPASS_VIP_BRAND_PACK_ID, text = "Black-and-gold facility trim, gold van, VIP tag (cosmetic)" },
 }
 
 Purchases.PRODUCTS = {

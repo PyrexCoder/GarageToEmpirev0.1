@@ -1,0 +1,127 @@
+# Studio Playtest — Phase 2.5 + Phase 3
+
+## Setup
+1. `git pull origin main`, `rojo serve`, connect the Rojo plugin in Studio.
+2. Game Settings → Security → **Enable Studio Access to API Services** = On (needed for saving).
+3. Play → DEV tools (top right) → **Reset save** → Stop → Play. Start every section from here unless it says otherwise.
+4. Keep the **Output** window open. Any red error text is a fail for the step you were on.
+
+**Report back like this:** `B3 FAIL — saw X instead of Y` (plus any red Output text). You only need to list fails; say "all others pass".
+
+---
+
+## A. Start state and HUD
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| A1 | Join after Reset save | Cash $500. Left: Stats card (cash, pending + van bar, Ship Now, income, followers 100, Credits) and Facility card (Garage, rating bar) | Missing card, cash ≠ $500, red Output |
+| A2 | Look at the Facility card | Rating ~35% with "Floors 10/50 · Decor 0/25 · Operations 25/25" | Rating 20%, no breakdown line |
+| A3 | Look at your facility | Packing Table at the yellow Dock, Shelf beside it full of blue boxes labelled "Basic Tee · 20/20 · Wire", Ops Computer centred behind them | Anything missing, Ops Computer in a corner, empty shelf |
+| A4 | ~4s after joining | Toast "Daily reward: +2 Credits (day 1 streak)"; Stats card shows 2 Credits | No toast or 0 Credits |
+| A5 | Walk toward the road between the plot rows (x = 60) | "Top Brands" board, readable from both sides | No board |
+
+## B. Orders (Phone → Orders)
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| B1 | Wait 1 minute, open the Phone | ~3–5 order cards for 1–3 Basic Tees, blue countdown bars (red under 10s); badges on the Phone button and the Orders tab | 10+ orders a minute, orders for 4+ units, no badges |
+| B2 | Don't accept anything for 2 min | Queued units never add up to more than 20 (the shelf stock) | An order for stock you don't have |
+| B3 | Accept one order | Card disappears, "Order packed · … · +$X" toast, shelf boxes/label drop, boxes appear on the Dock with "N parcels" matching the units | Parcel count ≠ units accepted, stock unchanged |
+| B4 | Let one order run out | Disappears after 60s; Ops → Analytics "Orders missed" goes up | Stays forever, missed count unchanged |
+| B5 | DEV **Rush order** | Red RUSH card, "Ships on next van", no bar, phone buzzes | Countdown bar, no buzz |
+| B6 | Let the Rush miss the van | Toast "A Rush order missed the van: −2% followers"; followers drop | No toast, no drop |
+| B7 | DEV **Return order** → Refund | Pending (or cash) drops by the refund | Nothing changes |
+| B8 | DEV **Event now** until "Bulk order!" | Gold-bordered BULK ORDER card | No card, normal border |
+
+## C. Van, parcels and restocks
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| C1 | Accept 2–3 orders, watch the Dock | Van drives in ~3s before the "van in Xs" timer ends, parcels fly into it, it drives off, cash counts up | Van never comes, parcels stay, cash jumps before van leaves |
+| C2 | With 0 parcels and nothing on order | No van trip | Empty van comes and goes |
+| C3 | Accept orders until stock ~5 → Ops → Inventory → restock | Button offers "Only room for 15 — restock 15?"; click twice; about $72 charged; "+15 coming on the van in X" | Full restock accepted past shelf space |
+| C4 | Wait for that van | Wooden crates fly from the van to the Shelf, then parcels load; shelf fills | Stock appears before the van, no crates |
+| C5 | Ship Now (with pending) | Van rushes in, parcels load, cash counts up at 90% | Nothing happens |
+
+## D. Shelves and products
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| D1 | DEV **+$10,000** → Build → place a Shelf | "Empty Shelf · Wire" label | No label |
+| D2 | Ops → Products → launch Phone Case | Takes the empty Shelf, fills with pink boxes, "Phone Case · …/40 · Wire" | "No empty Shelf" error |
+| D3 | Ops → Inventory → Shelves → Upgrade ($500) | Shelf becomes Metal, max rises to 45 space | No change |
+| D4 | Try to reassign or sell a Shelf holding stock | Toast "Sell that Shelf's stock first" | It works |
+| D5 | Build → click the Ops Computer | Popup shows Move only (no Sell); moving it keeps the prompt working | Sell button, prompt broken |
+
+## E. Ops Computer, ads and ceiling
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| E1 | Walk to the Ops Computer, press E | Full-screen panel: Staff, Ads, Inventory, Products, Analytics, Store | Nothing opens, missing tab |
+| E2 | Ads tab | Reach line, "Customers: X orders/min · ceiling 8/min", orders/min per product | Missing lines |
+| E3 | Both products at max ads, wait 2 min | About 8 orders/min total, not 20+ | 15+ orders/min |
+| E4 | Analytics tab after a few minutes | Revenue chart, top 3 products, orders missed, Top Brands list | Blank chart, red Output |
+
+## F. Phone inbox (DMs today)
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| F1 | Open Phone → Inbox on a fresh save | "Nobody knows your brand yet… 10K people (now X)" | Offers arrive with no ads |
+| F2 | Run ads until reach passes 10K (~3 min at level 2) | ~20s later a creator offer arrives asking for samples | No offer after 10K |
+| F3 | Accept it | Stock drops by the sample count | Stock unchanged |
+| F4 | DEV **Next tier** ×2 (Warehouse), **Message now** until a wholesale deal → Accept | Stock leaves the Shelf; purple "Wholesale: N held" pallet by the Dock | Stock stays on the shelf, no pallet |
+
+## G. Staff
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| G1 | Place a Desk → Ops → Staff → hire Customer Service | Normal orders get accepted automatically; Rush/Return stay | Specials auto-accepted, nothing accepted |
+| G2 | Hire a Packer | "van in Xs" cycle is 2s shorter | No change |
+
+## H. Facility Rating and build
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| H1 | Build → Decor tab | Cards show "+N appeal"; premium items say "Unlock in Ops Computer → Store (N Credits)" | Missing text |
+| H2 | Place 5 Potted Plants | Decor rises 5 per plant up to 25/25 | No change |
+| H3 | Let Basic Tee sell out | Operations drops, rating falls | Rating unchanged |
+
+## I. Tier move (expanding base)
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| I1 | With items placed and parcels on the Dock: DEV **Next tier** | Bigger building; your tiles and items keep the same layout relative to the Dock; new floor unbought; Ops Computer at back-centre; toast "+5 Credits" | Items in storage/lost, Ops in a corner |
+| I2 | Check the Dock right after | Parcel pile is on the new Dock, not in the middle of the base | Boxes floating in the middle |
+| I3 | Next van, then repeat I1–I2 up to HQ | Van parks outside the new Dock each time; parcels load | Parcels fly into the building |
+
+## J. Sell the Brand (rebirth)
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| J1 | DEV **Rebirth ready** → Sell the Brand | Modal lists what you keep (followers, Credits, name, paint, sign style, decor unlocks) and "+25 Credits" | No modal |
+| J2 | Confirm | Back to Garage starter kit, cash $500, x1.5 multiplier, toast "+25 Credits · Sold the brand", Credits kept | Credits reset, cash kept |
+
+## K. Credits (Phase 3)
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| K1 | DEV **Next day (rejoin)** → Stop → Play | Toast "+3 Credits (day 2 streak)" | Day 1 again or no toast |
+| K2 | DEV **+100 Credits** → Ops → Store | Sections: Credits (streak), credit packs, Loans, Sign styles (with previews), Premium decor, Gamepasses, Boosts | Missing section |
+| K3 | Click "Buy with Robux" on a pack | Toast "isn't set up yet (placeholder id)" | Nothing / red Output |
+| K4 | Restock a product → Inventory → "⚡ Now · 2 Credits" | Stock goes onto the Shelf immediately; 2 Credits spent | Waits for van, no charge |
+| K5 | Store → Sign styles → buy Retro | Building sign turns dark red with yellow text; next van's sign matches; switching back to Classic is free | No change, charged twice |
+| K6 | Store → unlock Gold Plant (60) → Build → Decor | Gold Plant placeable, +8 appeal | Still locked |
+
+## L. Loans
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| L1 | Store → Small loan → Unlock (10 Credits) | Row changes to "Borrow $X" | Stays locked |
+| L2 | Borrow → click again to confirm | Cash +$X (≥ $500); Stats card "Loan: $Y left" (Y = X × 1.15) | No cash, no loan line |
+| L3 | Try another loan | "Repay current loan first" | Second loan allowed |
+| L4 | Wait for a van payout | Count-up is 25% smaller; loan left goes down by that 25% | Full payout, loan unchanged |
+| L5 | DEV **Rebirth ready** → Sell the Brand | Toast "Pay off your loan first" | Rebirth goes through |
+| L6 | Store → Repay now | Loan line disappears | Still owing |
+
+## M. Gamepasses (via DEV Toggle passes)
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| M1 | Ops → Ads → press + at level 2 (passes off) | Toast about Premium Ad Reach | Level 3 set |
+| M2 | DEV **Toggle passes** | Store shows passes "Owned"; ad level 3 works; new order totals double | Not owned, no effect |
+| M3 | (VIP Brand Pack, same toggle) | Black-and-gold trim around the building; gold "VIP" tag above your head; next van is gold | Missing any of the three |
+| M4 | Let a product sell out (AutoRestock on) | It restocks itself | Stays empty |
+| M5 | DEV **Toggle passes** again | Trim, tag and gold van go away; ad level 3 blocked again | Stuck on |
+
+## N. Saving
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| N1 | With a restock on the way, a loan open, Credits, placed decor → Stop → Play | Cash, Credits, loan, stock, the delivery, layout, sign style all kept | Anything reset |
+| N2 | Output after Stop | "[DataService] Saved … on leave" and no red errors | Save errors |
