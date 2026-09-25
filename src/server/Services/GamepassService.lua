@@ -10,6 +10,7 @@ local GAMEPASS_IDS = {
 	AutoRestock = Constants.GAMEPASS_AUTO_RESTOCK_ID,
 	PremiumAdReach = Constants.GAMEPASS_AD_REACH_ID,
 	VIPHQSkin = Constants.GAMEPASS_VIP_HQ_SKIN_ID,
+	PremiumDecor = Constants.GAMEPASS_PREMIUM_DECOR_ID,
 }
 
 function GamepassService.LoadOwnership(player)

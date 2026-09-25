@@ -26,11 +26,27 @@ return {
 	-- Pending restocks: { skuId, units, arrivesAt (os.time) }
 	deliveries = {},
 
+	-- Build grid (see BuildService). gridTier = tier the tiles were laid out for (0 = not set up yet)
+	gridTier = 0,
+	tiles = {}, -- ["x,z"] = level (1 concrete, 2 epoxy, 3 polished; missing = unbought)
+	placed = {}, -- { uid, itemId, cell = "x,z", rotation, paid }
+	storage = {}, -- { uid, itemId, paid } — owned but not placed (free to place)
+	nextItemUid = 1,
+	layoutVersion = 0, -- bumped on every tile/placement change (Economy.Layout cache)
+
+	followers = Constants.STARTING_FOLLOWERS,
+
+	-- Customization (cosmetic)
+	paint = { walls = 1, floor = 1 }, -- indexes into Constants.PAINT_COLORS
+	brandName = "",
+	unlockedDecor = {}, -- [itemId] = true
+
 	gamepasses = {
 		DoubleCash = false,
 		AutoRestock = false,
 		PremiumAdReach = false,
 		VIPHQSkin = false,
+		PremiumDecor = false,
 	},
 
 	stats = {

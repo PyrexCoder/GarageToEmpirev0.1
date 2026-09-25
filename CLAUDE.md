@@ -15,24 +15,26 @@ Roblox business tycoon. Player starts in a garage, launches products (SKUs), set
 
 ## Layout
 ```
-src/shared   -> ReplicatedStorage/Shared   (Constants, ProductCatalog, PlayerDataSchema, Economy)
+src/shared   -> ReplicatedStorage/Shared   (Constants, ProductCatalog, PlayerDataSchema, Economy, Grid, BuildRules, StationCatalog, DecorCatalog)
 (Studio)     -> ReplicatedStorage/Vehicles (DeliveryVan model, client-visible)
-(Studio)     -> ServerStorage/PlayerFacilityModels (Garage, Storage Unit, Warehouse, HQ)
+(Studio)     -> ServerStorage/PlayerFacilityModels (Garage, Storage Unit, Warehouse, HQ — need BuildArea + Dock)
+(Studio)     -> ServerStorage/StationModels (optional real models per station/decor id)
 src/server   -> ServerScriptService        (Main/InitServer, Services/*)
 src/client   -> StarterPlayerScripts/UI    (dashboard controllers)
 ```
 Remotes live in `ReplicatedStorage/Remotes` and are created by `InitServer` at boot.
 
 ## Tiers
-| Tier | Facility | Slots | Unlock (lifetime revenue) |
-|---|---|---|---|
-| 1 | Garage | 2 | 0 |
-| 2 | Storage Unit | 3 | 5,000 |
-| 3 | Warehouse | 6 | 50,000 |
-| 4 | HQ | unlimited | 500,000 |
+| Tier | Facility | Grid (cells) | Revenue this run | Move cost |
+|---|---|---|---|---|
+| 1 | Garage | 8×8 | — | — |
+| 2 | Storage Unit | 12×10 | $5,000 | $2,000 |
+| 3 | Warehouse | 16×14 | $50,000 | $20,000 |
+| 4 | HQ | 20×18 | $500,000 | $200,000 |
+Moving also needs Facility Rating ≥ 80%. Product slots come from Shelves, not the tier.
 
 ## Tick loop
-Every `SELL_TICK_SECONDS` (5s) per player, in this order: `InventoryService.Tick` (deliver arrived restocks) → `AdSpendService.Tick` → `ProductService.Tick` → `InventoryService.AutoRestockTick` → `FacilityService.CheckTierUp` → `DataService.Sync`.
+Every `SELL_TICK_SECONDS` (5s) per player, in this order: `InventoryService.Tick` (deliver arrived restocks) → `AdSpendService.Tick` → `ProductService.Tick` → `InventoryService.AutoRestockTick` → `BuildService.Tick` (Ring Light followers) → `DataService.Sync`.
 
 Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not `task.delay`), so they survive leaving. `InventoryService.Reconcile` runs once after load.
 
@@ -42,37 +44,38 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 - **Payouts:** sales never add to cash directly. `ProductService.Tick` adds revenue to `data.pendingBalance` (and `stats.totalRevenue` at sale time). `PayoutService` pays pending into cash at `data.nextPayoutAt` (cycle by tier 30/25/20/15s, −2s per Packer, min 10s — `Economy.PayoutCycleSeconds`) and fires `PayoutReceived(amount, source)`. `ShipNow` pays now at 90%. Both fields persist; overdue payouts pay on load. Ad spend (and later wages) come out of pending first, then cash.
 - Anything else that gives cash (wholesale payouts, creator results) goes straight to cash via `PayoutService.Award` so the client shows the money pop. The pop shows only for `PayoutReceived`.
 - Delivery van is a client-only visual (`VanController`): needs `VanSpawn`/`VanDock` Attachments in the facility model and `ReplicatedStorage/Vehicles/DeliveryVan` (not ServerStorage — clients can't see it). Plots get an `OwnerUserId` attribute so the client can find its own.
-- New players and rebirths start with `Constants.STARTER_SKUS` (Basic Tee only), ads off. The Garage has 2 slots, so players can launch one more product before Storage Unit.
+- New players and rebirths start with `Constants.STARTER_SKUS` (Basic Tee only), ads off, and the starter kit (1 Shelf = 1 product slot). A second Shelf ($800) opens a second product.
+- **Restocks** cost `RESTOCK_COST_SHARE` (40%) × restockUnits × sellPrice, derived in `ProductCatalog.lua`.
 - **Discontinue:** `DiscontinueProduct(skuId)` frees a slot; leftover stock clears at `CLEARANCE_RATE` (50%) into pending. Not allowed with a delivery on the way or for the last product. `data.launchedSKUs` tracks launches this run: only the first launch gets `startingStock`, relaunches start at 0 (stops discontinue/relaunch farming). Rebirth resets it to the starters.
-- **Revenue stats:** `stats.totalRevenue` = this run (tier-ups, rebirth gate; reset on rebirth). `stats.lifetimeRevenue` = all runs, never reset (leaderboard). Both increase at sale time.
-- **Facilities:** `FacilityService` generates 6 placeholder plots if `Workspace/Plots` is empty and a placeholder building if a tier model is missing from `ServerStorage/PlayerFacilityModels`. Models go on the plot's top surface (pivot at base centre, front = plot LookVector). Players spawn at their plot.
-- **Rebirth:** $1M this run → two-click "Sell the Brand". Keeps cash and pending; resets products to starters, tier 1, deliveries, launchedSKUs; multiplier `1 + rebirths × 0.5`.
-- Studio-only dev tools: `DevService` + `DevPanel` (AddCash, NextTier, RebirthReady, DeliverNow, ResetSave), gated by `RunService:IsStudio()`.
+- **Revenue stats:** `stats.totalRevenue` = this run (tier move, rebirth gate; reset on rebirth). `stats.lifetimeRevenue` = all runs, never reset (leaderboard). Both increase at sale time.
+- **Facilities:** `FacilityService` generates 6 placeholder plots (100×100) if `Workspace/Plots` is empty and a placeholder building if a tier model is missing (or lacks BuildArea/Dock). Models go on the plot's top surface (pivot at base centre, front = plot LookVector). Players spawn at their plot.
+- **Rebirth:** $1M this run → two-click "Sell the Brand". Keeps cash and pending; resets products to starters, tier 1, deliveries, launchedSKUs, and the grid to the starter kit; followers keep 25% (min 100); multiplier `1 + rebirths × 0.5`.
+- Studio-only dev tools: `DevService` + `DevPanel` (AddCash, NextTier = free move, BuyAllTiles, RebirthReady, DeliverNow, ResetSave), gated by `RunService:IsStudio()`.
 
-## Phase 2 grid building design (not built yet — replaces auto tier-up)
-- Facility models (per tier) contain a `BuildArea` part and a `Dock` part. The BuildArea is split into 4-stud cells; `cellKey` identifies a cell.
-- **Tiles:** `data.tiles[cellKey] = level` — 0 unbought, 1 concrete, 2 epoxy, 3 polished. Tier 1 starts with 40% of cells at level 1. `BuyTile` / `UpgradeTile` (C→S); cost scales with tier and level.
-- **Stations** (`shared/StationCatalog.lua`, each with cost, footprint, tierUnlock):
+## Build grid (Phase 2)
+- Facility models (per tier) contain a `BuildArea` part (columns × 4 by rows × 4 studs, `Constants.GRID_SIZES`) and a `Dock` part centred on its front edge. Cells are 4 studs; keys are `"x,z"` (x = column, z = row, z = 0 at the Dock). Shared grid maths: `shared/Grid.lua`.
+- **Tiles:** `data.tiles[key]` = 1 concrete, 2 epoxy, 3 polished (missing = unbought). Fresh facilities start with 40% concrete, filled from the front. Buy $20/$60/$250/$1,000 per cell by tier; epoxy 3×, polished 8× that.
+- **Facility Rating** = (concrete 1 + epoxy 2 + polished 3 points) ÷ (cells × 2), capped at 100%.
+- **Stations** (`shared/StationCatalog.lua`; next one costs `baseCost × costGrowth^(owned − 1)`):
 
-| Station | Effect | Unlock |
-|---|---|---|
-| Shelf | +1 SKU slot | T1 |
-| PackingTable | −1s payout cycle (floor 10s) | T1 |
-| Desk | +1 staff seat | T1 |
-| RingLight | +followers/min | T1 |
-| Conveyor | (effect TBD) | T3 |
-| ServerRack | (effect TBD) | T4 |
+| Station | Size | Unlock | Cost | Effect |
+|---|---|---|---|---|
+| Shelf | 1×2 | T1 | $800, ×1.9 each | +1 product slot; +5% sell rate if linked to a Packing Table |
+| PackingTable | 2×2 | T1 | $300, ×1.5 each | −1s payout cycle (+10% at the Dock) |
+| Desk | 2×2 | T1 | $1,000 | +1 staff seat |
+| RingLight | 1×1 | T1 | $500 | followers/min: T1 5, T2 20, T3 80, T4 300 |
+| Conveyor | 1×1 | T3 | $250 | Shelves touching a Conveyor chain that reaches a Packing Table count as linked |
+| ServerRack | 1×2 | T4 | $50,000, max 3 | +1 inbox message, −15% inbox wait (Phase 2.5) |
 
-- **Placement:** `data.placed = { { itemId, cell, rotation } }`. `PlaceItem` / `MoveItem` / `SellItem` (50% refund). The server checks every cell is bought, the footprint fits the BuildArea, and nothing overlaps.
-- **Bonuses** (all in `Economy.lua`): tile level under a station +2% per level to its effect; PackingTable touching the Dock +10%; Shelf touching a PackingTable +5% sell rate.
-- **Slots and seats:** SKU slots = Shelf count (replaces `TIER_SLOTS`). Staff cap = Desk count.
-- **Conveyor (T3):** a Shelf connected to a PackingTable through a chain of Conveyors counts as adjacent. **ServerRack (T4):** +1 max inbox messages and −15% inbox interval each, max 3. **RingLight:** +followers/min — T1 5, T2 20, T3 80, T4 300 — written to `data.followers` (used from Phase 2.5).
-- **Starter kit:** new players and every rebirth get 1 free Shelf + 1 free PackingTable next to the Dock.
-- **Build mode (client):** toggle button; click to place; click a placed item to Move or Sell; Esc exits; only works inside your own plot.
-- **Tier move** (replaces auto tier-up): a "Move to <next>" button appears when this run's revenue ≥ threshold AND Facility Rating ≥ 80% AND cash ≥ `MOVE_COST[tier]` (~40% of threshold). Moving spends the cash, puts all stations and decor in `data.storage` (re-place free), and the new facility starts at 40% concrete. Paint and brand name carry over.
-- **Customization (cosmetic, no stats):** `shared/DecorCatalog.lua` (plants, posters, couches, neon signs, rugs; `cosmetic = true`, same Place/Move/Sell remotes). `data.paint = { walls, floor }` via `SetPaint`. `data.brandName` (≤20 chars, `TextService:FilterStringAsync`, reject on filter failure) via `SetBrandName`, shown on the facility sign and van. `data.unlockedDecor[itemId]`; premium sets via gamepass/dev product (placeholder IDs).
-- **Rebirth:** tiles, placed items and storage reset to the starter kit; decor unlocks, paint and brand name are kept.
-- **Open questions:** Facility Rating formula; price table approval.
+- Each station's effect gets +2% per level of the **lowest** tile under it. All layout effects are computed in `Economy.Layout(data)` (cached per `data.layoutVersion`, which must be bumped on every tile/placement change).
+- **Placement:** `data.placed = { { uid, itemId, cell, rotation, paid } }`, `data.storage = { { uid, itemId, paid } }`. `PlaceItem` uses a stored one first (free), else buys. `MoveItem`, `SellItem` (refund 50% of `paid`). Rules in `shared/BuildRules.lua` (bought cells, bounds, no overlap, tier, premium) — used by the server and the client ghost.
+- **Product slots = placed Shelves** (only limits launching; owned products keep selling). **Staff cap = Desks.**
+- **Starter kit:** new players, pre-grid saves and every rebirth get a free Packing Table at the Dock and a free Shelf beside it.
+- **Tier move:** replaces auto tier-up. Requires this run's revenue ≥ threshold, Facility Rating ≥ 80%, cash ≥ `MOVE_COST` ($2K / $20K / $200K). Moving puts all stations and decor in storage and starts the new facility at 40% concrete. Paint and brand name carry over.
+- **Customization (cosmetic):** `shared/DecorCatalog.lua` items (`cosmetic = true`, some `premium`) use the same Place/Move/Sell. `SetPaint(target, colorIndex)` (walls = parts named "Wall…" or with attribute `Paint = "walls"`, floor = tile colour). `SetBrandName` (≤20 chars, TextService-filtered, rejected on failure) shows on the facility `Sign` part and the van's `Sign` part. Premium decor via `PremiumDecor` gamepass or `DEVPRODUCT_PREMIUM_DECOR`.
+- **Rebirth:** tiles, placed items and storage reset to the starter kit; decor unlocks, paint and brand name are kept; followers keep 25% (min 100).
+- **World drawing** (`FacilityService`): placeholder building if a tier model is missing or lacks BuildArea/Dock; tiles and items are drawn server-side; item models from `ServerStorage/StationModels/<itemId>` or a placeholder block (attribute `ItemUid` on each).
+- **Client:** `BuildController` (Build button; Stations/Decor/Floor/Style tabs; ghost preview; Move/Sell popup; Q/right-click/Esc cancel; own plot only). Dashboard shows Facility Rating, next-tier requirements and the Move button.
 
 ## Phase 2.5 design (not built yet — see TASKS.md)
 **Numbers.** `shared/NumberFormat.lua`: 3 significant digits + K, M, B, T, Qa, Qi, then aa, ab … az, ba …, no cap. All client money text goes through it. Cash is a plain number; never save NaN/inf.

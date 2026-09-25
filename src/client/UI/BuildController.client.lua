@@ -1,0 +1,684 @@
+-- Build mode (bottom centre). Only works while you stand on your own plot.
+--   Stations / Decor: pick an item, then click the floor to place it (R rotates).
+--   Click a placed item (with nothing selected) to Move or Sell it.
+--   Floor: click tiles to buy (concrete) or upgrade (epoxy → polished).
+--   Style: wall/floor paint and your brand name.
+-- Esc, Q or right-click cancels the current tool; Esc/Q with no tool exits build mode.
+-- The ghost preview uses shared BuildRules, the same checks the server runs.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Constants = require(ReplicatedStorage.Shared.Constants)
+local Grid = require(ReplicatedStorage.Shared.Grid)
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
+local StationCatalog = require(ReplicatedStorage.Shared.StationCatalog)
+local DecorCatalog = require(ReplicatedStorage.Shared.DecorCatalog)
+local ClientState = require(script.Parent.ClientState)
+local Format = require(script.Parent.Format)
+local Toast = require(script.Parent.Toast)
+
+local player = Players.LocalPlayer
+local TILE_NAMES = { "Concrete", "Epoxy", "Polished" }
+local COLORS = {
+	Panel = Color3.fromRGB(255, 255, 255),
+	Card = Color3.fromRGB(244, 246, 250),
+	Selected = Color3.fromRGB(219, 234, 254),
+	Text = Color3.fromRGB(20, 22, 28),
+	SubText = Color3.fromRGB(105, 112, 125),
+	Primary = Color3.fromRGB(37, 99, 235),
+	Valid = Color3.fromRGB(34, 197, 94),
+	Invalid = Color3.fromRGB(239, 68, 68),
+}
+
+-- Catalogs in display order (cheapest first)
+local function sortedIds(catalog)
+	local ids = {}
+	for id in pairs(catalog) do table.insert(ids, id) end
+	table.sort(ids, function(a, b)
+		local da, db = catalog[a], catalog[b]
+		if da.tierUnlock ~= db.tierUnlock then return da.tierUnlock < db.tierUnlock end
+		return da.baseCost < db.baseCost
+	end)
+	return ids
+end
+local STATION_IDS = sortedIds(StationCatalog)
+local DECOR_IDS = sortedIds(DecorCatalog)
+
+-- State ----------------------------------------------------------------------
+local active = false
+local tool = nil -- "place" | "move" | "tiles" | nil
+local selectedId = nil -- item being placed
+local movingUid = nil -- placed item being moved
+local rotation = 0
+local tab = "Stations"
+
+-- Plot helpers -----------------------------------------------------------------
+local function myPlot()
+	local plots = workspace:FindFirstChild("Plots")
+	if not plots then return nil end
+	for _, plot in ipairs(plots:GetChildren()) do
+		if plot:GetAttribute("OwnerUserId") == player.UserId then return plot end
+	end
+	return nil
+end
+
+local function myBuildArea()
+	local plot = myPlot()
+	return plot and plot:FindFirstChild("BuildArea", true)
+end
+
+local function onOwnPlot()
+	local plot = myPlot()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not plot or not root or not plot:IsA("BasePart") then return false end
+	local p = plot.CFrame:PointToObjectSpace(root.Position)
+	return math.abs(p.X) <= plot.Size.X / 2 + 2 and math.abs(p.Z) <= plot.Size.Z / 2 + 2
+end
+
+local function mouseRay()
+	local pos = UserInputService:GetMouseLocation()
+	return workspace.CurrentCamera:ViewportPointToRay(pos.X, pos.Y)
+end
+
+-- Cell under the mouse on the BuildArea's top surface
+local function cellUnderMouse(buildArea, tier)
+	local ray = mouseRay()
+	local planePoint = (buildArea.CFrame * CFrame.new(0, buildArea.Size.Y / 2, 0)).Position
+	local normal = buildArea.CFrame.UpVector
+	local denom = ray.Direction:Dot(normal)
+	if math.abs(denom) < 1e-4 then return nil end
+	local t = (planePoint - ray.Origin):Dot(normal) / denom
+	if t < 0 then return nil end
+	return Grid.CellAt(buildArea, tier, ray.Origin + ray.Direction * t)
+end
+
+-- UI -------------------------------------------------------------------------
+local gui = Instance.new("ScreenGui")
+gui.Name = "Build"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local function corner(parent, radius)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = parent
+end
+
+local function textButton(parent, text, size, color)
+	local b = Instance.new("TextButton")
+	b.Size = size
+	b.BackgroundColor3 = color or COLORS.Primary
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 14
+	b.Text = text
+	b.AutoButtonColor = true
+	b.Parent = parent
+	corner(b, 8)
+	return b
+end
+
+local toggle = textButton(gui, "Build", UDim2.new(0, 120, 0, 40))
+toggle.AnchorPoint = Vector2.new(0.5, 1)
+toggle.Position = UDim2.new(0.5, 0, 1, -16)
+toggle.TextSize = 16
+
+local panel = Instance.new("Frame")
+panel.AnchorPoint = Vector2.new(0.5, 1)
+panel.Position = UDim2.new(0.5, 0, 1, -64)
+panel.Size = UDim2.new(0, 640, 0, 170)
+panel.BackgroundColor3 = COLORS.Panel
+panel.Visible = false
+panel.Parent = gui
+corner(panel, 14)
+
+local hint = Instance.new("TextLabel")
+hint.Position = UDim2.new(0, 12, 0, 8)
+hint.Size = UDim2.new(1, -24, 0, 18)
+hint.BackgroundTransparency = 1
+hint.Font = Enum.Font.Gotham
+hint.TextSize = 13
+hint.TextXAlignment = Enum.TextXAlignment.Right
+hint.TextColor3 = COLORS.SubText
+hint.Parent = panel
+
+local tabRow = Instance.new("Frame")
+tabRow.Position = UDim2.new(0, 12, 0, 6)
+tabRow.Size = UDim2.new(0, 360, 0, 26)
+tabRow.BackgroundTransparency = 1
+tabRow.Parent = panel
+local tabLayout = Instance.new("UIListLayout")
+tabLayout.FillDirection = Enum.FillDirection.Horizontal
+tabLayout.Padding = UDim.new(0, 6)
+tabLayout.Parent = tabRow
+
+local content = Instance.new("ScrollingFrame")
+content.Position = UDim2.new(0, 12, 0, 40)
+content.Size = UDim2.new(1, -24, 1, -50)
+content.BackgroundTransparency = 1
+content.BorderSizePixel = 0
+content.ScrollBarThickness = 5
+content.ScrollingDirection = Enum.ScrollingDirection.X
+content.AutomaticCanvasSize = Enum.AutomaticSize.X
+content.CanvasSize = UDim2.new()
+content.Parent = panel
+
+-- Floating cost label next to the mouse
+local cursorLabel = Instance.new("TextLabel")
+cursorLabel.AutomaticSize = Enum.AutomaticSize.X
+cursorLabel.Size = UDim2.new(0, 0, 0, 24)
+cursorLabel.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+cursorLabel.TextColor3 = Color3.new(1, 1, 1)
+cursorLabel.Font = Enum.Font.GothamMedium
+cursorLabel.TextSize = 13
+cursorLabel.Visible = false
+cursorLabel.ZIndex = 5
+cursorLabel.Parent = gui
+corner(cursorLabel, 6)
+local cursorPadding = Instance.new("UIPadding")
+cursorPadding.PaddingLeft = UDim.new(0, 8)
+cursorPadding.PaddingRight = UDim.new(0, 8)
+cursorPadding.Parent = cursorLabel
+
+-- Move / Sell popup for a placed item
+local popup = Instance.new("Frame")
+popup.Size = UDim2.new(0, 170, 0, 0)
+popup.AutomaticSize = Enum.AutomaticSize.Y
+popup.BackgroundColor3 = COLORS.Panel
+popup.Visible = false
+popup.ZIndex = 6
+popup.Parent = gui
+corner(popup, 10)
+local popupLayout = Instance.new("UIListLayout")
+popupLayout.Padding = UDim.new(0, 6)
+popupLayout.SortOrder = Enum.SortOrder.LayoutOrder
+popupLayout.Parent = popup
+local popupPadding = Instance.new("UIPadding")
+popupPadding.PaddingTop = UDim.new(0, 8)
+popupPadding.PaddingBottom = UDim.new(0, 8)
+popupPadding.PaddingLeft = UDim.new(0, 8)
+popupPadding.PaddingRight = UDim.new(0, 8)
+popupPadding.Parent = popup
+local popupTitle = Instance.new("TextLabel")
+popupTitle.LayoutOrder = 1
+popupTitle.Size = UDim2.new(1, 0, 0, 20)
+popupTitle.BackgroundTransparency = 1
+popupTitle.Font = Enum.Font.GothamBold
+popupTitle.TextSize = 14
+popupTitle.TextColor3 = COLORS.Text
+popupTitle.ZIndex = 6
+popupTitle.Parent = popup
+local moveBtn = textButton(popup, "Move", UDim2.new(1, 0, 0, 28))
+moveBtn.LayoutOrder = 2
+moveBtn.ZIndex = 6
+local sellBtn = textButton(popup, "Sell", UDim2.new(1, 0, 0, 28), COLORS.Invalid)
+sellBtn.LayoutOrder = 3
+sellBtn.ZIndex = 6
+local popupUid = nil
+
+-- Ghost preview
+local ghost = Instance.new("Part")
+ghost.Name = "BuildGhost"
+ghost.Anchored = true
+ghost.CanCollide = false
+ghost.CanQuery = false
+ghost.CanTouch = false
+ghost.Material = Enum.Material.ForceField
+ghost.Transparency = 0.3
+
+local function hideGhost()
+	ghost.Parent = nil
+	cursorLabel.Visible = false
+end
+
+local function setTool(newTool, itemId, uid)
+	tool, selectedId, movingUid = newTool, itemId, uid
+	popup.Visible = false
+	if not newTool then hideGhost() end
+	hint.Text = if newTool == "place" then "Click to place · R rotate · Q / right-click cancel"
+		elseif newTool == "move" then "Click to move here · R rotate · Q / right-click cancel"
+		elseif newTool == "tiles" then "Click a tile to buy or upgrade · Q / right-click cancel"
+		else "Click a placed item to move or sell it"
+end
+
+local renderContent -- forward declaration
+
+local function setActive(on)
+	if on and not onOwnPlot() then
+		Toast.Show("Go to your own plot to build")
+		return
+	end
+	active = on
+	panel.Visible = on
+	toggle.Text = if on then "Done" else "Build"
+	setTool(nil)
+	if on then renderContent() end
+end
+
+toggle.Activated:Connect(function()
+	setActive(not active)
+end)
+
+-- Content cards ----------------------------------------------------------------
+local function clearContent()
+	for _, child in ipairs(content:GetChildren()) do
+		if not child:IsA("UIListLayout") then child:Destroy() end
+	end
+end
+
+local contentLayout = Instance.new("UIListLayout")
+contentLayout.FillDirection = Enum.FillDirection.Horizontal
+contentLayout.Padding = UDim.new(0, 8)
+contentLayout.SortOrder = Enum.SortOrder.LayoutOrder
+contentLayout.Parent = content
+
+local function card(order, title, lines, selected, onClick)
+	local b = Instance.new("TextButton")
+	b.LayoutOrder = order
+	b.Size = UDim2.new(0, 130, 1, -8)
+	b.BackgroundColor3 = if selected then COLORS.Selected else COLORS.Card
+	b.Text = ""
+	b.AutoButtonColor = true
+	b.Parent = content
+	corner(b, 10)
+	local t = Instance.new("TextLabel")
+	t.Position = UDim2.new(0, 8, 0, 6)
+	t.Size = UDim2.new(1, -16, 0, 18)
+	t.BackgroundTransparency = 1
+	t.Font = Enum.Font.GothamBold
+	t.TextSize = 14
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	t.TextColor3 = COLORS.Text
+	t.TextTruncate = Enum.TextTruncate.AtEnd
+	t.Text = title
+	t.Parent = b
+	local body = Instance.new("TextLabel")
+	body.Position = UDim2.new(0, 8, 0, 26)
+	body.Size = UDim2.new(1, -16, 1, -32)
+	body.BackgroundTransparency = 1
+	body.Font = Enum.Font.Gotham
+	body.TextSize = 12
+	body.TextWrapped = true
+	body.TextXAlignment = Enum.TextXAlignment.Left
+	body.TextYAlignment = Enum.TextYAlignment.Top
+	body.TextColor3 = COLORS.SubText
+	body.Text = table.concat(lines, "\n")
+	body.Parent = b
+	b.Activated:Connect(onClick)
+	return b
+end
+
+-- Why an item can't be bought right now, or nil
+local function lockReason(data, itemId, def)
+	if data.facilityTier < def.tierUnlock then return "Needs " .. Constants.TIER_NAMES[def.tierUnlock] end
+	if not BuildRules.DecorUnlocked(data, itemId) then return "Premium Decor pack" end
+	if def.max and BuildRules.OwnedCount(data, itemId) >= def.max and not BuildRules.StoredEntry(data, itemId) then
+		return ("Max %d owned"):format(def.max)
+	end
+	return nil
+end
+
+local function itemCards(data, ids, catalog)
+	for i, itemId in ipairs(ids) do
+		local def = catalog[itemId]
+		local stored = 0
+		for _, e in ipairs(data.storage) do
+			if e.itemId == itemId then stored += 1 end
+		end
+		local lock = lockReason(data, itemId, def)
+		local price = if stored > 0 then ("Free · %d in storage"):format(stored) else Format.Money(BuildRules.ItemCost(data, itemId))
+		local lines = { lock or price }
+		if def.description then table.insert(lines, def.description) end
+		card(i, def.name, lines, selectedId == itemId and tool == "place", function()
+			if lock then
+				Toast.Show(def.name .. ": " .. lock)
+				return
+			end
+			rotation = 0
+			setTool("place", itemId)
+			renderContent()
+		end)
+	end
+end
+
+local function floorCards(data)
+	local tier = data.facilityTier
+	local lines = {}
+	for level = 1, Constants.MAX_TILE_LEVEL do
+		table.insert(lines, ("%s %s"):format(TILE_NAMES[level], Format.Money(BuildRules.TileCost(tier, level))))
+	end
+	table.insert(lines, "Rating: concrete 1 pt, epoxy 2, polished 3")
+	card(1, "Buy / upgrade tiles", lines, tool == "tiles", function()
+		setTool(if tool == "tiles" then nil else "tiles")
+		renderContent()
+	end)
+end
+
+local function styleCards(data)
+	local order = 0
+	local function swatchRow(title, target)
+		order += 1
+		local frame = Instance.new("Frame")
+		frame.LayoutOrder = order
+		frame.Size = UDim2.new(0, 190, 1, -8)
+		frame.BackgroundColor3 = COLORS.Card
+		frame.Parent = content
+		corner(frame, 10)
+		local label = Instance.new("TextLabel")
+		label.Position = UDim2.new(0, 8, 0, 6)
+		label.Size = UDim2.new(1, -16, 0, 18)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.GothamBold
+		label.TextSize = 14
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextColor3 = COLORS.Text
+		label.Text = title
+		label.Parent = frame
+		local grid = Instance.new("Frame")
+		grid.Position = UDim2.new(0, 8, 0, 30)
+		grid.Size = UDim2.new(1, -16, 1, -36)
+		grid.BackgroundTransparency = 1
+		grid.Parent = frame
+		local layout = Instance.new("UIGridLayout")
+		layout.CellSize = UDim2.new(0, 36, 0, 30)
+		layout.CellPadding = UDim2.new(0, 6, 0, 6)
+		layout.Parent = grid
+		for index, paint in ipairs(Constants.PAINT_COLORS) do
+			local swatch = Instance.new("TextButton")
+			swatch.Text = if data.paint[target] == index then "✓" else ""
+			swatch.Font = Enum.Font.GothamBold
+			swatch.TextSize = 16
+			swatch.TextColor3 = COLORS.Text
+			swatch.BackgroundColor3 = paint.color
+			swatch.Parent = grid
+			corner(swatch, 6)
+			swatch.Activated:Connect(function()
+				Remotes.SetPaint:FireServer(target, index)
+			end)
+		end
+	end
+	swatchRow("Wall paint", "walls")
+	swatchRow("Floor paint", "floor")
+
+	order += 1
+	local nameFrame = Instance.new("Frame")
+	nameFrame.LayoutOrder = order
+	nameFrame.Size = UDim2.new(0, 200, 1, -8)
+	nameFrame.BackgroundColor3 = COLORS.Card
+	nameFrame.Parent = content
+	corner(nameFrame, 10)
+	local label = Instance.new("TextLabel")
+	label.Position = UDim2.new(0, 8, 0, 6)
+	label.Size = UDim2.new(1, -16, 0, 18)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 14
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextColor3 = COLORS.Text
+	label.Text = "Brand name"
+	label.Parent = nameFrame
+	local box = Instance.new("TextBox")
+	box.Position = UDim2.new(0, 8, 0, 30)
+	box.Size = UDim2.new(1, -16, 0, 30)
+	box.BackgroundColor3 = Color3.new(1, 1, 1)
+	box.Font = Enum.Font.Gotham
+	box.TextSize = 14
+	box.TextColor3 = COLORS.Text
+	box.PlaceholderText = "Up to " .. Constants.BRAND_NAME_MAX_LENGTH .. " characters"
+	box.Text = data.brandName
+	box.ClearTextOnFocus = false
+	box.Parent = nameFrame
+	corner(box, 6)
+	local save = textButton(nameFrame, "Save name", UDim2.new(1, -16, 0, 30))
+	save.Position = UDim2.new(0, 8, 0, 68)
+	save.Activated:Connect(function()
+		Remotes.SetBrandName:FireServer(box.Text)
+	end)
+end
+
+local TABS = { "Stations", "Decor", "Floor", "Style" }
+local tabButtons = {}
+for i, name in ipairs(TABS) do
+	local b = textButton(tabRow, name, UDim2.new(0, 84, 1, 0), COLORS.Card)
+	b.LayoutOrder = i
+	b.TextSize = 13
+	b.TextColor3 = COLORS.Text
+	b.Activated:Connect(function()
+		tab = name
+		setTool(nil)
+		renderContent()
+	end)
+	tabButtons[name] = b
+end
+
+function renderContent()
+	local data = ClientState.data
+	if not data or not active then return end
+	for name, b in pairs(tabButtons) do
+		b.BackgroundColor3 = if name == tab then COLORS.Primary else COLORS.Card
+		b.TextColor3 = if name == tab then Color3.new(1, 1, 1) else COLORS.Text
+	end
+	clearContent()
+	if tab == "Stations" then
+		itemCards(data, STATION_IDS, StationCatalog)
+	elseif tab == "Decor" then
+		itemCards(data, DECOR_IDS, DecorCatalog)
+	elseif tab == "Floor" then
+		floorCards(data)
+	else
+		styleCards(data)
+	end
+end
+
+ClientState.Changed.Event:Connect(function()
+	-- Style tab has a text box; don't rebuild it under the player's cursor every tick
+	if active and tab ~= "Style" then renderContent() end
+end)
+
+-- Popup actions --------------------------------------------------------------
+local function placedEntry(uid)
+	local data = ClientState.data
+	if not data then return nil end
+	for _, entry in ipairs(data.placed) do
+		if entry.uid == uid then return entry end
+	end
+	return nil
+end
+
+moveBtn.Activated:Connect(function()
+	local entry = placedEntry(popupUid)
+	if not entry then return end
+	rotation = entry.rotation
+	setTool("move", entry.itemId, entry.uid)
+end)
+
+sellBtn.Activated:Connect(function()
+	local entry = placedEntry(popupUid)
+	popup.Visible = false
+	if entry then Remotes.SellItem:FireServer(entry.uid) end
+end)
+
+local function openPopup(entry, screenPos)
+	local def = BuildRules.Item(entry.itemId)
+	popupUid = entry.uid
+	popupTitle.Text = def and def.name or entry.itemId
+	sellBtn.Text = ("Sell (+%s)"):format(Format.Money(math.floor((entry.paid or 0) * Constants.SELL_REFUND)))
+	popup.Position = UDim2.new(0, screenPos.X + 12, 0, screenPos.Y - 20)
+	popup.Visible = true
+end
+
+-- Placed item under the mouse (only on your own plot)
+local function itemUnderMouse()
+	local plot = myPlot()
+	if not plot then return nil end
+	local ray = mouseRay()
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { plot }
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * 500, params)
+	local node = hit and hit.Instance
+	while node and node ~= plot do
+		local uid = node:GetAttribute("ItemUid")
+		if uid then return placedEntry(uid) end
+		node = node.Parent
+	end
+	return nil
+end
+
+-- Per-frame preview ------------------------------------------------------------
+local hoverCell = nil -- { key, valid }
+
+RunService.RenderStepped:Connect(function()
+	hoverCell = nil
+	if not active then return end
+	if not onOwnPlot() then
+		setActive(false)
+		Toast.Show("Build mode closed — you left your plot")
+		return
+	end
+	local data = ClientState.data
+	local buildArea = myBuildArea()
+	if not data or not buildArea or not tool then
+		hideGhost()
+		return
+	end
+	local tier = data.facilityTier
+	local cx, cz = cellUnderMouse(buildArea, tier)
+	if not cx then
+		hideGhost()
+		return
+	end
+	local mouse = UserInputService:GetMouseLocation()
+	cursorLabel.Position = UDim2.new(0, mouse.X + 16, 0, mouse.Y - 36)
+
+	if tool == "tiles" then
+		if not Grid.InBounds(tier, cx, cz) then
+			hideGhost()
+			return
+		end
+		local key = Grid.Key(cx, cz)
+		local level = data.tiles[key] or 0
+		local text, valid
+		if level >= Constants.MAX_TILE_LEVEL then
+			text, valid = "Polished (max)", false
+		else
+			local cost = BuildRules.TileCost(tier, level + 1)
+			valid = data.cash >= cost
+			text = ("%s %s %s"):format(if level == 0 then "Buy" else "Upgrade to", TILE_NAMES[level + 1], Format.Money(cost))
+		end
+		ghost.Size = Vector3.new(Grid.CELL - 0.1, 0.5, Grid.CELL - 0.1)
+		ghost.CFrame = Grid.FootprintCFrame(buildArea, tier, { 1, 1 }, cx, cz, 0) * CFrame.new(0, 0.3, 0)
+		ghost.Color = if valid then COLORS.Valid else COLORS.Invalid
+		ghost.Parent = workspace
+		cursorLabel.Text = text
+		cursorLabel.Visible = true
+		hoverCell = { key = key, valid = valid }
+		return
+	end
+
+	-- place / move
+	local def = BuildRules.Item(selectedId)
+	if not def then
+		hideGhost()
+		return
+	end
+	local w, d = Grid.Dims(def.footprint, rotation)
+	local ax, az = cx - math.floor((w - 1) / 2), cz - math.floor((d - 1) / 2)
+	local key = Grid.Key(ax, az)
+	local ok, err = BuildRules.CanPlace(data, selectedId, key, rotation, movingUid)
+	local text
+	if tool == "place" then
+		local stored = BuildRules.StoredEntry(data, selectedId)
+		local cost = if stored then 0 else BuildRules.ItemCost(data, selectedId)
+		if ok and cost > data.cash then ok, err = false, "insufficient_funds" end
+		text = def.name .. " · " .. (if stored then "Free (storage)" else Format.Money(cost))
+	else
+		text = "Move " .. def.name
+	end
+	if not ok then
+		text ..= " · " .. (({
+			out_of_bounds = "doesn't fit",
+			tile_not_bought = "buy the floor first",
+			cell_occupied = "space taken",
+			insufficient_funds = "not enough cash",
+		})[err] or "can't place")
+	end
+
+	local cf = Grid.FootprintCFrame(buildArea, tier, def.footprint, ax, az, rotation)
+	local height = math.max(def.height, 0.5)
+	ghost.Size = Vector3.new(def.footprint[1] * Grid.CELL - 0.3, height, def.footprint[2] * Grid.CELL - 0.3)
+	ghost.CFrame = cf * CFrame.new(0, height / 2, 0)
+	ghost.Color = if ok then COLORS.Valid else COLORS.Invalid
+	ghost.Parent = workspace
+	cursorLabel.Text = text
+	cursorLabel.Visible = true
+	hoverCell = { key = key, valid = ok }
+end)
+
+-- Input ------------------------------------------------------------------------
+local function cancelOrExit()
+	if tool or popup.Visible then
+		setTool(nil)
+		renderContent()
+	else
+		setActive(false)
+	end
+end
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if not active then return end
+	if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.Q then
+		if not UserInputService:GetFocusedTextBox() then cancelOrExit() end
+		return
+	end
+	if processed then return end
+
+	if input.UserInputType == Enum.UserInputType.MouseButton2 then
+		if tool then
+			setTool(nil)
+			renderContent()
+		end
+	elseif input.KeyCode == Enum.KeyCode.R and (tool == "place" or tool == "move") then
+		rotation = (rotation + 1) % 4
+	elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if tool == "tiles" then
+			if hoverCell then
+				local level = (ClientState.data.tiles[hoverCell.key] or 0)
+				if level == 0 then
+					Remotes.BuyTile:FireServer(hoverCell.key)
+				elseif level < Constants.MAX_TILE_LEVEL then
+					Remotes.UpgradeTile:FireServer(hoverCell.key)
+				end
+			end
+		elseif tool == "place" then
+			if hoverCell and hoverCell.valid then
+				Remotes.PlaceItem:FireServer(selectedId, hoverCell.key, rotation)
+			end
+		elseif tool == "move" then
+			if hoverCell and hoverCell.valid then
+				Remotes.MoveItem:FireServer(movingUid, hoverCell.key, rotation)
+				setTool(nil)
+			end
+		else
+			local entry = itemUnderMouse()
+			if entry then
+				openPopup(entry, UserInputService:GetMouseLocation())
+			else
+				popup.Visible = false
+			end
+		end
+	end
+end)
+
+-- Feedback for sells
+Remotes.ActionResult.OnClientEvent:Connect(function(action, ok, value)
+	if action == "SellItem" and ok then
+		Toast.Show(("Sold for %s"):format(Format.Money(value or 0)))
+	elseif action == "SetBrandName" and ok then
+		Toast.Show(("Brand renamed to %s"):format(tostring(value)))
+	end
+end)
+
+setTool(nil)

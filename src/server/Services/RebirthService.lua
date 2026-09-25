@@ -2,6 +2,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local DataService = require(script.Parent.DataService)
 local FacilityService = require(script.Parent.FacilityService)
+local BuildService = require(script.Parent.BuildService)
 
 local RebirthService = {}
 
@@ -26,6 +27,10 @@ function RebirthService.Rebirth(player)
 	end
 	data.deliveries = {}
 	data.facilityTier = 1
+	-- Grid back to the starter kit; decor unlocks, paint and brand name are kept
+	BuildService.ResetForRebirth(data)
+	-- You sold the brand and its audience; you keep your founder following
+	data.followers = math.max(Constants.STARTING_FOLLOWERS, data.followers * Constants.REBIRTH_FOLLOWER_KEEP)
 	-- totalRevenue is lifetime (leaderboard); reset the rebirth progress marker instead
 	data.stats.totalRevenue = 0
 

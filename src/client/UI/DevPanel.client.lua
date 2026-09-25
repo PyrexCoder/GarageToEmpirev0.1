@@ -1,4 +1,4 @@
--- Studio-only test buttons (bottom-left). Never shows in the live game.
+-- Studio-only test buttons (top right, left of the Products panel). Never shows in the live game.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,6 +11,7 @@ if not remote then return end
 local BUTTONS = {
 	{ "AddCash", "+$10,000" },
 	{ "NextTier", "Next tier" },
+	{ "BuyAllTiles", "Buy all tiles" },
 	{ "RebirthReady", "Rebirth ready" },
 	{ "DeliverNow", "Deliver now" },
 	{ "ResetSave", "Reset save" },
@@ -22,8 +23,8 @@ gui.ResetOnSpawn = false
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local frame = Instance.new("Frame")
-frame.AnchorPoint = Vector2.new(0, 1)
-frame.Position = UDim2.new(0, 16, 1, -16)
+frame.AnchorPoint = Vector2.new(0, 0)
+frame.Position = UDim2.new(1, -512, 0, 60)
 frame.Size = UDim2.new(0, 140, 0, 0)
 frame.AutomaticSize = Enum.AutomaticSize.Y
 frame.BackgroundColor3 = Color3.fromRGB(255, 237, 213)

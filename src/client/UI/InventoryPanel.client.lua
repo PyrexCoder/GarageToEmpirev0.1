@@ -312,7 +312,7 @@ end
 
 local function render(data)
 	local owned = countOwned(data)
-	local slots = Constants.TIER_SLOTS[data.facilityTier]
+	local slots = Economy.SkuSlots(data) -- one product per placed Shelf
 	slotsLabel.Text = if slots == math.huge then ("%d products"):format(owned) else ("Slots %d/%d"):format(owned, slots)
 
 	local anyForSale = false
@@ -358,7 +358,7 @@ local function render(data)
 			if data.facilityTier < sku.unlockTier then
 				shop.Button.Text = ("Needs %s"):format(Constants.TIER_NAMES[sku.unlockTier])
 			elseif owned >= slots then
-				shop.Button.Text = "No free slots"
+				shop.Button.Text = "Needs a Shelf"
 			else
 				-- Relaunching a product you've sold before comes with no starting stock
 				local verb = if data.launchedSKUs and data.launchedSKUs[skuId] then "Relaunch" else "Launch"

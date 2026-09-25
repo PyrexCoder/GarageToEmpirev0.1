@@ -8,7 +8,8 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local Remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 Remotes.Name = "Remotes"
 Remotes.Parent = ReplicatedStorage
-for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRebirth", "DataUpdated", "LeaderboardUpdated", "ActionResult", "RequestSync", "PayoutReceived", "ShipNow", "DiscontinueProduct" }) do
+for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRebirth", "DataUpdated", "LeaderboardUpdated", "ActionResult", "RequestSync", "PayoutReceived", "ShipNow", "DiscontinueProduct",
+	"BuyTile", "UpgradeTile", "PlaceItem", "MoveItem", "SellItem", "MoveFacility", "SetPaint", "SetBrandName" }) do
 	if not Remotes:FindFirstChild(name) then
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
@@ -29,6 +30,7 @@ local GamepassService = require(Services.GamepassService)
 local DevProductService = require(Services.DevProductService)
 local DevService = require(Services.DevService)
 local PayoutService = require(Services.PayoutService)
+local BuildService = require(Services.BuildService)
 
 DataService.StartAutosave()
 GamepassService.Start()
@@ -43,6 +45,7 @@ local function onPlayerAdded(player)
 	if not data then return end -- load failed (kicked) or player left mid-load
 	InventoryService.Reconcile(player)
 	PayoutService.OnLoaded(player)
+	BuildService.OnLoaded(player)
 	GamepassService.LoadOwnership(player)
 	FacilityService.Assign(player)
 	FacilityService.SetTier(player, data.facilityTier)
@@ -55,6 +58,7 @@ for _, p in ipairs(Players:GetPlayers()) do task.spawn(onPlayerAdded, p) end
 Players.PlayerRemoving:Connect(function(player)
 	task.spawn(LeaderboardService.Push, player) -- reads data before Release clears it
 	FacilityService.Release(player)
+	BuildService.PlayerRemoving(player)
 	DataService.Release(player)
 end)
 
@@ -91,6 +95,42 @@ Remotes.ShipNow.OnServerEvent:Connect(function(player)
 	PayoutService.ShipNow(player) -- ignored when nothing is pending
 end)
 
+-- Build grid (BuildService validates everything via shared BuildRules)
+Remotes.BuyTile.OnServerEvent:Connect(function(player, cellKey)
+	reply(player, "BuyTile", BuildService.BuyTile(player, cellKey))
+end)
+
+Remotes.UpgradeTile.OnServerEvent:Connect(function(player, cellKey)
+	reply(player, "UpgradeTile", BuildService.UpgradeTile(player, cellKey))
+end)
+
+Remotes.PlaceItem.OnServerEvent:Connect(function(player, itemId, cellKey, rotation)
+	if type(itemId) ~= "string" then return end
+	reply(player, "PlaceItem", BuildService.PlaceItem(player, itemId, cellKey, rotation))
+end)
+
+Remotes.MoveItem.OnServerEvent:Connect(function(player, uid, cellKey, rotation)
+	if type(uid) ~= "number" then return end
+	reply(player, "MoveItem", BuildService.MoveItem(player, uid, cellKey, rotation))
+end)
+
+Remotes.SellItem.OnServerEvent:Connect(function(player, uid)
+	if type(uid) ~= "number" then return end
+	reply(player, "SellItem", BuildService.SellItem(player, uid))
+end)
+
+Remotes.MoveFacility.OnServerEvent:Connect(function(player)
+	reply(player, "MoveFacility", BuildService.MoveFacility(player))
+end)
+
+Remotes.SetPaint.OnServerEvent:Connect(function(player, target, colorIndex)
+	reply(player, "SetPaint", BuildService.SetPaint(player, target, colorIndex))
+end)
+
+Remotes.SetBrandName.OnServerEvent:Connect(function(player, text)
+	reply(player, "SetBrandName", BuildService.SetBrandName(player, text))
+end)
+
 -- Client UI asks for a snapshot once it's listening (the join-time Sync can arrive before that)
 Remotes.RequestSync.OnServerEvent:Connect(function(player)
 	DataService.Sync(player)
@@ -110,7 +150,7 @@ RunService.Heartbeat:Connect(function(dt)
 			AdSpendService.Tick(player, tick)
 			ProductService.Tick(player, tick)
 			InventoryService.AutoRestockTick(player)
-			FacilityService.CheckTierUp(player)
+			BuildService.Tick(player, tick)
 			DataService.Sync(player)
 		end
 	end

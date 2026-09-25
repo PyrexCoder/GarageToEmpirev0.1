@@ -58,36 +58,41 @@
 - [x] Dev tool: "Rebirth ready"
 - [ ] Verify in Studio (steps below)
 
-### Grid building (new design — replaces auto tier-up; not built yet, open questions in CLAUDE.md)
-- [ ] Each facility tier model has a `BuildArea` part and a `Dock` part; grid of 4-stud cells over BuildArea (placeholders get both)
-- [ ] `data.tiles[cellKey] = level` (0 unbought, 1 concrete, 2 epoxy, 3 polished); Tier 1 starts with 40% of cells at level 1
-- [ ] `BuyTile` / `UpgradeTile` remotes; cost scales by tier and level
-- [ ] `src/shared/StationCatalog.lua`: Shelf (+1 SKU slot), PackingTable (−1s payout cycle, floor 10s), Desk (1 staff seat), RingLight (+followers/min), Conveyor (T3), ServerRack (T4); each has cost, footprint, tierUnlock
-- [ ] `data.placed = { { itemId, cell, rotation } }`; `PlaceItem` / `MoveItem` / `SellItem` (50% refund) remotes; server checks bought cells, footprint fits, no overlap
-- [ ] Tile level under a station: +2% per level to that station's effect
-- [ ] Adjacency (in `Economy.lua`): PackingTable touching Dock +10%; Shelf touching a PackingTable +5% sell rate
-- [ ] SKU slots = Shelf count (replaces `TIER_SLOTS`); staff cap = Desk count (Phase 2.5 staff)
-- [ ] Conveyor (T3): a Shelf connected to a PackingTable through a chain of Conveyors counts as adjacent
-- [ ] ServerRack (T4): +1 max inbox messages and −15% inbox interval each, max 3
-- [ ] RingLight: +followers/min by tier (T1 5, T2 20, T3 80, T4 300), written to `data.followers` now
-- [ ] Starter kit: new players and every rebirth get 1 free Shelf + 1 free PackingTable pre-placed next to the Dock
-- [ ] Client build mode: toggle button; click to place; click a placed item to Move or Sell; Esc exits; only inside your own plot
-- [ ] Price table (costs, footprints) — proposed, awaiting approval
+### Grid building
+- [x] Facility models have `BuildArea` + `Dock` parts (placeholders include both); 4-stud cells; grid size per tier in `Constants.GRID_SIZES`
+- [x] `data.tiles[cellKey]` (1 concrete, 2 epoxy, 3 polished); fresh facilities start with 40% concrete from the front row back
+- [x] `BuyTile` / `UpgradeTile`: $20/$60/$250/$1,000 per cell by tier; epoxy 3×, polished 8×
+- [x] `shared/StationCatalog.lua` (approved price table): Shelf $800 ×1.9 each, Packing Table $300 ×1.5, Desk $1,000, Ring Light $500, Conveyor $250 (T3), Server Rack $50,000 (T4, max 3)
+- [x] `data.placed` / `data.storage`; `PlaceItem` (storage first, free) / `MoveItem` / `SellItem` (50% refund); shared `BuildRules.CanPlace` checks bought cells, bounds, overlap, tier, premium
+- [x] `Economy.Layout`: tile bonus (+2% per level of the lowest tile under a station), Packing Table at Dock +10%, linked Shelves +5% sell rate each, Conveyor chains link, slots = Shelves, staff seats = Desks, Ring Light followers/min, Server Racks
+- [x] Payout cycle also reduced by Packing Tables (−1s each, with bonuses)
+- [x] Starter kit (new players, old saves, rebirths): free Packing Table at the Dock + free Shelf beside it
+- [x] Build mode: Build button → Stations / Decor / Floor / Style tabs; ghost preview (green/red) with cost; click to place, R rotate; click a placed item → Move / Sell; Q / right-click cancels (Esc also, if Roblox doesn't take it for its menu); only on your own plot
+- [x] Facility Rating (concrete 1, epoxy 2, polished 3; points ÷ (cells × 2), max 100%) with a bar on the dashboard
 
 ### Tier move
-- [ ] "Move to <next facility>" button appears when ALL are true: this run's revenue ≥ threshold, Facility Rating ≥ 80%, cash ≥ move cost (`Constants.MOVE_COST`, ~40% of threshold)
-- [ ] Moving spends the cash; all stations and decor go to `data.storage` (re-place free); new facility starts at 40% concrete; paint and brand name carry over
+- [x] Dashboard lists next-tier requirements (revenue ✓/✗, rating ✓/✗, cash ✓/✗); "Move to …" button appears when all are met
+- [x] `MoveFacility`: spends `MOVE_COST` ($2K / $20K / $200K), everything to storage, new facility at 40% concrete; paint and brand name carry over
+- [x] Auto tier-up removed from the tick loop
 
 ### Customization (cosmetic only)
-- [ ] `shared/DecorCatalog.lua`: plants, posters, couches, neon signs, rugs; placed on the grid with the same Place/Move/Sell remotes, `cosmetic = true`
-- [ ] `data.paint = { walls, floor }` + `SetPaint` remote
-- [ ] `data.brandName` (max 20 chars, `TextService:FilterStringAsync`, rejected if filtering fails) + `SetBrandName`; shown on the facility sign and delivery van (SurfaceGui)
-- [ ] `data.unlockedDecor[itemId]`; premium decor sets unlock via gamepass/dev product (placeholder IDs in Constants)
+- [x] `shared/DecorCatalog.lua`: Potted Plant, Palm, Poster, Couch, Rug; premium Neon Sign, Neon Strip, Gold Plant
+- [x] `SetPaint` (walls / floor, 8 colours); walls = parts named "Wall…", floor = tile colour
+- [x] `SetBrandName` (≤20 chars, `TextService` filtered, rejected on failure, 5s cooldown); shown on the facility `Sign` part and the van's `Sign` part
+- [x] Premium decor: `PremiumDecor` gamepass or `DEVPRODUCT_PREMIUM_DECOR` (placeholder IDs)
 
-### Rebirth changes
-- [ ] Tiles, placed items and storage reset to the starter kit; decor unlocks, paint and brand name are kept
+### Other changes in this build
+- [x] Restock cost = 40% × restockUnits × sellPrice for every product (derived in `ProductCatalog.lua`)
+- [x] `data.followers` (starts 100); rebirth keeps 25% (min 100)
+- [x] Dev tools: "Next tier" now moves for free; "Buy all tiles"
+- [ ] Verify in Studio (steps below)
 
-**Verify steps (current build):** Play → you spawn on your own plot next to a grey "Garage" placeholder → dev "Next tier" → building becomes a blue "Storage Unit" and toast shows → "Rebirth ready" → over the next ticks it climbs to HQ (yellow) → "Sell the Brand" appears top-right → click once: "Confirm? Reset run · x1.5" (reverts after 3s) → click twice: toast "Brand sold! All revenue now x1.5", back to Garage + Basic Tee, cash kept, tier label shows x1.5 → Top Brands shows your name within 60s with your lifetime revenue → Stop/Play: still x1.5 and the leaderboard entry is kept.
+**Grid verify steps:** Play → Reset save → Garage shows a floor grid (front rows concrete, back rows faint), a yellow Dock, a Packing Table and Shelf → Products header "Slots 1/1", Phone Case says "Needs a Shelf" → Build → Stations → Shelf ($800, after +$10,000) → green ghost on concrete, red on faint tiles → place → Slots 1/2, launch Phone Case → click the new Shelf → Move (R to rotate) → Sell (+$400) → Floor tab → click faint tiles to buy, click again to upgrade (Rating bar rises) → Style → paint walls/floor, set a brand name (appears on the sign) → "Buy all tiles" then epoxy a few → Rating ≥ 80% → "Rebirth ready" for revenue → Move button appears → Move: Storage Unit, stations in storage ("Free · 1 in storage") → re-place them.
+
+**Earlier Phase 2 verify steps (plots, leaderboard, rebirth):** Play → you spawn on your own plot next to a grey "Garage" placeholder → dev "Next tier" → building becomes a blue "Storage Unit" and toast shows → "Rebirth ready" → over the next ticks it climbs to HQ (yellow) → "Sell the Brand" appears top-right → click once: "Confirm? Reset run · x1.5" (reverts after 3s) → click twice: toast "Brand sold! All revenue now x1.5", back to Garage + Basic Tee, cash kept, tier label shows x1.5 → Top Brands shows your name within 60s with your lifetime revenue → Stop/Play: still x1.5 and the leaderboard entry is kept.
+
+## Later
+- [ ] Expand `ProductCatalog` to ~15 SKUs (2–4 per tier) so Tier 4 shelves stay useful
 
 ## Phase 2.5 — Economy Depth (after Progression, before Monetization)
 Design only — not built yet. See CLAUDE.md → "Phase 2.5 design" for the rules.

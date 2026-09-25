@@ -1,4 +1,4 @@
--- Top brands by lifetime revenue (left side, under the dashboard). Click the
+-- Top brands by lifetime revenue (left side, under the dashboard and facility progress). Click the
 -- header to collapse. Your own row is highlighted.
 -- TODO (Phase 4): final styling.
 local Players = game:GetService("Players")
@@ -14,7 +14,7 @@ gui.ResetOnSpawn = false
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local panel = Instance.new("Frame")
-panel.Position = UDim2.new(0, 16, 0, 164)
+panel.Position = UDim2.new(0, 16, 0, 370)
 panel.Size = UDim2.new(0, 260, 0, 36 + ROW_HEIGHT * VISIBLE_ROWS + 8)
 panel.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 panel.Parent = gui

@@ -1,12 +1,167 @@
--- Sales/ad math shared by server (the real numbers) and client (display only),
--- so the $/sec the UI shows always matches what the server pays out.
+-- Sales/ad/layout math shared by server (the real numbers) and client (display only),
+-- so what the UI shows always matches what the server pays out.
 local Constants = require(script.Parent.Constants)
+local Grid = require(script.Parent.Grid)
+local StationCatalog = require(script.Parent.StationCatalog)
 
 local Economy = {}
 
--- Units per second a SKU sells at the given ad level
-function Economy.SellRate(sku, adLevel)
-	return sku.baseSellRate * (1 + adLevel * sku.adSellBoost)
+-- Layout effects -------------------------------------------------------------
+
+local layoutCache = setmetatable({}, { __mode = "k" }) -- [data] = result for data.layoutVersion
+
+local function neighbourKeys(cells)
+	local own, out = {}, {}
+	for _, c in ipairs(cells) do
+		own[Grid.Key(c[1], c[2])] = true
+	end
+	for _, c in ipairs(cells) do
+		for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+			local key = Grid.Key(c[1] + d[1], c[2] + d[2])
+			if not own[key] then out[key] = true end
+		end
+	end
+	return out
+end
+
+-- Effects of the placed stations: product slots, staff seats, sell multiplier,
+-- payout cycle reduction, followers/min, server racks. Cached per data.layoutVersion.
+function Economy.Layout(data)
+	local cached = layoutCache[data]
+	if cached and cached.version == data.layoutVersion then return cached end
+
+	local tier = data.facilityTier
+	local stations = {}
+	local occupant = {} -- cellKey -> station
+	for _, entry in ipairs(data.placed) do
+		local def = StationCatalog[entry.itemId]
+		local x, z = Grid.Parse(entry.cell)
+		if def and x then
+			local cells = Grid.Cells(def.footprint, x, z, entry.rotation)
+			-- Tile bonus uses the lowest tile level under the station
+			local lowest = Constants.MAX_TILE_LEVEL
+			for _, c in ipairs(cells) do
+				lowest = math.min(lowest, data.tiles[Grid.Key(c[1], c[2])] or 0)
+			end
+			local station = { id = entry.itemId, cells = cells, bonus = 1 + Constants.TILE_EFFECT_BONUS * lowest }
+			table.insert(stations, station)
+			for _, c in ipairs(cells) do
+				occupant[Grid.Key(c[1], c[2])] = station
+			end
+		end
+	end
+
+	local dock = {}
+	for _, c in ipairs(Grid.DockCells(tier)) do
+		dock[Grid.Key(c[1], c[2])] = true
+	end
+
+	-- Packing Tables plus every Conveyor chained to one count as "linked"
+	local linked = {}
+	local queue = {}
+	for _, s in ipairs(stations) do
+		if s.id == "PackingTable" then
+			linked[s] = true
+			table.insert(queue, s)
+		end
+	end
+	while #queue > 0 do
+		local s = table.remove(queue)
+		for key in pairs(neighbourKeys(s.cells)) do
+			local n = occupant[key]
+			if n and n.id == "Conveyor" and not linked[n] then
+				linked[n] = true
+				table.insert(queue, n)
+			end
+		end
+	end
+
+	local result = {
+		version = data.layoutVersion,
+		skuSlots = 0,
+		staffSeats = 0,
+		sellMultiplier = 1,
+		payoutReduction = 0,
+		followersPerMinute = 0,
+		serverRacks = 0,
+		linkedShelves = 0,
+	}
+	for _, s in ipairs(stations) do
+		if s.id == "Shelf" then
+			result.skuSlots += 1
+			for key in pairs(neighbourKeys(s.cells)) do
+				if occupant[key] and linked[occupant[key]] then
+					result.linkedShelves += 1
+					result.sellMultiplier += Constants.SHELF_LINK_SELL_BONUS * s.bonus
+					break
+				end
+			end
+		elseif s.id == "PackingTable" then
+			local atDock = false
+			for key in pairs(neighbourKeys(s.cells)) do
+				if dock[key] then
+					atDock = true
+					break
+				end
+			end
+			local reduction = Constants.PACKING_TABLE_PAYOUT_REDUCTION_SECONDS * s.bonus
+			result.payoutReduction += if atDock then reduction * (1 + Constants.DOCK_BONUS) else reduction
+		elseif s.id == "Desk" then
+			result.staffSeats += 1
+		elseif s.id == "RingLight" then
+			result.followersPerMinute += (Constants.RINGLIGHT_FOLLOWERS_PER_MIN[tier] or 0) * s.bonus
+		elseif s.id == "ServerRack" then
+			result.serverRacks = math.min(StationCatalog.ServerRack.max, result.serverRacks + 1)
+		end
+	end
+
+	layoutCache[data] = result
+	return result
+end
+
+function Economy.SkuSlots(data)
+	return Economy.Layout(data).skuSlots
+end
+
+-- Facility Rating: concrete 1 pt, epoxy 2, polished 3; points / (cells × 2), capped at 1
+function Economy.FacilityRating(data)
+	local cols, rows = Grid.Size(data.facilityTier)
+	local points = 0
+	for _, level in pairs(data.tiles) do
+		points += level
+	end
+	return math.min(1, points / (cols * rows * 2))
+end
+
+-- Requirements for moving to the next tier (nil at the top tier)
+function Economy.MoveRequirements(data)
+	local nextTier = data.facilityTier + 1
+	local threshold = Constants.TIER_THRESHOLDS[nextTier]
+	if not threshold then return nil end
+	local rating = Economy.FacilityRating(data)
+	local cost = Constants.MOVE_COST[nextTier]
+	local req = {
+		nextTier = nextTier,
+		threshold = threshold,
+		revenueOk = data.stats.totalRevenue >= threshold,
+		rating = rating,
+		ratingOk = rating >= Constants.MOVE_RATING_REQUIRED,
+		cost = cost,
+		cashOk = data.cash >= cost,
+	}
+	req.ready = req.revenueOk and req.ratingOk and req.cashOk
+	return req
+end
+
+-- Sales ---------------------------------------------------------------------
+
+-- Units per second a SKU sells at the given ad level (with layout bonuses when data is given)
+function Economy.SellRate(sku, adLevel, data)
+	local rate = sku.baseSellRate * (1 + adLevel * sku.adSellBoost)
+	if data then
+		rate *= Economy.Layout(data).sellMultiplier
+	end
+	return rate
 end
 
 -- Ad level actually applied, including the AdBoost dev product while active
@@ -22,14 +177,15 @@ end
 
 -- Cash per second from sales while the SKU is in stock
 function Economy.RevenuePerSecond(sku, adLevel, data)
-	return Economy.SellRate(sku, adLevel) * sku.sellPrice * Economy.RevenueMultiplier(data)
+	return Economy.SellRate(sku, adLevel, data) * sku.sellPrice * Economy.RevenueMultiplier(data)
 end
 
--- Seconds between payouts: shorter at higher tiers and with Packers, never below the minimum
+-- Seconds between payouts: shorter at higher tiers, with Packers and Packing Tables; never below the minimum
 function Economy.PayoutCycleSeconds(data)
 	local base = Constants.PAYOUT_CYCLE_SECONDS[data.facilityTier] or Constants.PAYOUT_CYCLE_SECONDS[1]
 	local packers = (data.staff and data.staff.Packer) or 0
-	return math.max(Constants.PAYOUT_MIN_CYCLE_SECONDS, base - packers * Constants.PACKER_PAYOUT_REDUCTION_SECONDS)
+	local reduction = packers * Constants.PACKER_PAYOUT_REDUCTION_SECONDS + Economy.Layout(data).payoutReduction
+	return math.max(Constants.PAYOUT_MIN_CYCLE_SECONDS, base - reduction)
 end
 
 -- Cash per second spent on ads at the player's chosen level
@@ -45,7 +201,7 @@ end
 
 -- Seconds until the SKU sells out at its current rate (math.huge if not selling)
 function Economy.SecondsOfStock(sku, inv, data, now)
-	local rate = Economy.SellRate(sku, Economy.EffectiveAdLevel(data, inv, now))
+	local rate = Economy.SellRate(sku, Economy.EffectiveAdLevel(data, inv, now), data)
 	if rate <= 0 then return math.huge end
 	return inv.stock / rate
 end

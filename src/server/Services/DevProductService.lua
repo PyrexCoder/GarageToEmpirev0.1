@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
+local DecorCatalog = require(ReplicatedStorage.Shared.DecorCatalog)
 
 local receiptStore
 do
@@ -26,6 +27,10 @@ local function grant(player, productId)
 		return InventoryService.InstantRestockAll(player, 50)
 	elseif productId == Constants.DEVPRODUCT_AD_BOOST then
 		data.adBoostExpiresAt = math.max(os.time(), data.adBoostExpiresAt or 0) + 86400
+	elseif productId == Constants.DEVPRODUCT_PREMIUM_DECOR then
+		for itemId, def in pairs(DecorCatalog) do
+			if def.premium then data.unlockedDecor[itemId] = true end
+		end
 	elseif productId == Constants.DEVPRODUCT_REBIRTH_SKIP then
 		data.stats.totalRevenue = math.max(data.stats.totalRevenue, Constants.REBIRTH_REVENUE_THRESHOLD)
 	else

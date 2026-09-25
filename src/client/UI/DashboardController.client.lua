@@ -67,6 +67,107 @@ tierLabel.TextSize = 16
 tierLabel.Font = Enum.Font.Gotham
 tierLabel.Parent = gui
 
+local followersLabel = tierLabel:Clone()
+followersLabel.Position = UDim2.new(0, 16, 0, 150)
+followersLabel.Parent = gui
+
+-- Facility Rating bar + next-tier requirements + Move button
+local progress = Instance.new("Frame")
+progress.Position = UDim2.new(0, 16, 0, 178)
+progress.Size = UDim2.new(0, 260, 0, 0)
+progress.AutomaticSize = Enum.AutomaticSize.Y
+progress.BackgroundColor3 = Color3.new(1, 1, 1)
+progress.Parent = gui
+Instance.new("UICorner", progress).CornerRadius = UDim.new(0, 12)
+local progressPadding = Instance.new("UIPadding")
+progressPadding.PaddingTop = UDim.new(0, 10)
+progressPadding.PaddingBottom = UDim.new(0, 10)
+progressPadding.PaddingLeft = UDim.new(0, 12)
+progressPadding.PaddingRight = UDim.new(0, 12)
+progressPadding.Parent = progress
+local progressLayout = Instance.new("UIListLayout")
+progressLayout.Padding = UDim.new(0, 4)
+progressLayout.SortOrder = Enum.SortOrder.LayoutOrder
+progressLayout.Parent = progress
+
+local function progressLabel(order, size, bold)
+	local l = Instance.new("TextLabel")
+	l.LayoutOrder = order
+	l.Size = UDim2.new(1, 0, 0, size + 4)
+	l.BackgroundTransparency = 1
+	l.Font = if bold then Enum.Font.GothamBold else Enum.Font.Gotham
+	l.TextSize = size
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	l.TextColor3 = Color3.fromRGB(20, 22, 28)
+	l.Parent = progress
+	return l
+end
+
+local ratingLabel = progressLabel(1, 14, true)
+local ratingBar = Instance.new("Frame")
+ratingBar.LayoutOrder = 2
+ratingBar.Size = UDim2.new(1, 0, 0, 8)
+ratingBar.BackgroundColor3 = Color3.fromRGB(226, 232, 240)
+ratingBar.Parent = progress
+Instance.new("UICorner", ratingBar).CornerRadius = UDim.new(1, 0)
+local ratingFill = Instance.new("Frame")
+ratingFill.Size = UDim2.new(0, 0, 1, 0)
+ratingFill.BackgroundColor3 = Color3.fromRGB(37, 99, 235)
+ratingFill.Parent = ratingBar
+Instance.new("UICorner", ratingFill).CornerRadius = UDim.new(1, 0)
+-- Marker at the rating needed to move
+local ratingMark = Instance.new("Frame")
+ratingMark.AnchorPoint = Vector2.new(0.5, 0.5)
+ratingMark.Position = UDim2.new(Constants.MOVE_RATING_REQUIRED, 0, 0.5, 0)
+ratingMark.Size = UDim2.new(0, 2, 1, 6)
+ratingMark.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
+ratingMark.BorderSizePixel = 0
+ratingMark.Parent = ratingBar
+
+local nextLabel = progressLabel(3, 13, true)
+local revenueReq = progressLabel(4, 13)
+local ratingReq = progressLabel(5, 13)
+local cashReq = progressLabel(6, 13)
+
+local moveBtn = Instance.new("TextButton")
+moveBtn.LayoutOrder = 7
+moveBtn.Size = UDim2.new(1, 0, 0, 30)
+moveBtn.BackgroundColor3 = Color3.fromRGB(22, 163, 74)
+moveBtn.TextColor3 = Color3.new(1, 1, 1)
+moveBtn.Font = Enum.Font.GothamBold
+moveBtn.TextSize = 14
+moveBtn.Visible = false
+moveBtn.Parent = progress
+Instance.new("UICorner", moveBtn).CornerRadius = UDim.new(0, 8)
+moveBtn.Activated:Connect(function()
+	Remotes.MoveFacility:FireServer()
+end)
+
+local function requirementText(label, ok, text)
+	label.Text = (if ok then "✓ " else "✗ ") .. text
+	label.TextColor3 = if ok then Color3.fromRGB(22, 163, 74) else Color3.fromRGB(220, 38, 38)
+end
+
+local function renderProgress(data)
+	local rating = Economy.FacilityRating(data)
+	ratingLabel.Text = ("Facility Rating %d%%"):format(math.floor(rating * 100))
+	ratingFill.Size = UDim2.new(rating, 0, 1, 0)
+
+	local req = Economy.MoveRequirements(data)
+	local showReq = req ~= nil
+	for _, l in ipairs({ nextLabel, revenueReq, ratingReq, cashReq }) do
+		l.Visible = showReq
+	end
+	moveBtn.Visible = showReq and req.ready
+	if not req then return end
+	local nextName = Constants.TIER_NAMES[req.nextTier]
+	nextLabel.Text = "Next: " .. nextName
+	requirementText(revenueReq, req.revenueOk, ("Revenue %s / %s"):format(Format.Money(data.stats.totalRevenue), Format.Money(req.threshold)))
+	requirementText(ratingReq, req.ratingOk, ("Rating %d%% / %d%%"):format(math.floor(req.rating * 100), Constants.MOVE_RATING_REQUIRED * 100))
+	requirementText(cashReq, req.cashOk, ("Cash %s / %s move cost"):format(Format.Money(data.cash), Format.Money(req.cost)))
+	moveBtn.Text = ("Move to %s · %s"):format(nextName, Format.Money(req.cost))
+end
+
 -- "+$X" that floats up next to the cash label on payouts
 local popLabel = cashLabel:Clone()
 popLabel.TextColor3 = GREEN
@@ -139,10 +240,11 @@ local function render(data)
 	rebirthBtn.Visible = data.stats.totalRevenue >= Constants.REBIRTH_REVENUE_THRESHOLD
 	shipBtn.BackgroundColor3 = if data.pendingBalance > 0 then Color3.fromRGB(37, 99, 235) else Color3.fromRGB(200, 204, 212)
 
+	followersLabel.Text = ("Followers %s"):format(Format.Money(data.followers):sub(2))
+	renderProgress(data)
+
 	if lastTier and data.facilityTier > lastTier then
-		local slots = Constants.TIER_SLOTS[data.facilityTier]
-		local slotText = if slots == math.huge then "unlimited product slots" else ("%d product slots"):format(slots)
-		Toast.Show(("Upgraded to %s! %s"):format(Constants.TIER_NAMES[data.facilityTier], slotText))
+		Toast.Show(("Moved to %s! Your stations are in storage — place them in Build mode"):format(Constants.TIER_NAMES[data.facilityTier]))
 	end
 	lastTier = data.facilityTier
 end

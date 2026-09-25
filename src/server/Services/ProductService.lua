@@ -19,7 +19,8 @@ function ProductService.BuySKU(player, skuId)
 	if not data then return false, "no_data" end
 	if data.facilityTier < sku.unlockTier then return false, "tier_locked" end
 	if data.ownedSKUs[skuId] then return false, "already_owned" end
-	if countOwned(data) >= Constants.TIER_SLOTS[data.facilityTier] then return false, "no_slots" end
+	-- Product slots come from placed Shelves (Economy.Layout)
+	if countOwned(data) >= Economy.SkuSlots(data) then return false, "no_slots" end
 	if data.cash < sku.unlockCost then return false, "insufficient_funds" end
 
 	data.cash -= sku.unlockCost
@@ -59,7 +60,7 @@ function ProductService.Tick(player, dt)
 	for skuId, inv in pairs(data.inventory) do
 		local sku = ProductCatalog[skuId]
 		if sku then
-			local sellRate = Economy.SellRate(sku, Economy.EffectiveAdLevel(data, inv, os.time()))
+			local sellRate = Economy.SellRate(sku, Economy.EffectiveAdLevel(data, inv, os.time()), data)
 			-- Carry fractional units between ticks so slow sell rates aren't rounded away
 			local exact = sellRate * dt + inv.sellCarry
 			local wanted = math.floor(exact)

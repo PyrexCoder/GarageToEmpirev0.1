@@ -55,6 +55,22 @@ local function arrive(payoutAt)
 	for _, part in ipairs(van:GetDescendants()) do
 		if part:IsA("BasePart") then part.Anchored = true end
 	end
+	-- Brand name on the van's Sign part (Front face), if it has one
+	local sign = van:FindFirstChild("Sign", true)
+	local data = ClientState.data
+	if sign and sign:IsA("BasePart") and data and data.brandName ~= "" then
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Front
+		local text = Instance.new("TextLabel")
+		text.Size = UDim2.new(1, 0, 1, 0)
+		text.BackgroundTransparency = 1
+		text.Font = Enum.Font.GothamBlack
+		text.TextScaled = true
+		text.TextColor3 = Color3.new(1, 1, 1)
+		text.Text = data.brandName
+		text.Parent = gui
+		gui.Parent = sign
+	end
 	van:PivotTo(spawnAt.WorldCFrame)
 	van.Parent = workspace
 	vanForPayoutAt = payoutAt

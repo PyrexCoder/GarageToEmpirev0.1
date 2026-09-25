@@ -1,26 +1,38 @@
--- Plot assignment, facility model swaps on tier-up, and spawning players at their plot.
--- If Workspace/Plots is empty, placeholder plots are generated; if a tier's model is
--- missing from ServerStorage/PlayerFacilityModels, a placeholder building is used.
--- Real facility models should have their pivot at the centre of their base.
+-- Plot assignment, facility models, and drawing each player's build grid
+-- (tiles, stations, decor, paint, brand sign). Spawns players at their plot.
+--
+-- If Workspace/Plots is empty, placeholder plots are generated. If a tier's model
+-- is missing from ServerStorage/PlayerFacilityModels (or has no BuildArea/Dock part),
+-- a placeholder building is used. Real facility models need:
+--   * pivot at the centre of their base, front facing -Z
+--   * a `BuildArea` part sized (columns × 4, any, rows × 4) from Constants.GRID_SIZES
+--   * a `Dock` part centred on the BuildArea's front edge
+--   * optional: parts named "Wall…" (take wall paint), a `Sign` part (brand name on its Front face),
+--     `EntryPoint` / `VanDock` / `VanSpawn` Attachments
+-- Station/decor models: ServerStorage/StationModels/<itemId> (pivot at base centre), else a placeholder block.
 local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local Grid = require(ReplicatedStorage.Shared.Grid)
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local DataService = require(script.Parent.DataService)
 
 local PLACEHOLDER_PLOT_COUNT = 6
-local PLACEHOLDER_PLOT_SIZE = Vector3.new(80, 1, 80)
--- Placeholder building footprint and colour per tier
-local PLACEHOLDER_BUILDINGS = {
-	{ size = Vector3.new(20, 12, 20), color = Color3.fromRGB(148, 163, 184) },
-	{ size = Vector3.new(30, 16, 28), color = Color3.fromRGB(96, 165, 250) },
-	{ size = Vector3.new(44, 22, 40), color = Color3.fromRGB(52, 211, 153) },
-	{ size = Vector3.new(60, 40, 56), color = Color3.fromRGB(251, 191, 36) },
+local PLACEHOLDER_PLOT_SIZE = Vector3.new(100, 1, 100)
+local PLACEHOLDER_WALL_HEIGHT = { 12, 16, 22, 30 }
+local TILE_THICKNESS = 0.2
+local TILE_LOOK = {
+	[0] = { material = Enum.Material.SmoothPlastic, reflectance = 0 },
+	[1] = { material = Enum.Material.Concrete, reflectance = 0 },
+	[2] = { material = Enum.Material.SmoothPlastic, reflectance = 0.12 },
+	[3] = { material = Enum.Material.Marble, reflectance = 0.25 },
 }
 
 local FacilityService = {}
 local plots = {}       -- [plotPart] = player or false
 local playerPlot = {}  -- [userId] = plotPart
 local playerModel = {} -- [userId] = Model
+local tileParts = {}   -- [userId] = { [cellKey] = Part }
 
 local function plotsFolder()
 	local folder = workspace:FindFirstChild("Plots")
@@ -42,9 +54,9 @@ local function createPlaceholderPlots(folder)
 		plot.Name = "Plot" .. i
 		plot.Anchored = true
 		plot.Size = PLACEHOLDER_PLOT_SIZE
-		plot.Position = Vector3.new(column * 100, 0.5, side * 70)
+		local position = Vector3.new(column * 120, 0.5, side * 85)
 		-- Face the building towards the road between the rows
-		plot.CFrame = CFrame.lookAt(plot.Position, Vector3.new(plot.Position.X, 0.5, 0))
+		plot.CFrame = CFrame.lookAt(position, Vector3.new(position.X, 0.5, 0))
 		plot.Color = Color3.fromRGB(226, 232, 240)
 		plot.Material = Enum.Material.SmoothPlastic
 		plot.TopSurface = Enum.SurfaceType.Smooth
@@ -83,53 +95,203 @@ local function part(parent, name, size, cframe, color)
 	return p
 end
 
--- Simple building: floor, three walls, roof, a sign, and the attachments other
--- systems look for (VanSpawn/VanDock for the delivery van, EntryPoint for customers).
--- Built at the origin with its pivot at the base centre, front facing -Z.
+-- Open-fronted building sized to the tier's grid, with BuildArea, Dock, Sign and
+-- the attachments other systems use. Built at the origin, pivot at base centre, front -Z.
 local function buildPlaceholder(tier)
-	local spec = PLACEHOLDER_BUILDINGS[tier] or PLACEHOLDER_BUILDINGS[1]
-	local size, color = spec.size, spec.color
+	local cols, rows = Grid.Size(tier)
+	local cell = Grid.CELL
+	local areaW, areaD = cols * cell, rows * cell
+	local width, depth = areaW + 8, areaD + 8
+	local height = PLACEHOLDER_WALL_HEIGHT[tier] or 12
+	local wallColor = Color3.fromRGB(241, 245, 249)
 	local wall = 1
+
 	local model = Instance.new("Model")
 	model.Name = Constants.TIER_NAMES[tier] .. " (placeholder)"
 
-	local floor = part(model, "Floor", Vector3.new(size.X, 1, size.Z), CFrame.new(0, 0.5, 0), Color3.fromRGB(71, 85, 105))
-	part(model, "BackWall", Vector3.new(size.X, size.Y, wall), CFrame.new(0, size.Y / 2 + 1, size.Z / 2 - wall / 2), color)
-	part(model, "LeftWall", Vector3.new(wall, size.Y, size.Z), CFrame.new(-size.X / 2 + wall / 2, size.Y / 2 + 1, 0), color)
-	part(model, "RightWall", Vector3.new(wall, size.Y, size.Z), CFrame.new(size.X / 2 - wall / 2, size.Y / 2 + 1, 0), color)
-	local roof = part(model, "Roof", Vector3.new(size.X, 1, size.Z), CFrame.new(0, size.Y + 1.5, 0), color:Lerp(Color3.new(1, 1, 1), 0.3))
+	local floor = part(model, "Floor", Vector3.new(width, 1, depth), CFrame.new(0, 0.5, 0), Color3.fromRGB(71, 85, 105))
+	part(model, "WallBack", Vector3.new(width, height, wall), CFrame.new(0, height / 2 + 1, depth / 2 - wall / 2), wallColor)
+	part(model, "WallLeft", Vector3.new(wall, height, depth), CFrame.new(-width / 2 + wall / 2, height / 2 + 1, 0), wallColor)
+	part(model, "WallRight", Vector3.new(wall, height, depth), CFrame.new(width / 2 - wall / 2, height / 2 + 1, 0), wallColor)
 
-	local sign = Instance.new("BillboardGui")
-	sign.Size = UDim2.new(0, 220, 0, 50)
-	sign.StudsOffset = Vector3.new(0, 4, 0)
-	sign.AlwaysOnTop = false
-	sign.Parent = roof
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.new(1, 0, 1, 0)
-	text.BackgroundTransparency = 1
-	text.Font = Enum.Font.GothamBold
-	text.TextScaled = true
-	text.TextColor3 = Color3.new(1, 1, 1)
-	text.TextStrokeTransparency = 0.4
-	text.Text = Constants.TIER_NAMES[tier]
-	text.Parent = sign
+	local buildArea = part(model, "BuildArea", Vector3.new(areaW, 0.2, areaD), CFrame.new(0, 1.1, 0), Color3.new(1, 1, 1))
+	buildArea.Transparency = 1
+	buildArea.CanCollide = false
+	buildArea.CanQuery = false
 
-	-- Attachments on the floor, relative to the building's open front (-Z)
-	local front = -size.Z / 2
+	local _, dockStart = Grid.DockCells(tier)
+	local dockX = (dockStart + Constants.DOCK_WIDTH / 2) * cell - areaW / 2
+	local dockZ = -areaD / 2 - cell / 2
+	local dock = part(model, "Dock", Vector3.new(Constants.DOCK_WIDTH * cell, 0.4, cell), CFrame.new(dockX, 1.2, dockZ), Color3.fromRGB(250, 204, 21))
+	dock.Material = Enum.Material.DiamondPlate
+
+	part(model, "Sign", Vector3.new(math.min(width * 0.6, 40), 5, 0.6), CFrame.new(0, height + 3.5, -depth / 2 + 0.3), Color3.fromRGB(15, 23, 42))
+
 	local function attach(name, position)
 		local a = Instance.new("Attachment")
 		a.Name = name
 		a.CFrame = CFrame.lookAt(position, position + Vector3.new(0, 0, 1))
 		a.Parent = floor
 	end
-	attach("EntryPoint", Vector3.new(0, 0.5, front + 2))
-	attach("VanDock", Vector3.new(size.X / 2 - 6, 0.5, front - 8))
-	attach("VanSpawn", Vector3.new(size.X / 2 - 6, 0.5, front - 60))
+	attach("EntryPoint", Vector3.new(0, 0.5, -depth / 2 + 1))
+	attach("VanDock", Vector3.new(dockX, 0.5, -depth / 2 - 8))
+	attach("VanSpawn", Vector3.new(dockX, 0.5, -depth / 2 - 60))
 
 	model.PrimaryPart = floor
 	model.WorldPivot = CFrame.new(0, 0, 0)
 	return model
 end
+
+local function getBuildArea(player)
+	local model = playerModel[player.UserId]
+	return model and model:FindFirstChild("BuildArea", true)
+end
+
+-- Tiles --------------------------------------------------------------------
+
+local function styleTile(tile, level, data)
+	local look = TILE_LOOK[level] or TILE_LOOK[0]
+	tile.Material = look.material
+	tile.Reflectance = look.reflectance
+	if level == 0 then
+		tile.Color = Color3.fromRGB(203, 213, 225)
+		tile.Transparency = 0.8
+	else
+		tile.Color = Constants.PAINT_COLORS[data.paint.floor].color
+		tile.Transparency = 0
+	end
+end
+
+local function renderTiles(player, data)
+	local model = playerModel[player.UserId]
+	local buildArea = getBuildArea(player)
+	if not model or not buildArea then return end
+	local old = model:FindFirstChild("Tiles")
+	if old then old:Destroy() end
+	local folder = Instance.new("Folder")
+	folder.Name = "Tiles"
+
+	local parts = {}
+	local cols, rows = Grid.Size(data.facilityTier)
+	for x = 0, cols - 1 do
+		for z = 0, rows - 1 do
+			local key = Grid.Key(x, z)
+			local cf = Grid.FootprintCFrame(buildArea, data.facilityTier, { 1, 1 }, x, z, 0) * CFrame.new(0, TILE_THICKNESS / 2, 0)
+			local tile = part(folder, key, Vector3.new(Grid.CELL - 0.15, TILE_THICKNESS, Grid.CELL - 0.15), cf, Color3.new())
+			tile.CanQuery = false
+			styleTile(tile, data.tiles[key] or 0, data)
+			parts[key] = tile
+		end
+	end
+	folder.Parent = model
+	tileParts[player.UserId] = parts
+end
+
+function FacilityService.UpdateTile(player, cellKey)
+	local data = DataService.Get(player)
+	local parts = tileParts[player.UserId]
+	local tile = parts and parts[cellKey]
+	if data and tile then
+		styleTile(tile, data.tiles[cellKey] or 0, data)
+	end
+end
+
+-- Placed items -------------------------------------------------------------
+
+local function itemModel(entry, def)
+	local folder = ServerStorage:FindFirstChild("StationModels")
+	local template = folder and folder:FindFirstChild(entry.itemId)
+	if template then
+		return template:Clone()
+	end
+	local w, d = Grid.Dims(def.footprint, 0)
+	local model = Instance.new("Model")
+	local block = part(model, "Body", Vector3.new(w * Grid.CELL - 0.4, def.height, d * Grid.CELL - 0.4), CFrame.new(0, def.height / 2, 0), def.color)
+	if def.neon then block.Material = Enum.Material.Neon end
+	model.PrimaryPart = block
+	model.WorldPivot = CFrame.new(0, 0, 0)
+
+	local label = Instance.new("BillboardGui")
+	label.Size = UDim2.new(0, 120, 0, 24)
+	label.StudsOffset = Vector3.new(0, def.height / 2 + 1.5, 0)
+	label.MaxDistance = 60
+	label.Parent = block
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.new(1, 0, 1, 0)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.GothamBold
+	text.TextScaled = true
+	text.TextColor3 = Color3.new(1, 1, 1)
+	text.TextStrokeTransparency = 0.5
+	text.Text = def.name
+	text.Parent = label
+	return model
+end
+
+-- Redraws every placed station/decor item for the player
+function FacilityService.RenderLayout(player)
+	local data = DataService.Get(player)
+	local model = playerModel[player.UserId]
+	local buildArea = getBuildArea(player)
+	if not data or not model or not buildArea then return end
+
+	local old = model:FindFirstChild("Items")
+	if old then old:Destroy() end
+	local folder = Instance.new("Folder")
+	folder.Name = "Items"
+	for _, entry in ipairs(data.placed) do
+		local def = BuildRules.Item(entry.itemId)
+		local x, z = Grid.Parse(entry.cell)
+		if def and x then
+			local m = itemModel(entry, def)
+			m.Name = entry.itemId
+			m:SetAttribute("ItemUid", entry.uid)
+			m:SetAttribute("ItemId", entry.itemId)
+			m:PivotTo(Grid.FootprintCFrame(buildArea, data.facilityTier, def.footprint, x, z, entry.rotation))
+			m.Parent = folder
+		end
+	end
+	folder.Parent = model
+end
+
+-- Paint + brand sign ---------------------------------------------------------
+
+function FacilityService.ApplyCustomization(player)
+	local data = DataService.Get(player)
+	local model = playerModel[player.UserId]
+	if not data or not model then return end
+
+	local wallColor = Constants.PAINT_COLORS[data.paint.walls].color
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and (d.Name:sub(1, 4) == "Wall" or d:GetAttribute("Paint") == "walls") then
+			d.Color = wallColor
+		end
+	end
+	for key, tile in pairs(tileParts[player.UserId] or {}) do
+		styleTile(tile, data.tiles[key] or 0, data)
+	end
+
+	local sign = model:FindFirstChild("Sign", true)
+	if sign and sign:IsA("BasePart") then
+		local gui = sign:FindFirstChild("BrandGui") or Instance.new("SurfaceGui")
+		gui.Name = "BrandGui"
+		gui.Face = Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.Parent = sign
+		local text = gui:FindFirstChild("Text") or Instance.new("TextLabel")
+		text.Name = "Text"
+		text.Size = UDim2.new(1, 0, 1, 0)
+		text.BackgroundTransparency = 1
+		text.Font = Enum.Font.GothamBlack
+		text.TextScaled = true
+		text.TextColor3 = Color3.new(1, 1, 1)
+		text.Text = if data.brandName ~= "" then data.brandName else Constants.TIER_NAMES[data.facilityTier]
+		text.Parent = gui
+	end
+end
+
+-- Plots ----------------------------------------------------------------------
 
 -- Puts the character on the plot, in front of the building
 local function spawnAtPlot(player, character)
@@ -137,7 +299,7 @@ local function spawnAtPlot(player, character)
 	if not plot then return end
 	local root = character:WaitForChild("HumanoidRootPart", 5)
 	if not root or playerPlot[player.UserId] ~= plot then return end
-	local spot = plotTop(plot) * CFrame.new(0, 4, -plot.Size.Z / 2 + 8)
+	local spot = plotTop(plot) * CFrame.new(0, 4, -plot.Size.Z / 2 + 6)
 	character:PivotTo(CFrame.lookAt(spot.Position, plotTop(plot).Position * Vector3.new(1, 0, 1) + Vector3.new(0, spot.Y, 0)))
 end
 
@@ -169,37 +331,35 @@ function FacilityService.Release(player)
 		plot:SetAttribute("OwnerUserId", nil)
 	end
 	playerPlot[player.UserId] = nil
+	tileParts[player.UserId] = nil
 	if playerModel[player.UserId] then
 		playerModel[player.UserId]:Destroy()
 		playerModel[player.UserId] = nil
 	end
 end
 
+-- Builds the tier's facility on the player's plot and draws their grid
 function FacilityService.SetTier(player, tier)
 	local plot = playerPlot[player.UserId]
-	if not plot then return end
+	local data = DataService.Get(player)
+	if not plot or not data then return end
 
 	local folder = ServerStorage:FindFirstChild("PlayerFacilityModels")
 	local template = folder and folder:FindFirstChild(Constants.TIER_NAMES[tier])
+	if template and not (template:FindFirstChild("BuildArea", true) and template:FindFirstChild("Dock", true)) then
+		warn("[FacilityService] Model", template.Name, "has no BuildArea/Dock part, using placeholder")
+		template = nil
+	end
 	local model = if template then template:Clone() else buildPlaceholder(tier)
 
 	if playerModel[player.UserId] then playerModel[player.UserId]:Destroy() end
 	model:PivotTo(plotTop(plot))
 	model.Parent = plot
 	playerModel[player.UserId] = model
-end
 
--- Called each tick: auto tier-up on this run's revenue
-function FacilityService.CheckTierUp(player)
-	local data = DataService.Get(player)
-	if not data then return end
-	local nextTier = data.facilityTier + 1
-	local threshold = Constants.TIER_THRESHOLDS[nextTier]
-	if threshold and data.stats.totalRevenue >= threshold then
-		data.facilityTier = nextTier
-		FacilityService.SetTier(player, nextTier)
-		DataService.Sync(player)
-	end
+	renderTiles(player, data)
+	FacilityService.RenderLayout(player)
+	FacilityService.ApplyCustomization(player)
 end
 
 return FacilityService

@@ -3,9 +3,11 @@
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local Grid = require(ReplicatedStorage.Shared.Grid)
 local DataService = require(script.Parent.DataService)
 local FacilityService = require(script.Parent.FacilityService)
 local InventoryService = require(script.Parent.InventoryService)
+local BuildService = require(script.Parent.BuildService)
 
 local DevService = {}
 
@@ -15,12 +17,25 @@ local COMMANDS = {
 	end,
 
 	-- Jumps to the next tier and sets lifetime revenue to match, like earning it
+	-- Moves to the next facility for free, skipping the revenue/rating/cash checks
 	NextTier = function(player, data)
 		local nextTier = data.facilityTier + 1
 		if not Constants.TIER_THRESHOLDS[nextTier] then return end
-		data.facilityTier = nextTier
 		data.stats.totalRevenue = math.max(data.stats.totalRevenue, Constants.TIER_THRESHOLDS[nextTier])
-		FacilityService.SetTier(player, nextTier)
+		BuildService.MoveFacility(player, true)
+	end,
+
+	-- Buys every cell at concrete so the Facility Rating reaches 50%+
+	BuyAllTiles = function(player, data)
+		local cols, rows = Grid.Size(data.facilityTier)
+		for x = 0, cols - 1 do
+			for z = 0, rows - 1 do
+				local key = Grid.Key(x, z)
+				data.tiles[key] = math.max(data.tiles[key] or 0, 1)
+			end
+		end
+		data.layoutVersion += 1
+		FacilityService.SetTier(player, data.facilityTier)
 	end,
 
 	-- Adds enough revenue to unlock Sell the Brand (counts toward the leaderboard too)
@@ -42,7 +57,10 @@ local COMMANDS = {
 
 	ResetSave = function(player)
 		local data = DataService.Reset(player)
-		if data then FacilityService.SetTier(player, data.facilityTier) end
+		if data then
+			BuildService.OnLoaded(player)
+			FacilityService.SetTier(player, data.facilityTier)
+		end
 	end,
 }
 
