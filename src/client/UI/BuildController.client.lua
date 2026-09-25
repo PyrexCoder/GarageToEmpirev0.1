@@ -345,6 +345,7 @@ local function itemCards(data, ids, catalog)
 		local price = if stored > 0 then ("Free · %d in storage"):format(stored) else Format.Money(BuildRules.ItemCost(data, itemId))
 		local lines = { lock or price }
 		if def.description then table.insert(lines, def.description) end
+		if def.appeal then table.insert(lines, ("+%d appeal (Facility Rating: Decor)"):format(def.appeal)) end
 		table.insert(lines, ("Sells back for %d%%"):format(Constants.SELL_REFUND * 100))
 		card(i, def.name, lines, selectedId == itemId and tool == "place", function()
 			if lock then

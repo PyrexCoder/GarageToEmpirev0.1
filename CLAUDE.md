@@ -60,7 +60,7 @@ Restocks are stored in `data.deliveries` with an `os.time()` ready stamp (not `t
 ## Build grid (Phase 2)
 - Facility models (per tier) contain a `BuildArea` part (columns × 4 by rows × 4 studs, `Constants.GRID_SIZES`) and a `Dock` part centred on its front edge. Cells are 4 studs; keys are `"x,z"` (x = column, z = row, z = 0 at the Dock). Shared grid maths: `shared/Grid.lua`.
 - **Tiles:** `data.tiles[key]` = 1 concrete, 2 epoxy, 3 polished (missing = unbought). Fresh facilities start with 40% concrete, filled from the front. Buy $20/$60/$250/$1,000 per cell by tier; epoxy 3×, polished 8× that. `SellTileUpgrade` refunds 50% of the top upgrade (polished → epoxy → concrete); concrete can't be sold (starting tiles are free).
-- **Facility Rating** = (concrete 1 + epoxy 2 + polished 3 points) ÷ (cells × 2), capped at 100%.
+- **Facility Rating** (`Economy.RatingBreakdown`) = Floors 50% + Decor 25% + Operations 25% (`RATING_WEIGHTS`). Floors = (concrete 1 + epoxy 2 + polished 3 points) ÷ (cells × 2), capped at 1. Decor = total `appeal` of placed decor ÷ `DECOR_APPEAL_TARGET[tier]` (10/20/35/55), capped at 1 (Poster 1, Potted Plant 2, Rug 3, Palm 4, Couch 5, Neon Sign/Strip 5, Gold Plant 8). Operations = ½ × Shelves holding stock ÷ Shelves + ½ × Shelves linked to a Packing Table ÷ Shelves. Floors alone max out at 50%, so the 80% move needs decor too. It also scales customer demand (0.8–1.2×). The Facility card shows the three parts.
 - **Stations** (`shared/StationCatalog.lua`; next one costs `baseCost × costGrowth^(owned − 1)`):
 
 | Station | Size | Unlock | Cost | Effect |

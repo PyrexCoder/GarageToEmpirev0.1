@@ -171,6 +171,11 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] Customer ceiling per business: orders/min level off toward 8/16/32/64 by tier × follower multiplier; ads pay per customer (cheaper near the ceiling); Ops → Ads shows customers vs ceiling
 - [ ] Verify in Studio
 
+### Facility Rating sources
+- [x] Rating = Floors 50% + Decor 25% (appeal per item vs a tier target) + Operations 25% (stocked Shelves, Shelves linked to a Packing Table)
+- [x] Facility card shows "Floors x/50 · Decor x/25 · Operations x/25"; Build shop decor cards show "+N appeal"
+- [ ] Verify in Studio
+
 ### Staff
 - [x] `data.staff = { [role] = count }`; `shared/StaffCatalog.lua` (hireCost, wagePerTick, max, unlockTier):
   Packer $1,000 / $0.50/s / max 3 / T1 · Marketer $1,500 / $1/s / max 3 / T1 · Buyer $20,000 / $10/s / max 1 / T3 · Manager $150,000 / $25/s / max 1 / T4

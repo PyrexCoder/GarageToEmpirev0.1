@@ -93,8 +93,10 @@ ratingMark.BackgroundColor3 = C.Text
 ratingMark.BorderSizePixel = 0
 ratingMark.Parent = ratingTrack
 
+local ratingParts = Theme.Label(facility, "", "Caption", { LayoutOrder = 4, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y })
+
 local reqGroup = Theme.Group(facility)
-reqGroup.LayoutOrder = 4
+reqGroup.LayoutOrder = 5
 Theme.Stack(reqGroup, 2)
 local nextLabel = Theme.Label(reqGroup, "", "Label")
 nextLabel.LayoutOrder = 1
@@ -104,14 +106,14 @@ for i = 1, 3 do
 end
 
 local moveBtn = Theme.Button(facility, "", "Success")
-moveBtn.LayoutOrder = 5
+moveBtn.LayoutOrder = 6
 moveBtn.Visible = false
 moveBtn.Activated:Connect(function()
 	Remotes.MoveFacility:FireServer()
 end)
 
 local rebirthBtn = Theme.Button(facility, "Sell the Brand", "Primary")
-rebirthBtn.LayoutOrder = 6
+rebirthBtn.LayoutOrder = 7
 rebirthBtn.BackgroundColor3 = C.Text
 rebirthBtn.Visible = false
 
@@ -227,7 +229,14 @@ local function render(data)
 	-- Facility
 	tierName.Text = Constants.TIER_NAMES[data.facilityTier]
 	tierChip.Text = ("Tier %d  ·  x%.1f"):format(data.facilityTier, data.rebirthMultiplier)
-	local rating = Economy.FacilityRating(data)
+	local parts = Economy.RatingBreakdown(data)
+	local w = Constants.RATING_WEIGHTS
+	ratingParts.Text = ("Floors %d/%d · Decor %d/%d · Operations %d/%d"):format(
+		math.floor(parts.floors * w.floors * 100), w.floors * 100,
+		math.floor(parts.decor * w.decor * 100), w.decor * 100,
+		math.floor(parts.operations * w.operations * 100), w.operations * 100
+	)
+	local rating = parts.total
 	ratingValue.Text = ("%d%%"):format(math.floor(rating * 100))
 	ratingFill.Size = UDim2.fromScale(rating, 1)
 	ratingFill.BackgroundColor3 = if rating >= Constants.MOVE_RATING_REQUIRED then C.Success else C.Primary

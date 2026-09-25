@@ -10,6 +10,9 @@ return {
 	-- Cash cost to move into each tier (~40% of its revenue threshold)
 	MOVE_COST = { 0, 2000, 20000, 200000 },
 	MOVE_RATING_REQUIRED = 0.8, -- Facility Rating needed to move
+	-- Facility Rating = Floors + Decor + Operations (weights sum to 1). Floors alone max out at 50%.
+	RATING_WEIGHTS = { floors = 0.5, decor = 0.25, operations = 0.25 },
+	DECOR_APPEAL_TARGET = { 10, 20, 35, 55 }, -- decor appeal for a full Decor score, by tier
 
 	REBIRTH_REVENUE_THRESHOLD = 1000000,
 	REBIRTH_MULTIPLIER_STEP = 0.5,

@@ -5,6 +5,7 @@ local Grid = require(script.Parent.Grid)
 local StationCatalog = require(script.Parent.StationCatalog)
 local ProductCatalog = require(script.Parent.ProductCatalog)
 local StaffCatalog = require(script.Parent.StaffCatalog)
+local DecorCatalog = require(script.Parent.DecorCatalog)
 
 local Economy = {}
 
@@ -125,14 +126,45 @@ function Economy.SkuSlots(data)
 	return Economy.Layout(data).skuSlots
 end
 
--- Facility Rating: concrete 1 pt, epoxy 2, polished 3; points / (cells × 2), capped at 1
-function Economy.FacilityRating(data)
+-- Facility Rating parts, each 0–1 (weights in Constants.RATING_WEIGHTS):
+--   floors     — concrete 1 pt, epoxy 2, polished 3; points / (cells × 2), capped at 1
+--   decor      — total decor appeal / DECOR_APPEAL_TARGET[tier], capped at 1
+--   operations — half for Shelves holding stock, half for Shelves linked to a Packing Table
+function Economy.RatingBreakdown(data)
 	local cols, rows = Grid.Size(data.facilityTier)
 	local points = 0
 	for _, level in pairs(data.tiles) do
 		points += level
 	end
-	return math.min(1, points / (cols * rows * 2))
+	local floors = math.min(1, points / (cols * rows * 2))
+
+	local appeal = 0
+	local shelves, stocked = 0, 0
+	for _, entry in ipairs(data.placed) do
+		local decor = DecorCatalog[entry.itemId]
+		if decor then
+			appeal += decor.appeal or 0
+		elseif entry.itemId == "Shelf" then
+			shelves += 1
+			local inv = entry.assignedSku ~= nil and entry.assignedSku ~= "" and data.inventory[entry.assignedSku]
+			if inv and inv.stock > 0 then stocked += 1 end
+		end
+	end
+	local target = Constants.DECOR_APPEAL_TARGET[data.facilityTier] or Constants.DECOR_APPEAL_TARGET[1]
+	local decor = math.min(1, appeal / target)
+	local operations = if shelves > 0
+		then 0.5 * stocked / shelves + 0.5 * math.min(1, Economy.Layout(data).linkedShelves / shelves)
+		else 0
+
+	local w = Constants.RATING_WEIGHTS
+	return {
+		floors = floors, decor = decor, operations = operations, appeal = appeal, appealTarget = target,
+		total = floors * w.floors + decor * w.decor + operations * w.operations,
+	}
+end
+
+function Economy.FacilityRating(data)
+	return Economy.RatingBreakdown(data).total
 end
 
 -- Requirements for moving to the next tier (nil at the top tier)
