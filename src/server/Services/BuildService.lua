@@ -41,30 +41,50 @@ local function toStorage(entry)
 	return { uid = entry.uid, itemId = entry.itemId, paid = entry.paid, level = entry.level, assignedSku = entry.assignedSku }
 end
 
--- The Ops Computer is always placed: first free 2×2 spot on bought tiles, front rows first
-local function ensureOpsComputer(data)
+-- Best free spot for the Ops Computer: the middle of the back wall, or as far back as the
+-- bought floor allows (rows back to front, columns from the centre outward)
+local function opsSpot(data)
+	local cols, rows = Grid.Size(data.facilityTier)
+	local centre = math.floor((cols - 2) / 2)
+	for z = rows - 2, 0, -1 do
+		for d = 0, cols do
+			for _, x in ipairs(if d == 0 then { centre } else { centre - d, centre + d }) do
+				local key = Grid.Key(x, z)
+				if x >= 0 and x <= cols - 2 and BuildRules.CanPlace(data, "OpsComputer", key, 0) then
+					return key
+				end
+			end
+		end
+	end
+	return nil
+end
+
+-- The Ops Computer is always placed. `relocate` = move an existing one to the back wall
+-- (used for every new facility); otherwise only places one if it's missing.
+local function ensureOpsComputer(data, relocate)
 	for i = #data.storage, 1, -1 do
 		if data.storage[i].itemId == "OpsComputer" then table.remove(data.storage, i) end
 	end
-	for _, entry in ipairs(data.placed) do
-		if entry.itemId == "OpsComputer" then return end
-	end
-	local cols, rows = Grid.Size(data.facilityTier)
-	for z = 0, rows - 2 do
-		for x = 0, cols - 2 do
-			local key = Grid.Key(x, z)
-			if BuildRules.CanPlace(data, "OpsComputer", key, 0) then
-				table.insert(data.placed, { uid = newUid(data), itemId = "OpsComputer", cell = key, rotation = 0, paid = 0 })
-				data.layoutVersion += 1
-				return
-			end
+	local uid
+	for i, entry in ipairs(data.placed) do
+		if entry.itemId == "OpsComputer" then
+			if not relocate then return end
+			uid = entry.uid
+			table.remove(data.placed, i)
+			break
 		end
+	end
+	local key = opsSpot(data)
+	if key then
+		table.insert(data.placed, { uid = uid or newUid(data), itemId = "OpsComputer", cell = key, rotation = 0, paid = 0 })
+		data.layoutVersion += 1
+		return
 	end
 	-- No free bought spot (shouldn't happen): buy the corner and put it there
 	for _, c in ipairs(Grid.Cells({ 2, 2 }, 0, 0, 0)) do
 		data.tiles[Grid.Key(c[1], c[2])] = math.max(data.tiles[Grid.Key(c[1], c[2])] or 0, 1)
 	end
-	table.insert(data.placed, { uid = newUid(data), itemId = "OpsComputer", cell = Grid.Key(0, 0), rotation = 0, paid = 0 })
+	table.insert(data.placed, { uid = uid or newUid(data), itemId = "OpsComputer", cell = Grid.Key(0, 0), rotation = 0, paid = 0 })
 	data.layoutVersion += 1
 end
 
@@ -82,7 +102,7 @@ local function starterLayout(data)
 		uid = newUid(data), itemId = "Shelf", cell = Grid.Key(dockStart + 2, 0), rotation = 0, paid = 0,
 		level = 1, assignedSku = Constants.STARTER_SKUS[1],
 	})
-	ensureOpsComputer(data)
+	ensureOpsComputer(data, true)
 	data.layoutVersion += 1
 end
 
@@ -266,16 +286,37 @@ function BuildService.MoveFacility(player, skipRequirements)
 		data.cash -= req.cost
 	end
 
+	-- The base expands: tiles and items keep their spots, shifted so they stay lined up
+	-- with the Dock (centred on the front edge). New cells start unbought.
+	local _, oldDock = Grid.DockCells(data.facilityTier)
+	local _, newDock = Grid.DockCells(req.nextTier)
+	local shift = newDock - oldDock
 	data.facilityTier = req.nextTier
+	local tiles = {}
+	for key, level in pairs(data.tiles) do
+		local x, z = Grid.Parse(key)
+		if x and Grid.InBounds(req.nextTier, x + shift, z) then tiles[Grid.Key(x + shift, z)] = level end
+	end
+	data.tiles = tiles
+	local kept = {}
 	for _, entry in ipairs(data.placed) do
-		if entry.itemId ~= "OpsComputer" then
+		local x, z = Grid.Parse(entry.cell)
+		local def = BuildRules.Item(entry.itemId)
+		local fits = x ~= nil and def ~= nil
+		if fits then
+			local w, d = Grid.Dims(def.footprint, entry.rotation)
+			fits = Grid.InBounds(req.nextTier, x + shift, z) and Grid.InBounds(req.nextTier, x + shift + w - 1, z + d - 1)
+		end
+		if fits then
+			entry.cell = Grid.Key(x + shift, z)
+			table.insert(kept, entry)
+		elseif entry.itemId ~= "OpsComputer" then
 			table.insert(data.storage, toStorage(entry))
 		end
 	end
-	data.placed = {}
-	data.tiles = Grid.StartingTiles(req.nextTier)
+	data.placed = kept
 	data.gridTier = req.nextTier
-	ensureOpsComputer(data) -- auto-placed in every facility
+	ensureOpsComputer(data, true) -- back wall of the new facility
 	data.layoutVersion += 1
 
 	FacilityService.SetTier(player, req.nextTier)

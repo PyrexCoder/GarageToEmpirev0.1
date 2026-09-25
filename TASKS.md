@@ -72,7 +72,7 @@
 
 ### Tier move
 - [x] Dashboard lists next-tier requirements (revenue ✓/✗, rating ✓/✗, cash ✓/✗); "Move to …" button appears when all are met
-- [x] `MoveFacility`: spends `MOVE_COST` ($2K / $20K / $200K), everything to storage, new facility at 40% concrete; paint and brand name carry over
+- [x] `MoveFacility`: spends `MOVE_COST` ($2K / $20K / $200K); the base expands — tiles and items keep their spots (shifted to stay lined up with the Dock), new cells unbought; Ops Computer moves to the back-centre; paint and brand name carry over
 - [x] Auto tier-up removed from the tick loop
 
 ### Customization (cosmetic only)
@@ -174,6 +174,12 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 ### Facility Rating sources
 - [x] Rating = Floors 50% + Decor 25% (appeal per item vs a tier target) + Operations 25% (stocked Shelves, Shelves linked to a Packing Table)
 - [x] Facility card shows "Floors x/50 · Decor x/25 · Operations x/25"; Build shop decor cards show "+N appeal"
+- [ ] Verify in Studio
+
+### Base expansion (playtest)
+- [x] Tier move keeps tiles and placed items and expands the grid around them
+- [x] Ops Computer placed at the middle of the back wall, or as far back as the floor allows; starter floor's partial row fills from the centre
+- [x] Parcel pile / pallet / parked van rebuilt on the new Dock after a move (parcels no longer stuck in the middle of a bigger base)
 - [ ] Verify in Studio
 
 ### Staff

@@ -59,14 +59,25 @@ function Grid.DockCells(tier)
 	return cells, start
 end
 
--- Tiles a fresh facility starts with: START_CONCRETE_SHARE of cells at level 1, row by row from the front
+-- Tiles a fresh facility starts with: START_CONCRETE_SHARE of cells at level 1, row by
+-- row from the front; a partly filled row fills from the centre outward
 function Grid.StartingTiles(tier)
 	local cols, rows = Grid.Size(tier)
 	local count = math.ceil(cols * rows * Constants.START_CONCRETE_SHARE)
+	local order = {}
+	for x = 0, cols - 1 do
+		table.insert(order, x)
+	end
+	local centre = (cols - 1) / 2
+	table.sort(order, function(a, b)
+		local da, db = math.abs(a - centre), math.abs(b - centre)
+		if da ~= db then return da < db end
+		return a < b
+	end)
 	local tiles = {}
 	local n = 0
 	for z = 0, rows - 1 do
-		for x = 0, cols - 1 do
+		for _, x in ipairs(order) do
 			if n >= count then return tiles end
 			tiles[Grid.Key(x, z)] = 1
 			n += 1

@@ -123,11 +123,18 @@ local function setBoxCFrame(box, cf)
 	if tape then tape.CFrame = cf * CFrame.new(0, BOX_SIZE / 2, 0) end
 end
 
--- Grow/shrink the pile toward the parcel count (one box per unit)
+-- Grow/shrink the pile toward the parcel count (one box per unit).
+-- If the Dock moved (new facility after a tier move), the pile is rebuilt on the new one.
+local pileDock, pileDockCFrame = nil, nil
 local function syncPile(parcels)
 	if loading then return end
 	local _, _, dock = findPoints()
 	if not dock then return end
+	if dock ~= pileDock or dock.CFrame ~= pileDockCFrame then
+		for _, box in ipairs(boxes) do box:Destroy() end
+		table.clear(boxes)
+		pileDock, pileDockCFrame = dock, dock.CFrame
+	end
 	setPileLabel(dock, parcels)
 	local target = math.min(MAX_BOXES, parcels)
 	while #boxes < target do
@@ -455,8 +462,23 @@ local function vanNeeded(data)
 	return false
 end
 
+-- A new facility model can arrive after the snapshot: re-check the Dock every second
+local lastDockCheck = 0
 RunService.Heartbeat:Connect(function()
 	local data = ClientState.data
+	if data and not loading and os.clock() - lastDockCheck > 1 then
+		lastDockCheck = os.clock()
+		local _, _, dock = findPoints()
+		if dock and (dock ~= pileDock or dock.CFrame ~= pileDockCFrame) then
+			-- A van parked at the old Dock would now sit inside the bigger building
+			if van and not sequenceRunning then
+				van:Destroy()
+				van, vanForPayoutAt, vanParked = nil, nil, false
+			end
+			syncPile(data.parcels or 0)
+			syncPallet(data)
+		end
+	end
 	if not data or data.nextPayoutAt == 0 or sequenceRunning then return end
 	local untilPayout = data.nextPayoutAt - workspace:GetServerTimeNow()
 	if not van and vanNeeded(data) and untilPayout <= DRIVE_SECONDS and untilPayout > 0 then
