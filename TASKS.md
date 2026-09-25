@@ -41,8 +41,8 @@ Design only — not built yet. See CLAUDE.md → "Phase 2.5 design" for the rule
 
 ### Customer & order feedback
 - [ ] `CustomerService` (server). `ProductService.Tick` reports sales to it
-- [ ] Server→Client `OrderPlaced(skuId, revenue)` fired for every unit sold
-- [ ] Client toast "New order · [customer name] · +$X" (random display-only names, throttled on the client)
+- [ ] Server→Client `OrderPlaced(skuId, units, revenue)` batched: one message per SKU per tick that sold
+- [ ] Client toast "New order · [customer name] · +$X" (random display-only names); toasts queue and show one at a time, queue capped at 5 (drop oldest)
 - [ ] If the player's facility model has an `EntryPoint` Attachment: client spawns a simple NPC that walks in and despawns (client-only visual, capped count)
 - [ ] Random events per player every 60–180s, broadcast via Server→Client `EventFired(eventId, payload)`:
   - [ ] BulkOrder: one random in-stock SKU sells 10x on the next tick, once (still capped by stock)
@@ -59,9 +59,28 @@ Design only — not built yet. See CLAUDE.md → "Phase 2.5 design" for the rule
   - [ ] Manager: +25% all revenue, max 1, Tier 4
 - [ ] Wages deducted every tick in `AdSpendService.Tick` (cash floors at 0, like ads)
 - [ ] Client→Server `HireStaff(role)` → `StaffService.Hire` validates tier, max count, cash
+- [ ] Client→Server `FireStaff(role)` → removes one, no refund, wages stop from the next tick
+- [ ] Staff resets on rebirth
 - [ ] Staff effects go through `Economy.lua` so shown $/sec stays correct
 - [ ] AutoRestock gamepass stays its own always-on path; Buyer is a separate check (both skip SKUs with incoming stock, so no double restock)
-- [ ] Staff UI: hire buttons with cost, wage/s, count/max, locked-tier label
+- [ ] Staff UI: hire/fire buttons with cost, wage/s, count/max, locked-tier label
+
+### Phone: followers, creator offers, wholesale deals
+- [ ] `data.followers` (start 100). Sell-rate multiplier `1 + log10(followers/100) * 0.3`, clamped 0.5–4.0, in `Economy.lua` (applied by `ProductService.Tick`); followers never below 1
+- [ ] `InboxService` (server): new message every 40–120s, max 4 pending, unanswered messages expire after 45s
+- [ ] `src/shared/CreatorPool.lua`: generated creator names + follower counts. Buckets: Small 1K–50K (T1+), Mid 50K–1M (T2+), Big 1M+ (T3+)
+- [ ] CreatorOffer fields: creatorName, creatorFollowers, skuId, askType (FreeStock units | CashFee | None), isScam (server only), tells
+- [ ] Accept pays the ask (stock or cash) up front, then resolves after 20–60s:
+  - [ ] Small: 60% modest (+2–5% of creator followers), 15% viral (+15–25%), 25% dud (0; scam: −5% your followers)
+  - [ ] Mid: 70% modest, 10% viral, 20% dud (0; scam: −8%)
+  - [ ] Big: 75% good, 5% viral, 20% bad (−15% followers + SKU `badRepUntil = now + 300`, halving its sell rate)
+- [ ] Scams carry 1–2 tells (asks cash upfront, round follower numbers, "guaranteed results", no product mentioned); non-scams never use those phrases
+- [ ] WholesaleDeal (T3+): buyerName, skuId, units, pricePerUnit (1.3–2.0x sellPrice), deadlineAt
+- [ ] Accept reserves stock (`inventory[skuId].reserved`, not sellable). At deadline: reserved ≥ units → payout + followers +3%; otherwise release the stock, followers −6%
+- [ ] Remotes: `InboxUpdated` (S→C), `InboxRespond(messageId, accepted)` (C→S)
+- [ ] PhoneUI bottom-right: buzz + slide-in on new message; newest-first list; card = sender, follower count, offer, tells as normal text (no scam label), Accept / Ignore
+- [ ] Outcomes post back as follow-up messages ("@creator posted your Hoodie — +2,400 followers" / "@creator called it a scam — −900 followers")
+- [ ] Dashboard shows followers with NumberFormat suffixes
 
 ## Phase 3 — Monetization
 - [ ] GamepassService: cache ownership on join, live-update on purchase

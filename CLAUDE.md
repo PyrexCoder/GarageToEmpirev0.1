@@ -43,7 +43,7 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 ## Phase 2.5 design (not built yet — see TASKS.md)
 **Numbers.** `shared/NumberFormat.lua`: 3 significant digits + K, M, B, T, Qa, Qi, then aa, ab … az, ba …, no cap. All client money text goes through it. Cash is a plain number; never save NaN/inf.
 
-**Customers.** `CustomerService` (server) receives sales from `ProductService.Tick` and fires `OrderPlaced(skuId, revenue)` (Server→Client) per unit sold. Client shows "New order · [name] · +$X" toasts (throttled) and, if the facility model has an `EntryPoint` Attachment, a client-only NPC that walks in and despawns.
+**Customers.** `CustomerService` (server) receives sales from `ProductService.Tick` and fires `OrderPlaced(skuId, units, revenue)` (Server→Client), batched to one message per SKU per tick. Client queues "New order · [name] · +$X" toasts and shows them one at a time (queue max 5, oldest dropped) and, if the facility model has an `EntryPoint` Attachment, a client-only NPC that walks in and despawns.
 
 **Random events** (per player, every 60–180s, announced with `EventFired(eventId, payload)`):
 | Event | Effect |
@@ -53,7 +53,7 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 | SupplierDelay | Next restock's supply delay ×2 |
 Event state is kept in `data.events` so `Economy.lua` and the UI can read it.
 
-**Staff.** `data.staff = { [role] = count }`; definitions in `shared/StaffCatalog.lua` (hireCost, wagePerTick, max, unlockTier). Hire via `HireStaff(role)` (Client→Server) → `StaffService.Hire` (tier, max, cash checks). Wages come out in `AdSpendService.Tick`.
+**Staff.** `data.staff = { [role] = count }`; definitions in `shared/StaffCatalog.lua` (hireCost, wagePerTick, max, unlockTier). Hire via `HireStaff(role)` (Client→Server) → `StaffService.Hire` (tier, max, cash checks). `FireStaff(role)` removes one, no refund; wages stop from the next tick. Wages come out in `AdSpendService.Tick`. Staff resets on rebirth.
 | Role | Effect | Max | Unlock |
 |---|---|---|---|
 | Packer | −20% supply delay each | 3 | Tier 1 |
@@ -61,6 +61,19 @@ Event state is kept in `data.events` so `Economy.lua` and the UI can read it.
 | Buyer | Auto-restock (like AutoRestock gamepass) | 1 | Tier 3 |
 | Manager | +25% all revenue | 1 | Tier 4 |
 The AutoRestock gamepass stays a separate always-on path; Buyer is its own check.
+
+**Phone (followers, creator offers, wholesale).** `data.followers` starts at 100 (min 1). Sell-rate multiplier `1 + log10(followers/100) * 0.3`, clamped 0.5–4.0, computed in `Economy.lua`. `InboxService` (server) posts a message every 40–120s (max 4 pending, expires after 45s unanswered). Remotes: `InboxUpdated` (S→C), `InboxRespond(messageId, accepted)` (C→S).
+- *CreatorOffer* (creators from `shared/CreatorPool.lua`; Small 1K–50K T1+, Mid 50K–1M T2+, Big 1M+ T3+): ask = FreeStock units, CashFee or None, paid on accept. Resolves 20–60s later:
+
+| Size | Modest/Good | Viral | Dud/Bad |
+|---|---|---|---|
+| Small | 60%: +2–5% of creator's followers | 15%: +15–25% | 25%: 0 (scam: −5% yours) |
+| Mid | 70% | 10% | 20%: 0 (scam: −8%) |
+| Big | 75% | 5% | 20%: −15% followers + SKU `badRepUntil = now+300` (sell rate ×0.5) |
+
+  `isScam` never reaches the client. Scams show 1–2 tells as normal message text (asks cash upfront, round follower numbers, "guaranteed results", no product mentioned); non-scams never use them.
+- *WholesaleDeal* (T3+): buyerName, skuId, units, pricePerUnit 1.3–2.0x, deadlineAt. Accept reserves stock (`inventory[skuId].reserved`, unsellable). At deadline: reserved ≥ units → payout, followers +3%; else stock released, followers −6%.
+- *PhoneUI* (bottom-right): buzz + slide-in, newest first, cards with sender, followers, offer, Accept/Ignore. Outcomes arrive as follow-up messages. Dashboard shows followers via NumberFormat.
 
 ## Monetization
 Gamepasses: DoubleCash, AutoRestock, PremiumAdReach, VIPHQSkin. Dev products: InstantRestock, AdBoost24h, RebirthSkip. IDs are placeholders in `Constants.lua` — replace before publish.
