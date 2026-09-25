@@ -1,23 +1,29 @@
--- Text formatting helpers for the dashboard UI
+-- Text formatting helpers for the UI. Money and counts use the shared
+-- NumberFormat (3 significant digits + K/M/B/T/Qa/Qi/aa…).
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local NumberFormat = require(ReplicatedStorage.Shared.NumberFormat)
+
 local Format = {}
 
--- 12345.6 -> "$12,345"
+-- 1234 -> "$1.23K", -50 -> "-$50"
 function Format.Money(n)
-	local digits = string.format("%d", math.floor(n))
-	local sign = ""
-	if digits:sub(1, 1) == "-" then
-		sign, digits = "-", digits:sub(2)
+	if n < 0 then
+		return "-$" .. NumberFormat.Short(-n)
 	end
-	return sign .. "$" .. digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+	return "$" .. NumberFormat.Short(n)
 end
 
--- Per-second amounts: 7.68 -> "$7.68/s", 1234.5 -> "$1,234/s"
+-- Per-second amounts: 7.68 -> "$7.68/s", 12345 -> "$12.3K/s"
 function Format.Rate(n)
-	if math.abs(n) < 100 then
-		local text = string.format("%.2f", math.abs(n)):gsub("%.?0+$", "")
-		return (n < 0 and "-$" or "$") .. text .. "/s"
+	if n < 0 then
+		return "-$" .. NumberFormat.Short(-n, 2) .. "/s"
 	end
-	return Format.Money(n) .. "/s"
+	return "$" .. NumberFormat.Short(n, 2) .. "/s"
+end
+
+-- Plain counts (followers, units): 25400 -> "25.4K"
+function Format.Count(n)
+	return NumberFormat.Short(n)
 end
 
 -- 83 -> "1:23"

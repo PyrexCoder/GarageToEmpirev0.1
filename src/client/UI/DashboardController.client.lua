@@ -153,7 +153,7 @@ local function openModal()
 	modalBody.Text = table.concat({
 		("<b>Income multiplier:</b> x%.1f → <b>x%.1f</b>"):format(data.rebirthMultiplier, nextMultiplier),
 		"",
-		("<b>You keep:</b> %s followers, your brand name, paint and decor unlocks"):format(Format.Money(keptFollowers):sub(2)),
+		("<b>You keep:</b> %s followers, your brand name, paint and decor unlocks"):format(Format.Count(keptFollowers)),
 		"",
 		("<b>You lose:</b> cash (%s → %s), products, stations, floor tiles and your facility tier"):format(
 			Format.Money(data.cash + data.pendingBalance),
@@ -216,7 +216,7 @@ local function render(data)
 	local net = netRate(data, workspace:GetServerTimeNow())
 	incomeLeft.Text = (net >= 0 and "+" or "") .. Format.Rate(net)
 	incomeLeft.TextColor3 = if net >= 0 then C.Success else C.Danger
-	followersRight.Text = Format.Money(data.followers):sub(2) .. " followers"
+	followersRight.Text = Format.Count(data.followers) .. " followers"
 
 	shipBtn.Text = ("Ship now  ·  −%d%% fee"):format(Constants.SHIP_NOW_FEE * 100)
 	Theme.SetVariant(shipBtn, if data.pendingBalance > 0 then "Secondary" else "Disabled")

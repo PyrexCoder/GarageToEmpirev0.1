@@ -83,8 +83,21 @@ local function keyFor(userId)
 	return "Player_" .. userId
 end
 
+-- Replaces NaN/±inf anywhere in the data with 0 so a bad value can't corrupt a save
+local function sanitize(t, path)
+	for k, v in pairs(t) do
+		if type(v) == "number" and (v ~= v or v == math.huge or v == -math.huge) then
+			warn(("[DataService] Non-finite number at %s.%s, saving 0"):format(path, tostring(k)))
+			t[k] = 0
+		elseif type(v) == "table" then
+			sanitize(v, path .. "." .. tostring(k))
+		end
+	end
+end
+
 local function write(userId, data)
 	if not store then return true end
+	sanitize(data, "data")
 	pendingSaves += 1
 	local ok = withRetries("Save " .. userId, function()
 		store:SetAsync(keyFor(userId), data, { userId })

@@ -112,9 +112,9 @@
 Design only — not built yet. See CLAUDE.md → "Phase 2.5 design" for the rules.
 
 ### Big number formatting
-- [ ] `src/shared/NumberFormat.lua`: 3 significant digits + suffix: K, M, B, T, Qa, Qi, then aa, ab … az, ba … (no upper limit)
-- [ ] Client uses it everywhere cash, revenue, costs or $/sec are shown (client `Format.lua` delegates to it)
-- [ ] Cash stays a plain number, no cap; guard against NaN/inf before saving
+- [x] `src/shared/NumberFormat.lua`: 3 significant digits + suffix: K, M, B, T, Qa, Qi, then aa, ab … az, ba … (no upper limit)
+- [x] Client uses it everywhere cash, revenue, costs or $/sec are shown (client `Format.lua` delegates to it)
+- [x] Cash stays a plain number, no cap; NaN/inf replaced with 0 (and warned) before saving; leaderboard values capped at 2^53
 
 ### Customer & order feedback
 - [ ] `CustomerService` (server). `ProductService.Tick` reports sales to it

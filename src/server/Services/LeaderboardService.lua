@@ -28,7 +28,8 @@ function LeaderboardService.Push(player)
 	local data = DataService.Get(player)
 	if not data or not ordered then return end
 	local userId = player.UserId
-	local value = math.floor(data.stats.lifetimeRevenue)
+	-- OrderedDataStore values are 64-bit integers; cap far below that
+	local value = math.floor(math.min(data.stats.lifetimeRevenue, 2 ^ 53))
 	if lastPushed[userId] == value then return end
 	local ok, err = pcall(function() ordered:SetAsync(tostring(userId), value) end)
 	if ok then
