@@ -18,18 +18,19 @@ local DecorCatalog = require(ReplicatedStorage.Shared.DecorCatalog)
 local ClientState = require(script.Parent.ClientState)
 local Format = require(script.Parent.Format)
 local Toast = require(script.Parent.Toast)
+local Theme = require(script.Parent.Theme)
 
 local player = Players.LocalPlayer
 local TILE_NAMES = { "Concrete", "Epoxy", "Polished" }
 local COLORS = {
-	Panel = Color3.fromRGB(255, 255, 255),
-	Card = Color3.fromRGB(244, 246, 250),
+	Panel = Theme.Colors.Card,
+	Card = Theme.Colors.Inset,
 	Selected = Color3.fromRGB(219, 234, 254),
-	Text = Color3.fromRGB(20, 22, 28),
-	SubText = Color3.fromRGB(105, 112, 125),
-	Primary = Color3.fromRGB(37, 99, 235),
+	Text = Theme.Colors.Text,
+	SubText = Theme.Colors.SubText,
+	Primary = Theme.Colors.Primary,
 	Valid = Color3.fromRGB(34, 197, 94),
-	Invalid = Color3.fromRGB(239, 68, 68),
+	Invalid = Theme.Colors.Danger,
 }
 
 -- Catalogs in display order (cheapest first)
@@ -95,10 +96,7 @@ local function cellUnderMouse(buildArea, tier)
 end
 
 -- UI -------------------------------------------------------------------------
-local gui = Instance.new("ScreenGui")
-gui.Name = "Build"
-gui.ResetOnSpawn = false
-gui.Parent = player:WaitForChild("PlayerGui")
+local gui = Theme.Screen("Build", player:WaitForChild("PlayerGui"))
 
 local function corner(parent, radius)
 	local c = Instance.new("UICorner")
@@ -111,7 +109,7 @@ local function textButton(parent, text, size, color)
 	b.Size = size
 	b.BackgroundColor3 = color or COLORS.Primary
 	b.TextColor3 = Color3.new(1, 1, 1)
-	b.Font = Enum.Font.GothamBold
+	b.Font = Theme.Fonts.Bold
 	b.TextSize = 14
 	b.Text = text
 	b.AutoButtonColor = true
@@ -128,17 +126,20 @@ toggle.TextSize = 16
 local panel = Instance.new("Frame")
 panel.AnchorPoint = Vector2.new(0.5, 1)
 panel.Position = UDim2.new(0.5, 0, 1, -64)
-panel.Size = UDim2.new(0, 640, 0, 170)
+panel.Size = UDim2.new(0, 560, 0, 170)
 panel.BackgroundColor3 = COLORS.Panel
 panel.Visible = false
 panel.Parent = gui
-corner(panel, 14)
+corner(panel, Theme.Radius)
+local panelStroke = Instance.new("UIStroke")
+panelStroke.Color = Theme.Colors.Stroke
+panelStroke.Parent = panel
 
 local hint = Instance.new("TextLabel")
 hint.Position = UDim2.new(0, 12, 0, 8)
 hint.Size = UDim2.new(1, -24, 0, 18)
 hint.BackgroundTransparency = 1
-hint.Font = Enum.Font.Gotham
+hint.Font = Theme.Fonts.Medium
 hint.TextSize = 13
 hint.TextXAlignment = Enum.TextXAlignment.Right
 hint.TextColor3 = COLORS.SubText
@@ -171,7 +172,7 @@ cursorLabel.AutomaticSize = Enum.AutomaticSize.X
 cursorLabel.Size = UDim2.new(0, 0, 0, 24)
 cursorLabel.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
 cursorLabel.TextColor3 = Color3.new(1, 1, 1)
-cursorLabel.Font = Enum.Font.GothamMedium
+cursorLabel.Font = Theme.Fonts.Medium
 cursorLabel.TextSize = 13
 cursorLabel.Visible = false
 cursorLabel.ZIndex = 5
@@ -205,7 +206,7 @@ local popupTitle = Instance.new("TextLabel")
 popupTitle.LayoutOrder = 1
 popupTitle.Size = UDim2.new(1, 0, 0, 20)
 popupTitle.BackgroundTransparency = 1
-popupTitle.Font = Enum.Font.GothamBold
+popupTitle.Font = Theme.Fonts.Bold
 popupTitle.TextSize = 14
 popupTitle.TextColor3 = COLORS.Text
 popupTitle.ZIndex = 6
@@ -287,7 +288,7 @@ local function card(order, title, lines, selected, onClick)
 	t.Position = UDim2.new(0, 8, 0, 6)
 	t.Size = UDim2.new(1, -16, 0, 18)
 	t.BackgroundTransparency = 1
-	t.Font = Enum.Font.GothamBold
+	t.Font = Theme.Fonts.Bold
 	t.TextSize = 14
 	t.TextXAlignment = Enum.TextXAlignment.Left
 	t.TextColor3 = COLORS.Text
@@ -298,7 +299,7 @@ local function card(order, title, lines, selected, onClick)
 	body.Position = UDim2.new(0, 8, 0, 26)
 	body.Size = UDim2.new(1, -16, 1, -32)
 	body.BackgroundTransparency = 1
-	body.Font = Enum.Font.Gotham
+	body.Font = Theme.Fonts.Medium
 	body.TextSize = 12
 	body.TextWrapped = true
 	body.TextXAlignment = Enum.TextXAlignment.Left
@@ -370,7 +371,7 @@ local function styleCards(data)
 		label.Position = UDim2.new(0, 8, 0, 6)
 		label.Size = UDim2.new(1, -16, 0, 18)
 		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.GothamBold
+		label.Font = Theme.Fonts.Bold
 		label.TextSize = 14
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		label.TextColor3 = COLORS.Text
@@ -388,7 +389,7 @@ local function styleCards(data)
 		for index, paint in ipairs(Constants.PAINT_COLORS) do
 			local swatch = Instance.new("TextButton")
 			swatch.Text = if data.paint[target] == index then "✓" else ""
-			swatch.Font = Enum.Font.GothamBold
+			swatch.Font = Theme.Fonts.Bold
 			swatch.TextSize = 16
 			swatch.TextColor3 = COLORS.Text
 			swatch.BackgroundColor3 = paint.color
@@ -413,7 +414,7 @@ local function styleCards(data)
 	label.Position = UDim2.new(0, 8, 0, 6)
 	label.Size = UDim2.new(1, -16, 0, 18)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBold
+	label.Font = Theme.Fonts.Bold
 	label.TextSize = 14
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.TextColor3 = COLORS.Text
@@ -423,7 +424,7 @@ local function styleCards(data)
 	box.Position = UDim2.new(0, 8, 0, 30)
 	box.Size = UDim2.new(1, -16, 0, 30)
 	box.BackgroundColor3 = Color3.new(1, 1, 1)
-	box.Font = Enum.Font.Gotham
+	box.Font = Theme.Fonts.Medium
 	box.TextSize = 14
 	box.TextColor3 = COLORS.Text
 	box.PlaceholderText = "Up to " .. Constants.BRAND_NAME_MAX_LENGTH .. " characters"

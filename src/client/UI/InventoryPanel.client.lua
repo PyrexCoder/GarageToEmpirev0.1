@@ -10,20 +10,21 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local ClientState = require(script.Parent.ClientState)
 local AdSpendSlider = require(script.Parent.AdSpendSlider)
 local Format = require(script.Parent.Format)
+local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast)
 
 local CONFIRM_SECONDS = 3
 
 local COLORS = {
-	Panel = Color3.fromRGB(255, 255, 255),
-	Row = Color3.fromRGB(244, 246, 250),
-	Text = Color3.fromRGB(20, 22, 28),
-	SubText = Color3.fromRGB(105, 112, 125),
-	Primary = Color3.fromRGB(37, 99, 235),
-	Success = Color3.fromRGB(22, 163, 74),
-	Disabled = Color3.fromRGB(200, 204, 212),
-	Warning = Color3.fromRGB(220, 38, 38),
-	LowStock = Color3.fromRGB(234, 88, 12),
+	Panel = Theme.Colors.Card,
+	Row = Theme.Colors.Inset,
+	Text = Theme.Colors.Text,
+	SubText = Theme.Colors.SubText,
+	Primary = Theme.Colors.Primary,
+	Success = Theme.Colors.Success,
+	Disabled = Theme.Colors.Disabled,
+	Warning = Theme.Colors.Danger,
+	LowStock = Theme.Colors.Warning,
 }
 
 -- Catalog in display order: by tier, then price
@@ -46,7 +47,7 @@ end
 local function label(parent, props)
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
-	l.Font = Enum.Font.Gotham
+	l.Font = Theme.Fonts.Medium
 	l.TextSize = 14
 	l.TextColor3 = COLORS.Text
 	l.TextXAlignment = Enum.TextXAlignment.Left
@@ -59,7 +60,7 @@ end
 
 local function button(parent, props)
 	local b = Instance.new("TextButton")
-	b.Font = Enum.Font.GothamBold
+	b.Font = Theme.Fonts.Bold
 	b.TextSize = 14
 	b.TextColor3 = Color3.new(1, 1, 1)
 	b.BackgroundColor3 = COLORS.Primary
@@ -73,22 +74,23 @@ local function button(parent, props)
 end
 
 -- Panel shell
-local gui = Instance.new("ScreenGui")
-gui.Name = "InventoryPanel"
-gui.ResetOnSpawn = false
-gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+local gui = Theme.Screen("InventoryPanel", Players.LocalPlayer:WaitForChild("PlayerGui"))
 
+-- Right column, top to just above the bottom toolbar
 local panel = Instance.new("Frame")
-panel.AnchorPoint = Vector2.new(1, 0.5)
-panel.Position = UDim2.new(1, -16, 0.5, 0)
-panel.Size = UDim2.new(0, 340, 0.75, 0)
+panel.AnchorPoint = Vector2.new(1, 0)
+panel.Position = UDim2.new(1, -Theme.Margin, 0, Theme.Margin)
+panel.Size = UDim2.new(0, 340, 1, -(Theme.Margin * 2 + 64))
 panel.BackgroundColor3 = COLORS.Panel
 panel.Parent = gui
-corner(panel, 14)
+corner(panel, Theme.Radius)
+local panelStroke = Instance.new("UIStroke")
+panelStroke.Color = Theme.Colors.Stroke
+panelStroke.Parent = panel
 
 label(panel, {
 	Text = "Products",
-	Font = Enum.Font.GothamBold,
+	Font = Theme.Fonts.Bold,
 	TextSize = 20,
 	Position = UDim2.new(0, 16, 0, 12),
 	Size = UDim2.new(1, -32, 0, 26),
@@ -117,7 +119,7 @@ layout.Parent = list
 
 local shopHeader = label(list, {
 	Text = "Launch a product",
-	Font = Enum.Font.GothamBold,
+	Font = Theme.Fonts.Bold,
 	TextSize = 16,
 	Size = UDim2.new(1, -8, 0, 28),
 	LayoutOrder = 1000,
@@ -142,7 +144,7 @@ for index, skuId in ipairs(SKU_ORDER) do
 
 	label(row, {
 		Text = sku.name,
-		Font = Enum.Font.GothamBold,
+		Font = Theme.Fonts.Bold,
 		TextSize = 16,
 		Position = UDim2.new(0, 12, 0, 8),
 		Size = UDim2.new(1, -140, 0, 20),
@@ -152,7 +154,7 @@ for index, skuId in ipairs(SKU_ORDER) do
 	local discontinue = button(row, {
 		Text = "Discontinue",
 		TextSize = 12,
-		Font = Enum.Font.GothamMedium,
+		Font = Theme.Fonts.Medium,
 		TextColor3 = COLORS.SubText,
 		BackgroundTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Right,
@@ -252,7 +254,7 @@ for index, skuId in ipairs(SKU_ORDER) do
 
 	label(shopRow, {
 		Text = sku.name,
-		Font = Enum.Font.GothamBold,
+		Font = Theme.Fonts.Bold,
 		TextSize = 15,
 		Position = UDim2.new(0, 12, 0, 10),
 		Size = UDim2.new(1, -150, 0, 20),

@@ -1,7 +1,7 @@
--- Builds the main dashboard: cash, pending payout + Ship Now, income rate,
--- tier label, rebirth button. Cash only moves on payouts: PayoutReceived
--- animates it counting up with a "+$X" pop.
--- TODO (Phase 4): replace placeholder Frames with final styled UI.
+-- Left column: Stats card (cash, pending payout, Ship Now, income, followers) and
+-- Facility card (tier, rating, next-tier requirements, Move, Sell the Brand).
+-- Cash only moves on payouts: PayoutReceived animates it counting up with a "+$X" pop.
+-- Sell the Brand opens a confirm modal listing what you keep and lose.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,195 +12,165 @@ local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local ClientState = require(script.Parent.ClientState)
 local Format = require(script.Parent.Format)
+local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast) -- also shows failed-action messages from the server
 
+local C = Theme.Colors
 local COUNT_UP_SECONDS = 1
-local GREEN = Color3.fromRGB(22, 163, 74)
-local RED = Color3.fromRGB(220, 38, 38)
+local COLUMN_WIDTH = 280
+local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "Dashboard"
-gui.ResetOnSpawn = false
-gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+local gui = Theme.Screen("Dashboard", playerGui)
 
-local cashLabel = Instance.new("TextLabel")
-cashLabel.Size = UDim2.new(0, 260, 0, 40)
-cashLabel.Position = UDim2.new(0, 16, 0, 16)
-cashLabel.Font = Enum.Font.GothamBold
-cashLabel.TextSize = 22
-cashLabel.TextXAlignment = Enum.TextXAlignment.Left
-cashLabel.BackgroundTransparency = 1
-cashLabel.TextColor3 = Color3.fromRGB(20, 20, 20)
-cashLabel.Parent = gui
+local column = Instance.new("Frame")
+column.Position = UDim2.new(0, Theme.Margin, 0, Theme.Margin)
+column.Size = UDim2.new(0, COLUMN_WIDTH, 0, 0)
+column.AutomaticSize = Enum.AutomaticSize.Y
+column.BackgroundTransparency = 1
+column.Parent = gui
+Theme.Stack(column, 10)
 
-local pendingLabel = cashLabel:Clone()
-pendingLabel.Position = UDim2.new(0, 16, 0, 50)
-pendingLabel.Size = UDim2.new(0, 300, 0, 20)
-pendingLabel.TextSize = 15
-pendingLabel.Font = Enum.Font.GothamMedium
-pendingLabel.TextColor3 = Color3.fromRGB(80, 86, 98)
-pendingLabel.Parent = gui
+-- Two-column row: left text, right text
+local function splitRow(parent, order, leftStyle, rightStyle)
+	local row = Theme.Group(parent, 20)
+	row.LayoutOrder = order
+	local left = Theme.Label(row, "", leftStyle)
+	left.Size = UDim2.new(0.6, 0, 1, 0)
+	local right = Theme.Label(row, "", rightStyle, { TextXAlignment = Enum.TextXAlignment.Right })
+	right.Size = UDim2.new(0.4, 0, 1, 0)
+	right.Position = UDim2.new(0.6, 0, 0, 0)
+	return left, right
+end
 
-local shipBtn = Instance.new("TextButton")
-shipBtn.Size = UDim2.new(0, 150, 0, 26)
-shipBtn.Position = UDim2.new(0, 16, 0, 74)
-shipBtn.Font = Enum.Font.GothamBold
+-- Stats card -------------------------------------------------------------------
+local stats = Theme.Card(column, UDim.new(1, 0))
+stats.LayoutOrder = 1
+Theme.Stack(stats, 6)
+
+Theme.Label(stats, "CASH", "Label").LayoutOrder = 1
+local cashRow = Theme.Group(stats, 36)
+cashRow.LayoutOrder = 2
+local cashLabel = Theme.Label(cashRow, "$0", "Hero", { Size = UDim2.new(1, 0, 1, 0) })
+local popLabel = Theme.Label(cashRow, "", "Title", {
+	TextColor3 = C.Success,
+	TextTransparency = 1,
+	TextXAlignment = Enum.TextXAlignment.Right,
+	Size = UDim2.new(1, 0, 1, 0),
+})
+
+local pendingLeft, pendingRight = splitRow(stats, 3, "Body", "Caption")
+local _, payoutFill = Theme.Bar(stats, 6, C.Success)
+payoutFill.Parent.LayoutOrder = 4
+
+local shipBtn = Theme.Button(stats, "", "Secondary", UDim2.new(1, 0, 0, 30))
+shipBtn.LayoutOrder = 5
 shipBtn.TextSize = 13
-shipBtn.TextColor3 = Color3.new(1, 1, 1)
-shipBtn.Text = ("Ship now (−%d%% fee)"):format(Constants.SHIP_NOW_FEE * 100)
-shipBtn.Parent = gui
-Instance.new("UICorner", shipBtn).CornerRadius = UDim.new(0, 8)
 shipBtn.Activated:Connect(function()
 	Remotes.ShipNow:FireServer()
 end)
 
-local incomeLabel = cashLabel:Clone()
-incomeLabel.Position = UDim2.new(0, 16, 0, 104)
-incomeLabel.Size = UDim2.new(0, 260, 0, 22)
-incomeLabel.TextSize = 16
-incomeLabel.Parent = gui
+local incomeLeft, followersRight = splitRow(stats, 6, "Body", "Caption")
 
-local tierLabel = cashLabel:Clone()
-tierLabel.Position = UDim2.new(0, 16, 0, 128)
-tierLabel.Size = UDim2.new(0, 260, 0, 22)
-tierLabel.TextSize = 16
-tierLabel.Font = Enum.Font.Gotham
-tierLabel.Parent = gui
+-- Facility card ----------------------------------------------------------------
+local facility = Theme.Card(column, UDim.new(1, 0))
+facility.LayoutOrder = 2
+Theme.Stack(facility, 6)
 
-local followersLabel = tierLabel:Clone()
-followersLabel.Position = UDim2.new(0, 16, 0, 150)
-followersLabel.Parent = gui
-
--- Facility Rating bar + next-tier requirements + Move button
-local progress = Instance.new("Frame")
-progress.Position = UDim2.new(0, 16, 0, 178)
-progress.Size = UDim2.new(0, 260, 0, 0)
-progress.AutomaticSize = Enum.AutomaticSize.Y
-progress.BackgroundColor3 = Color3.new(1, 1, 1)
-progress.Parent = gui
-Instance.new("UICorner", progress).CornerRadius = UDim.new(0, 12)
-local progressPadding = Instance.new("UIPadding")
-progressPadding.PaddingTop = UDim.new(0, 10)
-progressPadding.PaddingBottom = UDim.new(0, 10)
-progressPadding.PaddingLeft = UDim.new(0, 12)
-progressPadding.PaddingRight = UDim.new(0, 12)
-progressPadding.Parent = progress
-local progressLayout = Instance.new("UIListLayout")
-progressLayout.Padding = UDim.new(0, 4)
-progressLayout.SortOrder = Enum.SortOrder.LayoutOrder
-progressLayout.Parent = progress
-
-local function progressLabel(order, size, bold)
-	local l = Instance.new("TextLabel")
-	l.LayoutOrder = order
-	l.Size = UDim2.new(1, 0, 0, size + 4)
-	l.BackgroundTransparency = 1
-	l.Font = if bold then Enum.Font.GothamBold else Enum.Font.Gotham
-	l.TextSize = size
-	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.TextColor3 = Color3.fromRGB(20, 22, 28)
-	l.Parent = progress
-	return l
-end
-
-local ratingLabel = progressLabel(1, 14, true)
-local ratingBar = Instance.new("Frame")
-ratingBar.LayoutOrder = 2
-ratingBar.Size = UDim2.new(1, 0, 0, 8)
-ratingBar.BackgroundColor3 = Color3.fromRGB(226, 232, 240)
-ratingBar.Parent = progress
-Instance.new("UICorner", ratingBar).CornerRadius = UDim.new(1, 0)
-local ratingFill = Instance.new("Frame")
-ratingFill.Size = UDim2.new(0, 0, 1, 0)
-ratingFill.BackgroundColor3 = Color3.fromRGB(37, 99, 235)
-ratingFill.Parent = ratingBar
-Instance.new("UICorner", ratingFill).CornerRadius = UDim.new(1, 0)
--- Marker at the rating needed to move
+local tierName, tierChip = splitRow(facility, 1, "Title", "Caption")
+local ratingLabel, ratingValue = splitRow(facility, 2, "Label", "Caption")
+ratingLabel.Text = "FACILITY RATING"
+local ratingTrack, ratingFill = Theme.Bar(facility, 8, C.Primary)
+ratingTrack.LayoutOrder = 3
 local ratingMark = Instance.new("Frame")
 ratingMark.AnchorPoint = Vector2.new(0.5, 0.5)
 ratingMark.Position = UDim2.new(Constants.MOVE_RATING_REQUIRED, 0, 0.5, 0)
 ratingMark.Size = UDim2.new(0, 2, 1, 6)
-ratingMark.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
+ratingMark.BackgroundColor3 = C.Text
 ratingMark.BorderSizePixel = 0
-ratingMark.Parent = ratingBar
+ratingMark.Parent = ratingTrack
 
-local nextLabel = progressLabel(3, 13, true)
-local revenueReq = progressLabel(4, 13)
-local ratingReq = progressLabel(5, 13)
-local cashReq = progressLabel(6, 13)
+local reqGroup = Theme.Group(facility)
+reqGroup.LayoutOrder = 4
+Theme.Stack(reqGroup, 2)
+local nextLabel = Theme.Label(reqGroup, "", "Label")
+nextLabel.LayoutOrder = 1
+local reqLabels = {}
+for i = 1, 3 do
+	reqLabels[i] = Theme.Label(reqGroup, "", "Caption", { LayoutOrder = i + 1 })
+end
 
-local moveBtn = Instance.new("TextButton")
-moveBtn.LayoutOrder = 7
-moveBtn.Size = UDim2.new(1, 0, 0, 30)
-moveBtn.BackgroundColor3 = Color3.fromRGB(22, 163, 74)
-moveBtn.TextColor3 = Color3.new(1, 1, 1)
-moveBtn.Font = Enum.Font.GothamBold
-moveBtn.TextSize = 14
+local moveBtn = Theme.Button(facility, "", "Success")
+moveBtn.LayoutOrder = 5
 moveBtn.Visible = false
-moveBtn.Parent = progress
-Instance.new("UICorner", moveBtn).CornerRadius = UDim.new(0, 8)
 moveBtn.Activated:Connect(function()
 	Remotes.MoveFacility:FireServer()
 end)
 
-local function requirementText(label, ok, text)
-	label.Text = (if ok then "✓ " else "✗ ") .. text
-	label.TextColor3 = if ok then Color3.fromRGB(22, 163, 74) else Color3.fromRGB(220, 38, 38)
-end
-
-local function renderProgress(data)
-	local rating = Economy.FacilityRating(data)
-	ratingLabel.Text = ("Facility Rating %d%%"):format(math.floor(rating * 100))
-	ratingFill.Size = UDim2.new(rating, 0, 1, 0)
-
-	local req = Economy.MoveRequirements(data)
-	local showReq = req ~= nil
-	for _, l in ipairs({ nextLabel, revenueReq, ratingReq, cashReq }) do
-		l.Visible = showReq
-	end
-	moveBtn.Visible = showReq and req.ready
-	if not req then return end
-	local nextName = Constants.TIER_NAMES[req.nextTier]
-	nextLabel.Text = "Next: " .. nextName
-	requirementText(revenueReq, req.revenueOk, ("Revenue %s / %s"):format(Format.Money(data.stats.totalRevenue), Format.Money(req.threshold)))
-	requirementText(ratingReq, req.ratingOk, ("Rating %d%% / %d%%"):format(math.floor(req.rating * 100), Constants.MOVE_RATING_REQUIRED * 100))
-	requirementText(cashReq, req.cashOk, ("Cash %s / %s move cost"):format(Format.Money(data.cash), Format.Money(req.cost)))
-	moveBtn.Text = ("Move to %s · %s"):format(nextName, Format.Money(req.cost))
-end
-
--- "+$X" that floats up next to the cash label on payouts
-local popLabel = cashLabel:Clone()
-popLabel.TextColor3 = GREEN
-popLabel.TextTransparency = 1
-popLabel.ZIndex = 2
-popLabel.Parent = gui
-
-local rebirthBtn = Instance.new("TextButton")
-rebirthBtn.Size = UDim2.new(0, 220, 0, 36)
-rebirthBtn.Position = UDim2.new(1, -236, 0, 16)
-rebirthBtn.Text = "Sell the Brand"
-rebirthBtn.Font = Enum.Font.GothamBold
-rebirthBtn.TextSize = 16
+local rebirthBtn = Theme.Button(facility, "Sell the Brand", "Primary")
+rebirthBtn.LayoutOrder = 6
+rebirthBtn.BackgroundColor3 = C.Text
 rebirthBtn.Visible = false
-rebirthBtn.Parent = gui
--- Two-click confirm: selling the brand wipes this run (cash is kept)
-local REBIRTH_TEXT = "Sell the Brand"
-local rebirthArmedUntil = 0
-rebirthBtn.Activated:Connect(function()
+
+-- Sell the Brand modal -----------------------------------------------------------
+local modalGui = Theme.Screen("RebirthModal", playerGui, 20)
+modalGui.Enabled = false
+local overlay = Instance.new("TextButton") -- swallows clicks behind the modal
+overlay.Size = UDim2.fromScale(1, 1)
+overlay.BackgroundColor3 = C.Overlay
+overlay.BackgroundTransparency = 0.45
+overlay.Text = ""
+overlay.AutoButtonColor = false
+overlay.Parent = modalGui
+local modal = Theme.Card(modalGui, UDim.new(0, 380))
+modal.AnchorPoint = Vector2.new(0.5, 0.5)
+modal.Position = UDim2.fromScale(0.5, 0.5)
+local modalPadding = modal:FindFirstChildOfClass("UIPadding") :: UIPadding
+modalPadding.PaddingTop, modalPadding.PaddingBottom = UDim.new(0, 18), UDim.new(0, 18)
+modalPadding.PaddingLeft, modalPadding.PaddingRight = UDim.new(0, 18), UDim.new(0, 18)
+Theme.Stack(modal, 10)
+Theme.Label(modal, "Sell the Brand?", "Title", { LayoutOrder = 1, TextSize = 20 })
+local modalBody = Theme.Label(modal, "", "Body", {
+	LayoutOrder = 2,
+	TextWrapped = true,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	AutomaticSize = Enum.AutomaticSize.Y,
+	Size = UDim2.new(1, 0, 0, 0),
+	RichText = true,
+})
+local modalButtons = Theme.Group(modal, 36)
+modalButtons.LayoutOrder = 3
+local cancelBtn = Theme.Button(modalButtons, "Cancel", "Secondary", UDim2.new(0.5, -5, 1, 0))
+local confirmBtn = Theme.Button(modalButtons, "Sell the Brand", "Danger", UDim2.new(0.5, -5, 1, 0))
+confirmBtn.Position = UDim2.new(0.5, 5, 0, 0)
+
+local function openModal()
 	local data = ClientState.data
 	if not data then return end
-	if os.clock() < rebirthArmedUntil then
-		rebirthArmedUntil = 0
-		rebirthBtn.Text = REBIRTH_TEXT
-		Remotes.RequestRebirth:FireServer()
-		return
-	end
 	local nextMultiplier = 1 + (data.rebirths + 1) * Constants.REBIRTH_MULTIPLIER_STEP
-	rebirthBtn.Text = ("Confirm? Reset run · x%.1f"):format(nextMultiplier)
-	rebirthArmedUntil = os.clock() + 3
-	task.delay(3, function()
-		if os.clock() >= rebirthArmedUntil then rebirthBtn.Text = REBIRTH_TEXT end
-	end)
+	local keptFollowers = math.max(Constants.STARTING_FOLLOWERS, data.followers * Constants.REBIRTH_FOLLOWER_KEEP)
+	modalBody.Text = table.concat({
+		("<b>Income multiplier:</b> x%.1f → <b>x%.1f</b>"):format(data.rebirthMultiplier, nextMultiplier),
+		"",
+		("<b>You keep:</b> %s followers, your brand name, paint and decor unlocks"):format(Format.Money(keptFollowers):sub(2)),
+		"",
+		("<b>You lose:</b> cash (%s → %s), products, stations, floor tiles and your facility tier"):format(
+			Format.Money(data.cash + data.pendingBalance),
+			Format.Money(Constants.STARTING_CASH)
+		),
+	}, "\n")
+	modalGui.Enabled = true
+end
+
+rebirthBtn.Activated:Connect(openModal)
+cancelBtn.Activated:Connect(function()
+	modalGui.Enabled = false
+end)
+overlay.Activated:Connect(function()
+	modalGui.Enabled = false
+end)
+confirmBtn.Activated:Connect(function()
+	modalGui.Enabled = false
+	Remotes.RequestRebirth:FireServer()
 end)
 
 Remotes.ActionResult.OnClientEvent:Connect(function(action, ok, multiplier)
@@ -209,7 +179,7 @@ Remotes.ActionResult.OnClientEvent:Connect(function(action, ok, multiplier)
 	end
 end)
 
--- Net rate into pending: sales from in-stock products minus active ad spend
+-- Rendering ------------------------------------------------------------------------
 local function netRate(data, now)
 	local total = 0
 	for skuId, inv in pairs(data.inventory) do
@@ -222,7 +192,11 @@ local function netRate(data, now)
 	return total
 end
 
--- Cash display: still between payouts, counts up over COUNT_UP_SECONDS after one
+local function requirement(label, ok, text)
+	label.Text = (if ok then "✓  " else "✗  ") .. text
+	label.TextColor3 = if ok then C.Success else C.Danger
+end
+
 local shownCash = nil
 local countFrom, countStartedAt = 0, nil
 local lastTier = nil
@@ -234,14 +208,33 @@ local function render(data)
 	end
 
 	local net = netRate(data, workspace:GetServerTimeNow())
-	incomeLabel.Text = (net >= 0 and "+" or "") .. Format.Rate(net)
-	incomeLabel.TextColor3 = if net >= 0 then GREEN else RED
-	tierLabel.Text = string.format("Tier %d · %s · x%.1f", data.facilityTier, Constants.TIER_NAMES[data.facilityTier], data.rebirthMultiplier)
-	rebirthBtn.Visible = data.stats.totalRevenue >= Constants.REBIRTH_REVENUE_THRESHOLD
-	shipBtn.BackgroundColor3 = if data.pendingBalance > 0 then Color3.fromRGB(37, 99, 235) else Color3.fromRGB(200, 204, 212)
+	incomeLeft.Text = (net >= 0 and "+" or "") .. Format.Rate(net)
+	incomeLeft.TextColor3 = if net >= 0 then C.Success else C.Danger
+	followersRight.Text = Format.Money(data.followers):sub(2) .. " followers"
 
-	followersLabel.Text = ("Followers %s"):format(Format.Money(data.followers):sub(2))
-	renderProgress(data)
+	shipBtn.Text = ("Ship now  ·  −%d%% fee"):format(Constants.SHIP_NOW_FEE * 100)
+	Theme.SetVariant(shipBtn, if data.pendingBalance > 0 then "Secondary" else "Disabled")
+
+	-- Facility
+	tierName.Text = Constants.TIER_NAMES[data.facilityTier]
+	tierChip.Text = ("Tier %d  ·  x%.1f"):format(data.facilityTier, data.rebirthMultiplier)
+	local rating = Economy.FacilityRating(data)
+	ratingValue.Text = ("%d%%"):format(math.floor(rating * 100))
+	ratingFill.Size = UDim2.fromScale(rating, 1)
+	ratingFill.BackgroundColor3 = if rating >= Constants.MOVE_RATING_REQUIRED then C.Success else C.Primary
+
+	local req = Economy.MoveRequirements(data)
+	reqGroup.Visible = req ~= nil
+	moveBtn.Visible = req ~= nil and req.ready
+	if req then
+		local nextName = Constants.TIER_NAMES[req.nextTier]
+		nextLabel.Text = "TO MOVE TO " .. string.upper(nextName)
+		requirement(reqLabels[1], req.revenueOk, ("Revenue %s / %s"):format(Format.Money(data.stats.totalRevenue), Format.Money(req.threshold)))
+		requirement(reqLabels[2], req.ratingOk, ("Rating %d%% / %d%%"):format(math.floor(req.rating * 100), Constants.MOVE_RATING_REQUIRED * 100))
+		requirement(reqLabels[3], req.cashOk, ("Cash %s / %s"):format(Format.Money(data.cash), Format.Money(req.cost)))
+		moveBtn.Text = ("Move to %s  ·  %s"):format(nextName, Format.Money(req.cost))
+	end
+	rebirthBtn.Visible = data.stats.totalRevenue >= Constants.REBIRTH_REVENUE_THRESHOLD
 
 	if lastTier and data.facilityTier > lastTier then
 		Toast.Show(("Moved to %s! Your stations are in storage — place them in Build mode"):format(Constants.TIER_NAMES[data.facilityTier]))
@@ -255,12 +248,11 @@ if ClientState.data then
 end
 
 local function showPop(amount)
-	local start = UDim2.new(0, 16 + cashLabel.TextBounds.X + 12, 0, 16)
 	popLabel.Text = "+" .. Format.Money(amount)
-	popLabel.Position = start
+	popLabel.Position = UDim2.new(0, 0, 0, 0)
 	popLabel.TextTransparency = 0
-	TweenService:Create(popLabel, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Position = start - UDim2.new(0, 0, 0, 24),
+	TweenService:Create(popLabel, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Position = UDim2.new(0, 0, 0, -18),
 		TextTransparency = 1,
 	}):Play()
 end
@@ -277,10 +269,12 @@ RunService.RenderStepped:Connect(function()
 	local data = ClientState.data
 	if not data then return end
 
-	local secondsLeft = math.max(0, math.ceil(data.nextPayoutAt - workspace:GetServerTimeNow()))
-	pendingLabel.Text = ("Pending %s · next payout in %ds"):format(Format.Money(data.pendingBalance), secondsLeft)
+	local cycle = Economy.PayoutCycleSeconds(data)
+	local secondsLeft = math.max(0, data.nextPayoutAt - workspace:GetServerTimeNow())
+	pendingLeft.Text = "Pending " .. Format.Money(data.pendingBalance)
+	pendingRight.Text = ("payout in %ds"):format(math.ceil(secondsLeft))
+	payoutFill.Size = UDim2.fromScale(math.clamp(1 - secondsLeft / cycle, 0, 1), 1)
 
-	-- Count cash up toward the real value after a payout
 	if countStartedAt then
 		local alpha = math.min(1, (os.clock() - countStartedAt) / COUNT_UP_SECONDS)
 		local eased = 1 - (1 - alpha) ^ 3

@@ -1,4 +1,4 @@
--- Studio-only test buttons (top right, left of the Products panel). Never shows in the live game.
+-- Studio-only test buttons (top, left of the Products panel; click DEV to expand). Never shows in the live game.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -23,10 +23,10 @@ gui.ResetOnSpawn = false
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local frame = Instance.new("Frame")
-frame.AnchorPoint = Vector2.new(0, 0)
-frame.Position = UDim2.new(1, -512, 0, 60)
-frame.Size = UDim2.new(0, 140, 0, 0)
-frame.AutomaticSize = Enum.AutomaticSize.Y
+frame.AnchorPoint = Vector2.new(1, 0)
+frame.Position = UDim2.new(1, -368, 0, 16)
+frame.Size = UDim2.new(0, 0, 0, 0)
+frame.AutomaticSize = Enum.AutomaticSize.XY
 frame.BackgroundColor3 = Color3.fromRGB(255, 237, 213)
 frame.Parent = gui
 Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
@@ -43,20 +43,30 @@ layout.Padding = UDim.new(0, 6)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = frame
 
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, 0, 0, 18)
+local title = Instance.new("TextButton")
+title.Size = UDim2.new(0, 124, 0, 18)
 title.BackgroundTransparency = 1
 title.Font = Enum.Font.GothamBold
 title.TextSize = 13
 title.TextColor3 = Color3.fromRGB(154, 52, 18)
-title.Text = "STUDIO TEST TOOLS"
 title.Parent = frame
+
+local buttons = {}
+local expanded = false
+local function setExpanded(value)
+	expanded = value
+	title.Text = if expanded then "DEV TOOLS  ▾" else "DEV  ▸"
+	for _, b in ipairs(buttons) do b.Visible = expanded end
+end
+title.Activated:Connect(function()
+	setExpanded(not expanded)
+end)
 
 for index, entry in ipairs(BUTTONS) do
 	local command, text = entry[1], entry[2]
 	local b = Instance.new("TextButton")
 	b.LayoutOrder = index
-	b.Size = UDim2.new(1, 0, 0, 28)
+	b.Size = UDim2.new(0, 124, 0, 28)
 	b.BackgroundColor3 = Color3.fromRGB(234, 88, 12)
 	b.TextColor3 = Color3.new(1, 1, 1)
 	b.Font = Enum.Font.GothamBold
@@ -67,4 +77,6 @@ for index, entry in ipairs(BUTTONS) do
 	b.Activated:Connect(function()
 		remote:FireServer(command)
 	end)
+	table.insert(buttons, b)
 end
+setExpanded(false)

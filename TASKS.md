@@ -51,8 +51,8 @@
   - Models are placed on the plot's top surface (real models: pivot at base centre, front facing the plot's LookVector)
   - Players spawn at their own plot
 - [x] ~~Auto tier-up when this run's revenue crosses a threshold~~ — **replaced by the Move button (below)**
-- [x] RebirthService: threshold gate ($1M this run), wipe run (Tee only, Garage, deliveries, launched list), keep cash and pending, multiplier +0.5
-- [x] Sell the Brand needs a second click to confirm ("Confirm? Reset run · x1.5"); success toast
+- [x] RebirthService: threshold gate ($1M this run), wipe run (Tee only, Garage, deliveries, launched list), cash reset to $100 and pending cleared, multiplier +0.5
+- [x] Sell the Brand opens a confirm modal (multiplier change, what you keep incl. followers, what you lose); success toast
 - [x] LeaderboardService: `stats.lifetimeRevenue` (never reset) → OrderedDataStore, refresh 60s, push top 20; skips unchanged writes, caches names, final push on leave
 - [x] Basic LeaderboardPanel (left, collapsible, your row highlighted)
 - [x] Dev tool: "Rebirth ready"
@@ -90,6 +90,13 @@
 **Grid verify steps:** Play → Reset save → Garage shows a floor grid (front rows concrete, back rows faint), a yellow Dock, a Packing Table and Shelf → Products header "Slots 1/1", Phone Case says "Needs a Shelf" → Build → Stations → Shelf ($800, after +$10,000) → green ghost on concrete, red on faint tiles → place → Slots 1/2, launch Phone Case → click the new Shelf → Move (R to rotate) → Sell (+$400) → Floor tab → click faint tiles to buy, click again to upgrade (Rating bar rises) → Style → paint walls/floor, set a brand name (appears on the sign) → "Buy all tiles" then epoxy a few → Rating ≥ 80% → "Rebirth ready" for revenue → Move button appears → Move: Storage Unit, stations in storage ("Free · 1 in storage") → re-place them.
 
 **Earlier Phase 2 verify steps (plots, leaderboard, rebirth):** Play → you spawn on your own plot next to a grey "Garage" placeholder → dev "Next tier" → building becomes a blue "Storage Unit" and toast shows → "Rebirth ready" → over the next ticks it climbs to HQ (yellow) → "Sell the Brand" appears top-right → click once: "Confirm? Reset run · x1.5" (reverts after 3s) → click twice: toast "Brand sold! All revenue now x1.5", back to Garage + Basic Tee, cash kept, tier label shows x1.5 → Top Brands shows your name within 60s with your lifetime revenue → Stop/Play: still x1.5 and the leaderboard entry is kept.
+
+### UI cleanup
+- [x] Shared `Theme.lua` (colours, fonts, cards, buttons, bars); every panel uses it
+- [x] Dashboard rebuilt as Stats + Facility cards (no text floating over the world); payout progress bar
+- [x] Products panel pinned top-right above the toolbar; Top Brands bottom-left, collapsed; DEV tools collapsed
+- [ ] Verify layout in Studio at 1280×720 and 1920×1080; send screenshots of anything still messy
+- [ ] Phase 4: small-screen / mobile scaling
 
 ## Later
 - [ ] Expand `ProductCatalog` to ~15 SKUs (2–4 per tier) so Tier 4 shelves stay useful
@@ -159,7 +166,7 @@ Design only — not built yet. See CLAUDE.md → "Phase 2.5 design" for the rule
 - [ ] AdSpendSlider (0–3, level 3 locked without gamepass)
 - [x] InventoryPanel with restock buttons + incoming timer (done in Phase 1)
 - [ ] LeaderboardPanel
-- [ ] Rebirth confirm modal — must show "You keep X followers" once followers exist (Phase 2.5)
+- [x] Rebirth confirm modal (shows "You keep X followers")
 
 ## Phase 5 — Launch Prep
 - [ ] Replace DataService internals with ProfileService (session locking)

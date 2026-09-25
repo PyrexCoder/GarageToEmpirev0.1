@@ -16,6 +16,10 @@ function RebirthService.Rebirth(player)
 	local data = DataService.Get(player)
 
 	data.rebirths += 1
+	-- Selling the brand is a fresh start: cash back to the starting amount, pending cleared
+	data.cash = Constants.STARTING_CASH
+	data.pendingBalance = 0
+	data.nextPayoutAt = 0 -- PayoutService schedules a fresh cycle
 	data.rebirthMultiplier = 1.0 + data.rebirths * Constants.REBIRTH_MULTIPLIER_STEP
 	data.ownedSKUs = {}
 	data.inventory = {}

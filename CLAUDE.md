@@ -49,7 +49,7 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 - **Discontinue:** `DiscontinueProduct(skuId)` frees a slot; leftover stock clears at `CLEARANCE_RATE` (50%) into pending. Not allowed with a delivery on the way or for the last product. `data.launchedSKUs` tracks launches this run: only the first launch gets `startingStock`, relaunches start at 0 (stops discontinue/relaunch farming). Rebirth resets it to the starters.
 - **Revenue stats:** `stats.totalRevenue` = this run (tier move, rebirth gate; reset on rebirth). `stats.lifetimeRevenue` = all runs, never reset (leaderboard). Both increase at sale time.
 - **Facilities:** `FacilityService` generates 6 placeholder plots (100×100) if `Workspace/Plots` is empty and a placeholder building if a tier model is missing (or lacks BuildArea/Dock). Models go on the plot's top surface (pivot at base centre, front = plot LookVector). Players spawn at their plot.
-- **Rebirth:** $1M this run → two-click "Sell the Brand". Keeps cash and pending; resets products to starters, tier 1, deliveries, launchedSKUs, and the grid to the starter kit; followers keep 25% (min 100); multiplier `1 + rebirths × 0.5`.
+- **Rebirth:** $1M this run → "Sell the Brand" button in the Facility card opens a confirm modal (what you keep/lose, new multiplier, followers kept). Cash resets to `STARTING_CASH` and pending to 0; resets products to starters, tier 1, deliveries, launchedSKUs, and the grid to the starter kit; followers keep 25% (min 100); multiplier `1 + rebirths × 0.5`.
 - Studio-only dev tools: `DevService` + `DevPanel` (AddCash, NextTier = free move, BuyAllTiles, RebirthReady, DeliverNow, ResetSave), gated by `RunService:IsStudio()`.
 
 ## Build grid (Phase 2)
@@ -118,7 +118,9 @@ The AutoRestock gamepass stays a separate always-on path; Buyer is its own check
 Gamepasses: DoubleCash, AutoRestock, PremiumAdReach, VIPHQSkin. Dev products: InstantRestock, AdBoost24h, RebirthSkip. IDs are placeholders in `Constants.lua` — replace before publish.
 
 ## Style
-Clean, bright, modern startup/e-commerce dashboard. Not cartoonish. UI = revenue ticker, ad spend slider, inventory bar, leaderboard panel.
+Clean, bright, modern startup/e-commerce dashboard. Not cartoonish.
+- All panels use `src/client/UI/Theme.lua` (colours, fonts, `Card`, `Label`, `Button`, `Bar`, `Stack`/`Row`). Don't hard-code colours or fonts in panels.
+- Screen layout: left column = Stats card (cash, pending + payout bar, Ship Now, income, followers) and Facility card (tier, rating, move requirements, Move, Sell the Brand). Right = Products panel. Bottom centre = Build button/panel. Bottom left = Top Brands (collapsed). Top centre = toasts. Studio DEV tools collapsed next to the Products panel.
 
 ## Workflow
 Work through TASKS.md phase by phase. Do not skip Phase 0 (boot + data) — everything depends on it. After each phase: `rojo build -o build.rbxl` must succeed and Studio must boot with no output errors.
