@@ -1,0 +1,17 @@
+# Roblox place/model builds
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+*.rbxl.lock
+*.rbxlx.lock
+
+# Rojo / Luau LSP
+sourcemap.json
+
+# Editor & OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

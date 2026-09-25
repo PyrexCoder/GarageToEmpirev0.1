@@ -1,0 +1,22 @@
+{
+  "name": "GarageToEmpireTycoon",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" },
+      "Remotes": { "$className": "Folder" }
+    },
+    "ServerScriptService": { "$path": "src/server" },
+    "ServerStorage": {
+      "PlayerFacilityModels": { "$className": "Folder" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "UI": { "$path": "src/client/UI" }
+      }
+    },
+    "Workspace": {
+      "Plots": { "$className": "Folder" }
+    }
+  }
+}
