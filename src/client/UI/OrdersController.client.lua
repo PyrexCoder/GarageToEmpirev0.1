@@ -1,7 +1,8 @@
 -- Customer feedback (client only):
 --   * OrderPlaced → "New order · Maya · Phone Case ×2 · +$36" cards, shown one at a
 --     time under the top toast; queue capped at MAX_QUEUE (oldest dropped)
---   * a simple customer that walks up to your facility's EntryPoint Attachment and fades out
+--   * a customer that walks from the road to your facility's EntryPoint Attachment and fades
+--     out (ReplicatedStorage/Customers models if present, otherwise a blocky placeholder)
 --   * EventFired → announcement toast for random events
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -78,51 +79,102 @@ local function entryPoint()
 	return nil
 end
 
+-- Customer model: a random child of ReplicatedStorage/Customers if you add some
+-- (any Model; pivot/feet at the bottom), otherwise a simple blocky person.
+local function customerModel()
+	local folder = ReplicatedStorage:FindFirstChild("Customers")
+	local options = folder and folder:GetChildren() or {}
+	if #options > 0 then
+		local model = options[rng:NextInteger(1, #options)]:Clone()
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored, d.CanCollide, d.CanQuery = true, false, false
+			elseif d:IsA("Script") or d:IsA("LocalScript") then
+				d:Destroy()
+			end
+		end
+		return model
+	end
+
+	local model = Instance.new("Model")
+	local shirt = Color3.fromHSV(rng:NextNumber(), 0.45, 0.9)
+	local pants = Color3.fromHSV(rng:NextNumber(), 0.3, 0.45)
+	local skin = Color3.fromRGB(255, 219, 172):Lerp(Color3.fromRGB(141, 85, 36), rng:NextNumber())
+	local function piece(size, position, color)
+		local p = Instance.new("Part")
+		p.Size = size
+		p.CFrame = CFrame.new(position)
+		p.Anchored, p.CanCollide, p.CanQuery = true, false, false
+		p.Color = color
+		p.Material = Enum.Material.SmoothPlastic
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		p.Parent = model
+		return p
+	end
+	-- Built standing on y = 0, facing -Z
+	piece(Vector3.new(0.9, 2, 1), Vector3.new(-0.5, 1, 0), pants) -- legs
+	piece(Vector3.new(0.9, 2, 1), Vector3.new(0.5, 1, 0), pants)
+	local torso = piece(Vector3.new(2, 2, 1), Vector3.new(0, 3, 0), shirt)
+	piece(Vector3.new(0.9, 2, 1), Vector3.new(-1.5, 3, 0), shirt) -- arms
+	piece(Vector3.new(0.9, 2, 1), Vector3.new(1.5, 3, 0), shirt)
+	piece(Vector3.new(1.2, 1.2, 1.2), Vector3.new(0, 4.6, 0), skin) -- head
+	model.PrimaryPart = torso
+	model.WorldPivot = CFrame.new(0, 0, 0) -- pivot at the feet
+	return model
+end
+
+local customersFolder = Instance.new("Folder")
+customersFolder.Name = "Customers"
+customersFolder.Parent = workspace
+
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+groundParams.FilterDescendantsInstances = { customersFolder }
+
+-- Height of whatever is under `position` (so customers walk on the ground, not float)
+local function groundAt(position)
+	local hit = workspace:Raycast(position + Vector3.new(0, 20, 0), Vector3.new(0, -60, 0), groundParams)
+	return if hit then hit.Position.Y else position.Y
+end
+
 local function spawnCustomer()
 	local target = entryPoint()
 	if not target or walkers >= MAX_WALKERS then return end
 	walkers += 1
 
-	local model = Instance.new("Model")
+	local model = customerModel()
 	model.Name = "Customer"
-	local color = Color3.fromHSV(rng:NextNumber(), 0.45, 0.9)
-	local function piece(name, size, offset, partColor)
-		local p = Instance.new("Part")
-		p.Name = name
-		p.Size = size
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.Color = partColor
-		p.Material = Enum.Material.SmoothPlastic
-		p:SetAttribute("Offset", offset)
-		p.Parent = model
-		return p
-	end
-	local body = piece("Body", Vector3.new(1.6, 2.4, 1), Vector3.new(0, 2.2, 0), color)
-	local head = piece("Head", Vector3.new(1.2, 1.2, 1.2), Vector3.new(0, 4, 0), Color3.fromRGB(255, 219, 172))
-	model.PrimaryPart = body
-	model.Parent = workspace
+	-- Pivot → feet offset, so any model stands on the ground
+	local boxCf, boxSize = model:GetBoundingBox()
+	local feetOffset = model:GetPivot().Position.Y - (boxCf.Position.Y - boxSize.Y / 2)
+	model.Parent = customersFolder
 
-	-- Start 30 studs out in front of the entrance, walk in, fade out
-	local goal = target.WorldCFrame
-	local start = goal * CFrame.new(rng:NextNumber(-6, 6), 0, -30)
-	local function place(cf)
-		for _, p in ipairs({ body, head }) do
-			p.CFrame = CFrame.lookAt(cf.Position, goal.Position * Vector3.new(1, 0, 1) + Vector3.new(0, cf.Position.Y, 0)) * CFrame.new(p:GetAttribute("Offset"))
+	-- The EntryPoint looks into the building, so "behind" it (+Z) is outside:
+	-- start 30 studs out on the road side and walk in
+	local goal = target.WorldCFrame.Position
+	local start = (target.WorldCFrame * CFrame.new(rng:NextNumber(-6, 6), 0, 30)).Position
+	local flatGoal = Vector3.new(goal.X, 0, goal.Z)
+
+	local function place(alpha)
+		local p = start:Lerp(goal, alpha)
+		local feet = Vector3.new(p.X, groundAt(p) + feetOffset, p.Z)
+		local facing = Vector3.new(flatGoal.X, feet.Y, flatGoal.Z)
+		if (facing - feet).Magnitude > 0.1 then
+			model:PivotTo(CFrame.lookAt(feet, facing))
 		end
 	end
-	local value = Instance.new("CFrameValue")
-	value.Value = start
-	value.Changed:Connect(place)
-	place(start)
-	local walk = TweenService:Create(value, TweenInfo.new(4, Enum.EasingStyle.Linear), { Value = goal })
+	local progress = Instance.new("NumberValue")
+	progress.Changed:Connect(place)
+	place(0)
+	local walk = TweenService:Create(progress, TweenInfo.new(4, Enum.EasingStyle.Linear), { Value = 1 })
 	walk.Completed:Connect(function()
-		for _, p in ipairs({ body, head }) do
-			TweenService:Create(p, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") or d:IsA("Decal") then
+				TweenService:Create(d, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+			end
 		end
 		task.delay(0.7, function()
-			value:Destroy()
+			progress:Destroy()
 			model:Destroy()
 			walkers -= 1
 		end)

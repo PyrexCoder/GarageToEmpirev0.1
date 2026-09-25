@@ -17,6 +17,7 @@ Roblox business tycoon. Player starts in a garage, launches products (SKUs), set
 ```
 src/shared   -> ReplicatedStorage/Shared   (Constants, ProductCatalog, PlayerDataSchema, Economy, Grid, BuildRules, StationCatalog, DecorCatalog, StaffCatalog, NumberFormat, CreatorPool)
 (Studio)     -> ReplicatedStorage/Vehicles (DeliveryVan model, client-visible)
+(Studio)     -> ReplicatedStorage/Customers (optional customer models; one is picked at random, pivot at the feet)
 (Studio)     -> ServerStorage/PlayerFacilityModels (Garage, Storage Unit, Warehouse, HQ — need BuildArea + Dock)
 (Studio)     -> ServerStorage/StationModels (optional real models per station/decor id)
 src/server   -> ServerScriptService        (Main/InitServer, Services/*)
