@@ -11,6 +11,7 @@ if not remote then return end
 local BUTTONS = {
 	{ "AddCash", "+$10,000" },
 	{ "NextTier", "Next tier" },
+	{ "RebirthReady", "Rebirth ready" },
 	{ "DeliverNow", "Deliver now" },
 	{ "ResetSave", "Reset save" },
 }

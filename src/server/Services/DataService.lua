@@ -114,6 +114,8 @@ function DataService.Load(player)
 	local data = saved and merge(PlayerDataSchema, saved) or deepCopy(PlayerDataSchema)
 	applyInventoryDefaults(data)
 	data.stats.sessionRevenue = 0
+	-- Saves from before lifetimeRevenue existed: at least this run's revenue
+	data.stats.lifetimeRevenue = math.max(data.stats.lifetimeRevenue, data.stats.totalRevenue)
 	cache[player.UserId] = data
 	print(("[DataService] Loaded %s (cash=%s, new=%s)"):format(player.Name, tostring(data.cash), tostring(saved == nil)))
 	return data

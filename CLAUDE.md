@@ -44,7 +44,10 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 - Delivery van is a client-only visual (`VanController`): needs `VanSpawn`/`VanDock` Attachments in the facility model and `ReplicatedStorage/Vehicles/DeliveryVan` (not ServerStorage — clients can't see it). Plots get an `OwnerUserId` attribute so the client can find its own.
 - New players and rebirths start with `Constants.STARTER_SKUS` (Basic Tee only), ads off. The Garage has 2 slots, so players can launch one more product before Storage Unit.
 - **Discontinue:** `DiscontinueProduct(skuId)` frees a slot; leftover stock clears at `CLEARANCE_RATE` (50%) into pending. Not allowed with a delivery on the way or for the last product. `data.launchedSKUs` tracks launches this run: only the first launch gets `startingStock`, relaunches start at 0 (stops discontinue/relaunch farming). Rebirth resets it to the starters.
-- Studio-only dev tools: `DevService` + `DevPanel` (AddCash, NextTier, DeliverNow, ResetSave), gated by `RunService:IsStudio()`.
+- **Revenue stats:** `stats.totalRevenue` = this run (tier-ups, rebirth gate; reset on rebirth). `stats.lifetimeRevenue` = all runs, never reset (leaderboard). Both increase at sale time.
+- **Facilities:** `FacilityService` generates 6 placeholder plots if `Workspace/Plots` is empty and a placeholder building if a tier model is missing from `ServerStorage/PlayerFacilityModels`. Models go on the plot's top surface (pivot at base centre, front = plot LookVector). Players spawn at their plot.
+- **Rebirth:** $1M this run → two-click "Sell the Brand". Keeps cash and pending; resets products to starters, tier 1, deliveries, launchedSKUs; multiplier `1 + rebirths × 0.5`.
+- Studio-only dev tools: `DevService` + `DevPanel` (AddCash, NextTier, RebirthReady, DeliverNow, ResetSave), gated by `RunService:IsStudio()`.
 
 ## Phase 2.5 design (not built yet — see TASKS.md)
 **Numbers.** `shared/NumberFormat.lua`: 3 significant digits + K, M, B, T, Qa, Qi, then aa, ab … az, ba …, no cap. All client money text goes through it. Cash is a plain number; never save NaN/inf.

@@ -34,7 +34,8 @@ return {
 	},
 
 	stats = {
-		totalRevenue = 0,
+		totalRevenue = 0, -- this run (tiers, rebirth gate); reset on rebirth
+		lifetimeRevenue = 0, -- all runs, never reset (leaderboard)
 		sessionRevenue = 0,
 	},
 }

@@ -23,6 +23,15 @@ local COMMANDS = {
 		FacilityService.SetTier(player, nextTier)
 	end,
 
+	-- Adds enough revenue to unlock Sell the Brand (counts toward the leaderboard too)
+	RebirthReady = function(player, data)
+		local missing = Constants.REBIRTH_REVENUE_THRESHOLD - data.stats.totalRevenue
+		if missing > 0 then
+			data.stats.totalRevenue += missing
+			data.stats.lifetimeRevenue += missing
+		end
+	end,
+
 	-- Delivers every pending restock now
 	DeliverNow = function(player, data)
 		for _, delivery in ipairs(data.deliveries) do

@@ -75,15 +75,37 @@ popLabel.ZIndex = 2
 popLabel.Parent = gui
 
 local rebirthBtn = Instance.new("TextButton")
-rebirthBtn.Size = UDim2.new(0, 180, 0, 36)
-rebirthBtn.Position = UDim2.new(1, -196, 0, 16)
+rebirthBtn.Size = UDim2.new(0, 220, 0, 36)
+rebirthBtn.Position = UDim2.new(1, -236, 0, 16)
 rebirthBtn.Text = "Sell the Brand"
 rebirthBtn.Font = Enum.Font.GothamBold
 rebirthBtn.TextSize = 16
 rebirthBtn.Visible = false
 rebirthBtn.Parent = gui
-rebirthBtn.MouseButton1Click:Connect(function()
-	Remotes.RequestRebirth:FireServer()
+-- Two-click confirm: selling the brand wipes this run (cash is kept)
+local REBIRTH_TEXT = "Sell the Brand"
+local rebirthArmedUntil = 0
+rebirthBtn.Activated:Connect(function()
+	local data = ClientState.data
+	if not data then return end
+	if os.clock() < rebirthArmedUntil then
+		rebirthArmedUntil = 0
+		rebirthBtn.Text = REBIRTH_TEXT
+		Remotes.RequestRebirth:FireServer()
+		return
+	end
+	local nextMultiplier = 1 + (data.rebirths + 1) * Constants.REBIRTH_MULTIPLIER_STEP
+	rebirthBtn.Text = ("Confirm? Reset run · x%.1f"):format(nextMultiplier)
+	rebirthArmedUntil = os.clock() + 3
+	task.delay(3, function()
+		if os.clock() >= rebirthArmedUntil then rebirthBtn.Text = REBIRTH_TEXT end
+	end)
+end)
+
+Remotes.ActionResult.OnClientEvent:Connect(function(action, ok, multiplier)
+	if action == "RequestRebirth" and ok then
+		Toast.Show(("Brand sold! All revenue now x%.1f"):format(multiplier or 1))
+	end
 end)
 
 -- Net rate into pending: sales from in-stock products minus active ad spend

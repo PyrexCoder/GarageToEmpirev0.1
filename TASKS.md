@@ -32,7 +32,7 @@
 - [x] Ad spend is charged from pending first, then cash (so cash only moves on payouts)
 - [x] Van: if the plot's facility model has `VanSpawn` + `VanDock` Attachments and `ReplicatedStorage/Vehicles/DeliveryVan` exists, a client-only van drives in `VAN_LEAD_SECONDS` (3s) before payout and leaves on payout
 - [x] Dashboard: cash still between payouts; "Pending $X · next payout in Ns"; Ship Now button; on `PayoutReceived` cash counts up over 1s with a "+$X" pop (only on payouts; later also wholesale/creator results)
-- [ ] Verify payouts in Studio (steps below)
+- [x] Verify payouts in Studio (passed)
 
 **Payout verify steps:** Play → Reset save → cash stays $100 while "Pending" grows and "next payout in 30s" counts down → at 0, cash counts up with a green "+$X" pop and Pending resets to $0 → Ship Now with some pending: cash rises by 90% of it, timer restarts at 30s → Ship Now with $0 pending does nothing → turn ads on: Pending grows slower, cash doesn't drop → let Pending build, Stop, wait 30s+, Play: the pending amount is added to cash on join → (optional) add `VanSpawn`/`VanDock` Attachments to a facility model + a `DeliveryVan` model in ReplicatedStorage/Vehicles: van arrives 3s before payout and leaves on payout.
 
@@ -41,15 +41,24 @@
 - [x] Blocked while a delivery is on the way (`delivery_pending`) and for the last product (`last_product`)
 - [x] `data.launchedSKUs`: first launch gets startingStock; relaunch costs unlockCost again and starts at 0 stock. Reset to starters on rebirth
 - [x] Products panel: two-click "Discontinue" (shows "Confirm? +$X" for 3s), success toast, "Relaunch" label in the shop
-- [ ] Verify in Studio (steps below)
+- [x] Verify in Studio (passed)
 
 **Discontinue verify steps:** Play → Reset save → +$10,000 → Next tier → Discontinue on Basic Tee: first click shows "Confirm? +$X", wait 3s and it reverts → click twice: Tee disappears, toast "Discontinued · $X clearance added to Pending", Pending jumps by X, slots 1/3 → Restock Phone Case, then Discontinue it: "Wait for your delivery…" → Deliver now → launch Hoodie (Stock 10) → shop shows Basic Tee as "Relaunch · Free · no starting stock" → relaunch: Stock 0 → discontinue down to one product: "You can't discontinue your last product".
 
 ## Phase 2 — Progression
-- [ ] FacilityService: plot assignment, clone facility model on tier-up
-- [ ] Auto tier-up when lifetime revenue crosses threshold
-- [ ] RebirthService: threshold gate, wipe run, keep cash, bump multiplier
-- [ ] LeaderboardService: OrderedDataStore, refresh 60s, push top 20
+- [x] FacilityService: plot assignment, clone facility model on tier-up
+  - Empty `Workspace/Plots` → 6 placeholder plots are generated; missing tier model → placeholder building (with `EntryPoint`, `VanDock`, `VanSpawn` Attachments)
+  - Models are placed on the plot's top surface (real models: pivot at base centre, front facing the plot's LookVector)
+  - Players spawn at their own plot
+- [x] Auto tier-up when this run's revenue (`stats.totalRevenue`) crosses a threshold (toast on the client)
+- [x] RebirthService: threshold gate ($1M this run), wipe run (Tee only, Garage, deliveries, launched list), keep cash and pending, multiplier +0.5
+- [x] Sell the Brand needs a second click to confirm ("Confirm? Reset run · x1.5"); success toast
+- [x] LeaderboardService: `stats.lifetimeRevenue` (never reset) → OrderedDataStore, refresh 60s, push top 20; skips unchanged writes, caches names, final push on leave
+- [x] Basic LeaderboardPanel (left, collapsible, your row highlighted)
+- [x] Dev tool: "Rebirth ready"
+- [ ] Verify in Studio (steps below)
+
+**Verify steps:** Play → you spawn on your own plot next to a grey "Garage" placeholder → dev "Next tier" → building becomes a blue "Storage Unit" and toast shows → "Rebirth ready" → over the next ticks it climbs to HQ (yellow) → "Sell the Brand" appears top-right → click once: "Confirm? Reset run · x1.5" (reverts after 3s) → click twice: toast "Brand sold! All revenue now x1.5", back to Garage + Basic Tee, cash kept, tier label shows x1.5 → Top Brands shows your name within 60s with your lifetime revenue → Stop/Play: still x1.5 and the leaderboard entry is kept.
 
 ## Phase 2.5 — Economy Depth (after Progression, before Monetization)
 Design only — not built yet. See CLAUDE.md → "Phase 2.5 design" for the rules.

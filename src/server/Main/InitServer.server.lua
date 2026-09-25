@@ -53,6 +53,7 @@ Players.PlayerAdded:Connect(onPlayerAdded)
 for _, p in ipairs(Players:GetPlayers()) do task.spawn(onPlayerAdded, p) end
 
 Players.PlayerRemoving:Connect(function(player)
+	task.spawn(LeaderboardService.Push, player) -- reads data before Release clears it
 	FacilityService.Release(player)
 	DataService.Release(player)
 end)
@@ -93,6 +94,7 @@ end)
 -- Client UI asks for a snapshot once it's listening (the join-time Sync can arrive before that)
 Remotes.RequestSync.OnServerEvent:Connect(function(player)
 	DataService.Sync(player)
+	LeaderboardService.SendTo(player)
 end)
 
 -- 5. Tick loop

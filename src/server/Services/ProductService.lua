@@ -72,6 +72,7 @@ function ProductService.Tick(player, dt)
 				-- totalRevenue counts them now for tiers and the leaderboard
 				data.pendingBalance += revenue
 				data.stats.totalRevenue += revenue
+				data.stats.lifetimeRevenue += revenue
 				data.stats.sessionRevenue += revenue
 			end
 		end
