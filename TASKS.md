@@ -50,7 +50,7 @@
   - Empty `Workspace/Plots` → 6 placeholder plots are generated; missing tier model → placeholder building (with `EntryPoint`, `VanDock`, `VanSpawn` Attachments)
   - Models are placed on the plot's top surface (real models: pivot at base centre, front facing the plot's LookVector)
   - Players spawn at their own plot
-- [x] Auto tier-up when this run's revenue (`stats.totalRevenue`) crosses a threshold (toast on the client)
+- [x] ~~Auto tier-up when this run's revenue crosses a threshold~~ — **replaced by grid building (below); tier-up trigger TBD**
 - [x] RebirthService: threshold gate ($1M this run), wipe run (Tee only, Garage, deliveries, launched list), keep cash and pending, multiplier +0.5
 - [x] Sell the Brand needs a second click to confirm ("Confirm? Reset run · x1.5"); success toast
 - [x] LeaderboardService: `stats.lifetimeRevenue` (never reset) → OrderedDataStore, refresh 60s, push top 20; skips unchanged writes, caches names, final push on leave
@@ -58,7 +58,18 @@
 - [x] Dev tool: "Rebirth ready"
 - [ ] Verify in Studio (steps below)
 
-**Verify steps:** Play → you spawn on your own plot next to a grey "Garage" placeholder → dev "Next tier" → building becomes a blue "Storage Unit" and toast shows → "Rebirth ready" → over the next ticks it climbs to HQ (yellow) → "Sell the Brand" appears top-right → click once: "Confirm? Reset run · x1.5" (reverts after 3s) → click twice: toast "Brand sold! All revenue now x1.5", back to Garage + Basic Tee, cash kept, tier label shows x1.5 → Top Brands shows your name within 60s with your lifetime revenue → Stop/Play: still x1.5 and the leaderboard entry is kept.
+### Grid building (new design — replaces auto tier-up; not built yet, open questions in CLAUDE.md)
+- [ ] Each facility tier model has a `BuildArea` part and a `Dock` part; grid of 4-stud cells over BuildArea (placeholders get both)
+- [ ] `data.tiles[cellKey] = level` (0 unbought, 1 concrete, 2 epoxy, 3 polished); Tier 1 starts with 40% of cells at level 1
+- [ ] `BuyTile` / `UpgradeTile` remotes; cost scales by tier and level
+- [ ] `src/shared/StationCatalog.lua`: Shelf (+1 SKU slot), PackingTable (−1s payout cycle, floor 10s), Desk (1 staff seat), RingLight (+followers/min), Conveyor (T3), ServerRack (T4); each has cost, footprint, tierUnlock
+- [ ] `data.placed = { { itemId, cell, rotation } }`; `PlaceItem` / `MoveItem` / `SellItem` (50% refund) remotes; server checks bought cells, footprint fits, no overlap
+- [ ] Tile level under a station: +2% per level to that station's effect
+- [ ] Adjacency (in `Economy.lua`): PackingTable touching Dock +10%; Shelf touching a PackingTable +5% sell rate
+- [ ] SKU slots = Shelf count (replaces `TIER_SLOTS`); staff cap = Desk count (Phase 2.5 staff)
+- [ ] Client build mode: toggle button … *(spec cut off — waiting on the rest)*
+
+**Verify steps (current build):** Play → you spawn on your own plot next to a grey "Garage" placeholder → dev "Next tier" → building becomes a blue "Storage Unit" and toast shows → "Rebirth ready" → over the next ticks it climbs to HQ (yellow) → "Sell the Brand" appears top-right → click once: "Confirm? Reset run · x1.5" (reverts after 3s) → click twice: toast "Brand sold! All revenue now x1.5", back to Garage + Basic Tee, cash kept, tier label shows x1.5 → Top Brands shows your name within 60s with your lifetime revenue → Stop/Play: still x1.5 and the leaderboard entry is kept.
 
 ## Phase 2.5 — Economy Depth (after Progression, before Monetization)
 Design only — not built yet. See CLAUDE.md → "Phase 2.5 design" for the rules.

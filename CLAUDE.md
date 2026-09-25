@@ -49,6 +49,25 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 - **Rebirth:** $1M this run → two-click "Sell the Brand". Keeps cash and pending; resets products to starters, tier 1, deliveries, launchedSKUs; multiplier `1 + rebirths × 0.5`.
 - Studio-only dev tools: `DevService` + `DevPanel` (AddCash, NextTier, RebirthReady, DeliverNow, ResetSave), gated by `RunService:IsStudio()`.
 
+## Phase 2 grid building design (not built yet — replaces auto tier-up)
+- Facility models (per tier) contain a `BuildArea` part and a `Dock` part. The BuildArea is split into 4-stud cells; `cellKey` identifies a cell.
+- **Tiles:** `data.tiles[cellKey] = level` — 0 unbought, 1 concrete, 2 epoxy, 3 polished. Tier 1 starts with 40% of cells at level 1. `BuyTile` / `UpgradeTile` (C→S); cost scales with tier and level.
+- **Stations** (`shared/StationCatalog.lua`, each with cost, footprint, tierUnlock):
+
+| Station | Effect | Unlock |
+|---|---|---|
+| Shelf | +1 SKU slot | T1 |
+| PackingTable | −1s payout cycle (floor 10s) | T1 |
+| Desk | +1 staff seat | T1 |
+| RingLight | +followers/min | T1 |
+| Conveyor | (effect TBD) | T3 |
+| ServerRack | (effect TBD) | T4 |
+
+- **Placement:** `data.placed = { { itemId, cell, rotation } }`. `PlaceItem` / `MoveItem` / `SellItem` (50% refund). The server checks every cell is bought, the footprint fits the BuildArea, and nothing overlaps.
+- **Bonuses** (all in `Economy.lua`): tile level under a station +2% per level to its effect; PackingTable touching the Dock +10%; Shelf touching a PackingTable +5% sell rate.
+- **Slots and seats:** SKU slots = Shelf count (replaces `TIER_SLOTS`). Staff cap = Desk count.
+- **Open questions:** what now triggers a tier-up; what happens to tiles/stations when moving to a bigger facility; starter Shelf so the Tee has a slot; Conveyor/ServerRack effects and the RingLight rate; the rest of the client build-mode spec.
+
 ## Phase 2.5 design (not built yet — see TASKS.md)
 **Numbers.** `shared/NumberFormat.lua`: 3 significant digits + K, M, B, T, Qa, Qi, then aa, ab … az, ba …, no cap. All client money text goes through it. Cash is a plain number; never save NaN/inf.
 
