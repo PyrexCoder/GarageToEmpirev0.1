@@ -10,7 +10,7 @@ Remotes.Name = "Remotes"
 Remotes.Parent = ReplicatedStorage
 for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRebirth", "DataUpdated", "LeaderboardUpdated", "ActionResult", "RequestSync", "PayoutReceived", "ShipNow", "DiscontinueProduct",
 	"BuyTile", "UpgradeTile", "SellTileUpgrade", "PlaceItem", "MoveItem", "SellItem", "MoveFacility", "SetPaint", "SetBrandName",
-	"HireStaff", "FireStaff", "OrderPlaced", "EventFired",
+	"HireStaff", "FireStaff", "OrderPlaced", "EventFired", "VanVisit",
 	"InboxUpdated", "InboxRespond",
 	"AcceptOrder", "DeclineOrder", "AssignShelf", "UpgradeShelf" }) do
 	if not Remotes:FindFirstChild(name) then
@@ -193,7 +193,6 @@ RunService.Heartbeat:Connect(function(dt)
 	acc = 0
 	for _, player in ipairs(Players:GetPlayers()) do
 		if DataService.Get(player) then
-			InventoryService.Tick(player)
 			InboxService.Tick(player) -- fills wholesale reservations from new stock before sales
 			AdSpendService.Tick(player, tick)
 			OrderService.Tick(player, tick) -- sales arrive as orders

@@ -1,4 +1,7 @@
 -- Phone inbox: creator offers (all tiers) and wholesale deals (Warehouse+).
+--   * Locked until ads have reached CREATOR_REACH.Small people (data.adReach); bigger
+--     creators need more reach (and the tier). First message 20s after unlocking.
+--   * Creator deals that name a product take 1–3 samples (or the FreeStock ask) from stock.
 --   * New message every INBOX_INTERVAL_MIN–MAX s (−15% per Server Rack), max
 --     INBOX_MAX_PENDING (+1 per Server Rack); unanswered messages expire after 45s
 --     and are not saved.
@@ -77,17 +80,20 @@ local function ownedSkus(data)
 	return list
 end
 
-local function sizeFor(tier)
+local function sizeFor(data)
 	local options = { "Small" }
-	if tier >= CreatorPool.Sizes.Mid.tier then table.insert(options, "Mid") end
-	if tier >= CreatorPool.Sizes.Big.tier then table.insert(options, "Big") end
+	for _, size in ipairs({ "Mid", "Big" }) do
+		if data.facilityTier >= CreatorPool.Sizes[size].tier and data.adReach >= Constants.CREATOR_REACH[size] then
+			table.insert(options, size)
+		end
+	end
 	return options[rng:NextInteger(1, #options)]
 end
 
 -- Generation --------------------------------------------------------------------
 
 local function makeCreatorOffer(data)
-	local size = sizeFor(data.facilityTier)
+	local size = sizeFor(data)
 	local isScam = rng:NextNumber() < Constants.CREATOR_SCAM_RATE[size]
 	local tells = {}
 	if isScam then
@@ -122,6 +128,14 @@ local function makeCreatorOffer(data)
 	end
 
 	local handle = CreatorPool.Handle(rng)
+	local text = CreatorPool.OfferText(rng, skuId and ProductCatalog[skuId].name, askType, askText, tells)
+	-- Every deal that features a product needs something to post: samples come out of stock
+	local samples = 0
+	if skuId and askType ~= "FreeStock" then
+		samples = rng:NextInteger(Constants.CREATOR_SAMPLE_UNITS[1], Constants.CREATOR_SAMPLE_UNITS[2])
+		local sampleText = ("%d× %s (samples)"):format(samples, ProductCatalog[skuId].name)
+		askText = if askType == "None" then sampleText else askText .. " + " .. sampleText
+	end
 	return {
 		offerType = "CreatorOffer",
 		sender = handle,
@@ -132,7 +146,8 @@ local function makeCreatorOffer(data)
 		askType = askType,
 		askAmount = amount,
 		askText = askText,
-		text = CreatorPool.OfferText(rng, skuId and ProductCatalog[skuId].name, askType, askText, tells),
+		samples = samples,
+		text = text,
 	}
 end
 
@@ -266,15 +281,16 @@ function InboxService.Respond(player, id, accepted)
 	end
 
 	if offer.offerType == "CreatorOffer" then
+		-- Product sent to the creator: the FreeStock ask, or samples
+		local units = if offer.askType == "FreeStock" then offer.askAmount else offer.samples
+		local inv = offer.skuId and data.inventory[offer.skuId]
+		if units > 0 and (not inv or inv.stock < units) then return false, "not_enough_stock" end
 		if offer.askType == "CashFee" then
 			local ok, err = Economy.CanInvest(data, offer.askAmount)
 			if not ok then return false, err end
 			data.cash -= offer.askAmount
-		elseif offer.askType == "FreeStock" then
-			local inv = data.inventory[offer.skuId]
-			if not inv or inv.stock < offer.askAmount then return false, "not_enough_stock" end
-			inv.stock -= offer.askAmount
 		end
+		if inv and units > 0 then inv.stock -= units end
 		table.insert(data.deals.creator, {
 			id = offer.id, handle = offer.sender, followers = offer.senderFollowers, size = offer.size,
 			skuId = offer.skuId, isScam = offer.isScam,
@@ -348,8 +364,15 @@ function InboxService.Tick(player)
 		end
 	end
 
+	-- Nobody reaches out until your ads have reached enough people
+	local unlocked = data.adReach >= Constants.CREATOR_REACH.Small or s.forced
+	if not unlocked then
+		s.nextAt = math.max(s.nextAt, now + Constants.INBOX_FIRST_MESSAGE_SECONDS)
+	end
+
 	local maxPending, intervalScale = limits(data)
-	if now >= s.nextAt then
+	if unlocked and now >= s.nextAt then
+		s.forced = false
 		if pending < maxPending then
 			generate(player, data, s)
 			changed = true
@@ -372,7 +395,9 @@ end
 
 -- Studio dev tool: next tick generates a message
 function InboxService.ForceNext(player)
-	getState(player).nextAt = 0
+	local s = getState(player)
+	s.nextAt = 0
+	s.forced = true -- also skips the reach lock
 end
 
 function InboxService.SendTo(player)

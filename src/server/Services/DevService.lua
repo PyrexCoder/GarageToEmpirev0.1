@@ -68,12 +68,12 @@ local COMMANDS = {
 		if not OrderService.DevSpecial(player, "Return") then warn("[DevService] Return needs a product in stock") end
 	end,
 
-	-- Delivers every pending restock now
+	-- Delivers every pending restock now (without waiting for the van)
 	DeliverNow = function(player, data)
 		for _, delivery in ipairs(data.deliveries) do
 			delivery.arrivesAt = 0
 		end
-		InventoryService.Tick(player)
+		InventoryService.DeliverReady(player)
 	end,
 
 	ResetSave = function(player)

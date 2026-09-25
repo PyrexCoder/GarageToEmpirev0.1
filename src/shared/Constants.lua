@@ -70,6 +70,17 @@ return {
 	SPECIAL_ORDER_MIN_TIER = { Rush = 1, Bundle = 2, Return = 2 },
 	CUSTOMER_SERVICE_ORDERS_PER_TICK = 3, -- per Customer Service staff member
 
+	-- Demand: units/s = baseSellRate × DEMAND_SCALE × ads × followers × rating × layout × staff.
+	-- Orders arrive at units/s ÷ average units per order; each order is 1..ORDER_UNITS_MAX[tier] units.
+	DEMAND_SCALE = 0.5, -- also scales ad cost, so ads pay off the same as before
+	ORDER_UNITS_MAX = { 3, 4, 5, 6 }, -- by tier
+	RATING_DEMAND_MIN = 0.8, -- demand × (MIN + RANGE × Facility Rating): 0.8 at 0%, 1.2 at 100%
+	RATING_DEMAND_RANGE = 0.4,
+
+	-- Ad reach: every $1 of ad spend reaches this many people; a share of them follow you
+	REACH_PER_AD_DOLLAR = 40,
+	AD_FOLLOW_SHARE = 0.005,
+
 	-- Physical stock on shelves (space units)
 	SHELF_CAPACITY = { 20, 45, 100 }, -- by shelf level
 	SHELF_LEVEL_NAMES = { "Wire", "Metal", "Pallet Rack" },
@@ -87,7 +98,10 @@ return {
 	INBOX_INTERVAL_MAX = 120,
 	INBOX_MAX_PENDING = 4,
 	INBOX_EXPIRY_SECONDS = 45,
-	INBOX_FIRST_MESSAGE_SECONDS = 20, -- after joining
+	INBOX_FIRST_MESSAGE_SECONDS = 20, -- after the inbox unlocks (or after joining)
+	-- Ad reach (people) needed before each creator size reaches out; the inbox opens at Small
+	CREATOR_REACH = { Small = 10000, Mid = 150000, Big = 1500000 },
+	CREATOR_SAMPLE_UNITS = { 1, 3 }, -- product samples sent with every creator deal that names a product
 	SERVER_RACK_INTERVAL_REDUCTION = 0.15, -- per Server Rack (also +1 max pending each)
 
 	-- Creator offers

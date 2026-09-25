@@ -158,8 +158,8 @@ end
 -- Physical stock ---------------------------------------------------------------
 -- Each placed Shelf holds one product (entry.assignedSku, "" = empty) and has a
 -- level (1 Wire, 2 Metal, 3 Pallet Rack) with SHELF_CAPACITY space. A product's
--- units take ProductCatalog unitSize space each. Stock + reserved + incoming
--- must fit on the product's shelves.
+-- units take ProductCatalog unitSize space each. Stock + incoming must fit on the
+-- product's shelves (wholesale-reserved stock waits at the Dock).
 
 function Economy.ShelfCapacity(entry)
 	return Constants.SHELF_CAPACITY[entry.level or 1] or Constants.SHELF_CAPACITY[1]
@@ -192,11 +192,12 @@ function Economy.MaxStock(data, skuId)
 	return math.floor(space / sku.unitSize + 1e-6)
 end
 
--- Units that can still be ordered in (max − stock − reserved − incoming)
+-- Units that can still be ordered in (max − stock − incoming). Wholesale-reserved
+-- stock is packed at the Dock, so it doesn't take shelf space.
 function Economy.RoomFor(data, skuId)
 	local inv = data.inventory[skuId]
 	if not inv then return 0 end
-	local used = inv.stock + (inv.reserved or 0) + inv.incoming
+	local used = inv.stock + inv.incoming
 	return math.max(0, Economy.MaxStock(data, skuId) - used)
 end
 
@@ -206,7 +207,7 @@ function Economy.ShelfShares(data, skuId)
 	local shares = {}
 	local sku = ProductCatalog[skuId]
 	local inv = data.inventory[skuId]
-	local remaining = if inv then inv.stock + (inv.reserved or 0) else 0
+	local remaining = if inv then inv.stock else 0
 	for _, shelf in ipairs(Economy.ShelvesFor(data, skuId)) do
 		local fits = if sku then math.floor(Economy.ShelfCapacity(shelf) / sku.unitSize + 1e-6) else 0
 		local take = math.min(remaining, fits)
@@ -290,10 +291,12 @@ end
 
 -- Sales ---------------------------------------------------------------------
 
--- Units per second a SKU sells at the given ad level (with layout bonuses when data is given)
+-- Units per second a SKU sells at the given ad level (with layout bonuses when data is given).
+-- Customer demand: ads, followers, Facility Rating, linked Shelves, Marketers, bad reputation.
 function Economy.SellRate(sku, adLevel, data)
-	local rate = sku.baseSellRate * (1 + adLevel * sku.adSellBoost)
+	local rate = sku.baseSellRate * Constants.DEMAND_SCALE * (1 + adLevel * sku.adSellBoost)
 	if data then
+		rate *= Constants.RATING_DEMAND_MIN + Constants.RATING_DEMAND_RANGE * Economy.FacilityRating(data)
 		local marketers = (data.staff and data.staff.Marketer) or 0
 		rate *= Economy.Layout(data).sellMultiplier * (1 + marketers * Constants.MARKETER_SELL_BONUS)
 		rate *= Economy.FollowerMultiplier(data)
@@ -302,6 +305,30 @@ function Economy.SellRate(sku, adLevel, data)
 		end
 	end
 	return rate
+end
+
+-- Order size: 1..ORDER_UNITS_MAX[tier] units, so bigger facilities get bigger orders
+function Economy.OrderUnitsMax(data)
+	return Constants.ORDER_UNITS_MAX[data.facilityTier] or Constants.ORDER_UNITS_MAX[1]
+end
+
+function Economy.AverageOrderUnits(data)
+	return (1 + Economy.OrderUnitsMax(data)) / 2
+end
+
+-- Customer orders per second for a SKU (units/s ÷ average order size)
+function Economy.OrderRate(sku, adLevel, data)
+	return Economy.SellRate(sku, adLevel, data) / Economy.AverageOrderUnits(data)
+end
+
+-- People reached by ads per second (only products in stock run ads)
+function Economy.ReachPerSecond(data)
+	local total = 0
+	for skuId, inv in pairs(data.inventory) do
+		local sku = ProductCatalog[skuId]
+		if sku then total += Economy.ActiveAdCostPerSecond(sku, inv) * Constants.REACH_PER_AD_DOLLAR end
+	end
+	return total
 end
 
 -- Followers → sell-rate multiplier: 1 + log10(followers/100) × 0.3, clamped 0.5–4.0
@@ -338,9 +365,20 @@ function Economy.PayoutCycleSeconds(data)
 	return math.max(Constants.PAYOUT_MIN_CYCLE_SECONDS, base - reduction)
 end
 
--- Cash per second spent on ads at the player's chosen level
+-- When the van will drop off a delivery that's ready at arrivesAt (the first van visit at or after it)
+function Economy.DeliveryEta(data, arrivesAt)
+	local t = data.nextPayoutAt
+	if t <= 0 then return arrivesAt end
+	local cycle = Economy.PayoutCycleSeconds(data)
+	while t < arrivesAt do
+		t += cycle
+	end
+	return t
+end
+
+-- Cash per second spent on ads at the player's chosen level (scaled with demand)
 function Economy.AdCostPerSecond(sku, adLevel)
-	return sku.adCostPerLevel * adLevel
+	return sku.adCostPerLevel * adLevel * Constants.DEMAND_SCALE
 end
 
 -- What ads actually cost right now: paused (free) while the SKU is out of stock

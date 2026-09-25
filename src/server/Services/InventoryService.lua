@@ -1,5 +1,7 @@
 -- Restocking and delivery. Deliveries are saved in data.deliveries with an
--- os.time() arrival stamp, so stock that's on the way survives leaving/rejoining.
+-- os.time() "ready" stamp, so stock that's on the way survives leaving/rejoining.
+-- The delivery van drops ready deliveries off on its next visit (PayoutService),
+-- the same visit that picks up the parcel pile.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
 local Economy = require(ReplicatedStorage.Shared.Economy)
@@ -47,10 +49,12 @@ function InventoryService.Restock(player, skuId, units)
 	return true
 end
 
--- Called each tick before sales: moves arrived deliveries into stock
-function InventoryService.Tick(player)
+-- Called when the van visits: moves ready deliveries into stock.
+-- Returns { [skuId] = units } that were dropped off.
+function InventoryService.DeliverReady(player)
+	local delivered = {}
 	local data = DataService.Get(player)
-	if not data then return end
+	if not data then return delivered end
 	local now = os.time()
 	for i = #data.deliveries, 1, -1 do
 		local delivery = data.deliveries[i]
@@ -60,9 +64,11 @@ function InventoryService.Tick(player)
 			if inv then
 				inv.stock += delivery.units
 				inv.incoming = math.max(0, inv.incoming - delivery.units)
+				delivered[delivery.skuId] = (delivered[delivery.skuId] or 0) + delivery.units
 			end
 		end
 	end
+	return delivered
 end
 
 -- Called once after load: makes each SKU's `incoming` match its pending deliveries.

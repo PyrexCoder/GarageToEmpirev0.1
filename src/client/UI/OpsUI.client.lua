@@ -174,7 +174,7 @@ local function soonestArrival(data, skuId)
 			soonest = delivery.arrivesAt
 		end
 	end
-	return soonest
+	return soonest and Economy.DeliveryEta(data, soonest) -- dropped off by the van
 end
 
 -- Tabs -----------------------------------------------------------------------------------
@@ -212,7 +212,14 @@ end
 
 local function renderAds(data)
 	section(1, "AD SPEND  ·  PAUSED WHILE A PRODUCT IS OUT OF STOCK")
-	local order = 2
+	local reachCard = rowCard(2, 40)
+	local unlockAt = Constants.CREATOR_REACH.Small
+	local reachText = ("Ad reach: %s people  ·  +%s/min"):format(Format.Count(data.adReach or 0), Format.Count(Economy.ReachPerSecond(data) * 60))
+	if (data.adReach or 0) < unlockAt then
+		reachText ..= ("  ·  creators notice you at %s"):format(Format.Count(unlockAt))
+	end
+	Theme.Label(reachCard, reachText, "Body", { Size = UDim2.fromScale(1, 1), TextWrapped = true })
+	local order = 3
 	for _, skuId in ipairs(SKU_ORDER) do
 		local inv = data.inventory[skuId]
 		if inv then
@@ -221,7 +228,8 @@ local function renderAds(data)
 			order += 1
 			Theme.Label(card, sku.name, "Title", { Size = UDim2.new(0.35, 0, 1, 0), TextSize = 15 })
 			local earning = Economy.RevenuePerSecond(sku, Economy.EffectiveAdLevel(data, inv, workspace:GetServerTimeNow()), data)
-			Theme.Label(card, ("Earning up to %s"):format(Format.Rate(earning)), "Caption", {
+			local ordersPerMin = Economy.OrderRate(sku, Economy.EffectiveAdLevel(data, inv, workspace:GetServerTimeNow()), data) * 60
+			Theme.Label(card, ("~%.1f orders/min  ·  up to %s"):format(ordersPerMin, Format.Rate(earning)), "Caption", {
 				Position = UDim2.new(0.35, 0, 0, 0),
 				Size = UDim2.new(0.3, 0, 1, 0),
 			})
@@ -267,7 +275,7 @@ local function renderInventory(data)
 
 			Theme.Label(card, sku.name, "Title", { Size = UDim2.new(0.4, 0, 0, 20), TextSize = 15 })
 			local stockText = ("Stock %d / %d"):format(inv.stock, max)
-			if (inv.reserved or 0) > 0 then stockText ..= ("  ·  %d reserved"):format(inv.reserved) end
+			if (inv.reserved or 0) > 0 then stockText ..= ("  ·  %d held at the Dock (wholesale)"):format(inv.reserved) end
 			Theme.Label(card, stockText, "Body", {
 				Position = UDim2.new(0, 0, 0, 22),
 				Size = UDim2.new(0.6, 0, 0, 18),
@@ -278,11 +286,11 @@ local function renderInventory(data)
 			local track, fill = Theme.Bar(card, 6, C.Primary)
 			track.Position = UDim2.new(0, 0, 0, 44)
 			track.Size = UDim2.new(0.6, 0, 0, 6)
-			fill.Size = UDim2.fromScale(if max > 0 then math.clamp((inv.stock + (inv.reserved or 0)) / max, 0, 1) else 0, 1)
+			fill.Size = UDim2.fromScale(if max > 0 then math.clamp(inv.stock / max, 0, 1) else 0, 1)
 
 			local arrival = soonestArrival(data, skuId)
 			local incomingText = if inv.incoming > 0 and arrival
-				then ("+%d on the way · next in %s"):format(inv.incoming, Format.Duration(arrival - now))
+				then ("+%d coming on the van in %s"):format(inv.incoming, Format.Duration(math.max(0, arrival - now)))
 				else "Nothing on order"
 			local shelves = {}
 			local shares = Economy.ShelfShares(data, skuId)

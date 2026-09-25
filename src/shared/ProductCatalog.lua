@@ -1,5 +1,5 @@
 -- Static SKU definitions. Read-only, shared client+server.
--- baseSellRate = units/second at ad level 0
+-- baseSellRate = units/second at ad level 0, before Constants.DEMAND_SCALE and the demand multipliers
 -- unitSize = shelf space per unit (Shelf capacity: Wire 20, Metal 45, Pallet Rack 100)
 -- restockCost is derived below: RESTOCK_COST_SHARE × restockUnits × sellPrice
 local Constants = require(script.Parent.Constants)

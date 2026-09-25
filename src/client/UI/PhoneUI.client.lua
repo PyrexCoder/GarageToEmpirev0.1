@@ -143,14 +143,14 @@ local function card(order, strokeColor)
 	return c
 end
 
-local function acceptDecline(parent, order, onAccept, onDecline, acceptText)
+local function acceptDecline(parent, order, onAccept, onDecline, acceptText, disabled)
 	local buttons = Theme.Group(parent, 28)
 	buttons.LayoutOrder = order
-	local accept = Theme.Button(buttons, acceptText or "Accept", "Success", UDim2.new(0.5, -4, 1, 0))
+	local accept = Theme.Button(buttons, acceptText or "Accept", if disabled then "Disabled" else "Success", UDim2.new(0.5, -4, 1, 0))
 	local decline = Theme.Button(buttons, "Decline", "Secondary", UDim2.new(0.5, -4, 1, 0))
 	decline.Position = UDim2.new(0.5, 4, 0, 0)
 	accept.TextSize, decline.TextSize = 13, 13
-	accept.Activated:Connect(onAccept)
+	if not disabled then accept.Activated:Connect(onAccept) end
 	decline.Activated:Connect(onDecline)
 end
 
@@ -211,20 +211,30 @@ local function renderOrders(data)
 			track.LayoutOrder = 3
 			table.insert(countdowns, { fill = fill, expiresAt = o.expiresAt, total = Constants.ORDER_EXPIRY_SECONDS })
 		end
+		-- Stock can drop after an order arrives (creator samples, wholesale holds)
+		local inv = data.inventory[o.skuId]
+		local inv2 = o.skuId2 and data.inventory[o.skuId2]
+		local short = o.type ~= "Return" and ((not inv or inv.stock < o.units) or (o.skuId2 ~= nil and (not inv2 or inv2.stock < o.units2)))
 		acceptDecline(c, 4, function()
 			Remotes.AcceptOrder:FireServer(o.id)
 		end, function()
 			Remotes.DeclineOrder:FireServer(o.id)
-		end, if o.type == "Return" then "Refund" else "Accept")
+		end, if short then "Not enough stock" elseif o.type == "Return" then "Refund" else "Accept", short)
 	end
 end
 
 -- Inbox tab -------------------------------------------------------------------------------------
 local function renderInbox()
 	if #inboxFeed == 0 then
-		Theme.Label(list, "No messages yet. Creators and buyers will reach out as your brand grows.", "Caption", {
+		local data = ClientState.data
+		local reach, unlockAt = data and data.adReach or 0, Constants.CREATOR_REACH.Small
+		local text = if reach < unlockAt
+			then ("Nobody knows your brand yet. Run ads (Ops Computer → Ads) — creators reach out once your ads reach %s people (now %s)."):format(Format.Count(unlockAt), Format.Count(reach))
+			else "No messages yet. Creators and buyers will reach out as your brand grows."
+		Theme.Label(list, text, "Caption", {
 			TextWrapped = true,
-			Size = UDim2.new(1, -8, 0, 40),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, -8, 0, 0),
 		})
 	end
 	for i, item in ipairs(inboxFeed) do

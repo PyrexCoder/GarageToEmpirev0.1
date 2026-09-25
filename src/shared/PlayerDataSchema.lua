@@ -40,6 +40,8 @@ return {
 
 	-- Orders waiting for Accept / Decline: { id, type, skuId, units, skuId2, units2, total, refund, big, expiresAt }
 	orderQueue = {},
+	parcels = 0, -- units packed from accepted orders, waiting for the van
+	adReach = 0, -- people reached by ads this run (unlocks the inbox)
 	nextOrderId = 1,
 	-- Ops Computer analytics (this run)
 	analytics = {

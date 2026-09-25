@@ -161,6 +161,15 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] Ops Computer Inventory tab: stock/max bar per product, Shelves list with product picker and upgrade button
 - [ ] Verify in Studio
 
+### Playtest fixes (orders, van, inbox)
+- [x] Orders only use stock not already promised to queued orders (Rush/Bundle/Bulk can't show stock you don't have); cards whose stock ran out show "Not enough stock"
+- [x] Parcel pile = one box per unit packed (`data.parcels`) with a count label; the van takes exactly those
+- [x] One van: restocks wait for the next van visit, crates fly from the van to the Shelf, then parcels are loaded; Inventory shows "coming on the van in X"
+- [x] Wholesale-held stock leaves the Shelves and sits on a pallet at the Dock; creator deals send 1–3 samples from stock
+- [x] Inbox locked until ads reach 10K people (bigger creators need more reach); Phone explains how to unlock; Ads tab shows reach
+- [x] Customer rate depends on ads, followers, Facility Rating, linked Shelves, Marketers and reputation; orders of 1–3 units at T1 (bigger per tier); ~5.5 orders/min for a new Basic Tee business; ad cost scaled with demand
+- [ ] Verify in Studio
+
 ### Staff
 - [x] `data.staff = { [role] = count }`; `shared/StaffCatalog.lua` (hireCost, wagePerTick, max, unlockTier):
   Packer $1,000 / $0.50/s / max 3 / T1 · Marketer $1,500 / $1/s / max 3 / T1 · Buyer $20,000 / $10/s / max 1 / T3 · Manager $150,000 / $25/s / max 1 / T4

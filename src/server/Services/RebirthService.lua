@@ -33,6 +33,8 @@ function RebirthService.Rebirth(player)
 	data.deliveries = {}
 	data.staff = { CustomerService = 0, Packer = 0, Marketer = 0, Buyer = 0, Manager = 0 }
 	data.orderQueue = {}
+	data.parcels = 0
+	data.adReach = 0
 	data.analytics = { minutes = {}, skuRevenue = {}, recentTotals = {}, ordersMissed = 0 }
 	InboxService.OnRebirth(player, data)
 	data.facilityTier = 1

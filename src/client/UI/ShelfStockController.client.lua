@@ -1,5 +1,5 @@
 -- Physical stock (client only): fills your own Shelves with boxes for the stock they hold.
---   * Units per shelf come from Economy.ShelfShares (stock + reserved, filled in uid order)
+--   * Units per shelf come from Economy.ShelfShares (stock, filled in uid order; wholesale-held stock sits at the Dock)
 --   * Each box is ReplicatedStorage/ProductModels/<skuId> (scaled to fit) or a coloured
 --     block; box size follows the product's unitSize, count follows how full the shelf is
 --   * A label above each shelf: "Basic Tee · 12/20 · Wire"

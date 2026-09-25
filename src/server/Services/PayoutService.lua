@@ -1,11 +1,13 @@
--- Pays pendingBalance (sales revenue) into cash on a timer, or immediately
--- with Ship Now for a fee. Payout timing is saved, so a payout that came due
--- while the player was offline is paid when they return.
+-- The delivery van visits on a timer (nextPayoutAt), or immediately with Ship Now
+-- for a fee. Each visit drops off ready restocks, picks up the parcel pile and pays
+-- pendingBalance (sales revenue) into cash, then fires VanVisit for the client
+-- animation. Timing is saved, so a visit that came due offline happens on return.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local DataService = require(script.Parent.DataService)
+local InventoryService = require(script.Parent.InventoryService)
 
 local CHECK_INTERVAL = 0.25
 
@@ -22,11 +24,22 @@ local function pay(player, data, amount, source)
 	end
 end
 
--- Pays out whatever is pending and starts the next cycle
+-- Drop off ready restocks, pick up parcels, tell the client what happened
+local function vanVisit(player, data, amount, source)
+	local delivered = InventoryService.DeliverReady(player)
+	local parcels = data.parcels
+	data.parcels = 0
+	ReplicatedStorage.Remotes.VanVisit:FireClient(player, {
+		amount = amount, parcels = parcels, delivered = delivered, source = source,
+	})
+end
+
+-- Scheduled van: pays out whatever is pending and starts the next cycle
 local function payout(player, data)
 	local amount = data.pendingBalance
 	data.pendingBalance = 0
 	pay(player, data, amount, "payout")
+	vanVisit(player, data, amount, "payout")
 	scheduleNext(data)
 	DataService.Sync(player)
 end
@@ -51,6 +64,7 @@ function PayoutService.ShipNow(player)
 	local amount = data.pendingBalance * (1 - Constants.SHIP_NOW_FEE)
 	data.pendingBalance = 0
 	pay(player, data, amount, "shipNow")
+	vanVisit(player, data, amount, "shipNow")
 	scheduleNext(data)
 	DataService.Sync(player)
 	return true

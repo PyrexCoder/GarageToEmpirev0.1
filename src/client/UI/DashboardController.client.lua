@@ -290,7 +290,7 @@ RunService.RenderStepped:Connect(function()
 	local cycle = Economy.PayoutCycleSeconds(data)
 	local secondsLeft = math.max(0, data.nextPayoutAt - workspace:GetServerTimeNow())
 	pendingLeft.Text = "Pending " .. Format.Money(data.pendingBalance)
-	pendingRight.Text = ("payout in %ds"):format(math.ceil(secondsLeft))
+	pendingRight.Text = ("van in %ds"):format(math.ceil(secondsLeft))
 	payoutFill.Size = UDim2.fromScale(math.clamp(1 - secondsLeft / cycle, 0, 1), 1)
 
 	if holdUntil > 0 and os.clock() >= holdUntil and not countStartedAt then

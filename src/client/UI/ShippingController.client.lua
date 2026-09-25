@@ -1,10 +1,14 @@
 -- Client-only shipping visuals at your facility's Dock:
---   * Parcel pile on the Dock part, sized from pendingBalance on a log scale (max MAX_BOXES)
---   * A delivery van drives in VAN_LEAD_SECONDS before each payout and parks at VanDock
+--   * Parcel pile on the Dock part: one box per packed unit (data.parcels, max MAX_BOXES
+--     drawn) with a "N parcels" label; wholesale stock (inventory.reserved) sits beside it
+--     on a pallet
+--   * The delivery van drives in VAN_LEAD_SECONDS before each visit when there are parcels
+--     or a restock is ready, and parks at VanDock
 --     (ReplicatedStorage/Vehicles/DeliveryVan if present, otherwise a placeholder van)
---   * Payout / Ship Now: parcels fly into the van (~1s), the van drives off, then
---     ShippingSignals.CashArrived fires so the dashboard counts cash up
--- Timing comes from the server (nextPayoutAt + PayoutReceived).
+--   * VanVisit (scheduled or Ship Now): restock crates fly from the van to their Shelves,
+--     parcels fly into the van, the van drives off, then ShippingSignals.CashArrived fires
+--     so the dashboard counts cash up
+-- Timing comes from the server (nextPayoutAt + VanVisit).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,12 +16,14 @@ local TweenService = game:GetService("TweenService")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local ClientState = require(script.Parent.ClientState)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local ShippingSignals = require(script.Parent.ShippingSignals)
 
 local DRIVE_SECONDS = Constants.VAN_LEAD_SECONDS
 local QUICK_DRIVE_SECONDS = 0.8 -- Ship Now: van rushes in
 local LOAD_SECONDS = 1
-local MAX_BOXES = 40
+local MAX_BOXES = 60
+local MAX_CRATES = 24 -- restock crates drawn per visit
 local BOX_SIZE = 1.6
 local BOX_GAP = 0.25
 local player = Players.LocalPlayer
@@ -51,10 +57,28 @@ pileFolder.Parent = workspace
 local boxes = {}
 local loading = false -- pile is frozen while the van is being loaded
 
--- How many boxes to show for a pending amount: grows fast at first, slowly for big numbers
-local function boxesFor(pending)
-	if pending < 1 then return 0 end
-	return math.min(MAX_BOXES, math.max(1, math.floor(7 * math.log10(1 + pending / 4))))
+-- Label above the pile with the real count (the pile stops growing at MAX_BOXES)
+local pileLabel, pileText
+local function setPileLabel(dock, count)
+	if not pileLabel then
+		pileLabel = Instance.new("BillboardGui")
+		pileLabel.Size = UDim2.new(0, 110, 0, 22)
+		pileLabel.StudsOffset = Vector3.new(0, 4, 0)
+		pileLabel.MaxDistance = 60
+		pileText = Instance.new("TextLabel")
+		pileText.Size = UDim2.fromScale(1, 1)
+		pileText.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		pileText.BackgroundTransparency = 0.15
+		pileText.Font = Enum.Font.GothamBold
+		pileText.TextSize = 13
+		pileText.TextColor3 = Color3.fromRGB(15, 23, 42)
+		pileText.Parent = pileLabel
+		Instance.new("UICorner", pileText).CornerRadius = UDim.new(0, 6)
+		pileLabel.Parent = pileFolder
+	end
+	pileLabel.Adornee = dock
+	pileLabel.Enabled = count > 0
+	pileText.Text = ("%d parcel%s"):format(count, if count == 1 then "" else "s")
 end
 
 -- Neat grid on top of the Dock part, filling layers bottom-up
@@ -99,12 +123,13 @@ local function setBoxCFrame(box, cf)
 	if tape then tape.CFrame = cf * CFrame.new(0, BOX_SIZE / 2, 0) end
 end
 
--- Grow/shrink the pile toward the target count
-local function syncPile(pending)
+-- Grow/shrink the pile toward the parcel count (one box per unit)
+local function syncPile(parcels)
 	if loading then return end
 	local _, _, dock = findPoints()
 	if not dock then return end
-	local target = boxesFor(pending)
+	setPileLabel(dock, parcels)
+	local target = math.min(MAX_BOXES, parcels)
 	while #boxes < target do
 		local slot = slotCFrame(dock, #boxes + 1)
 		local box = newBox(slot * CFrame.new(0, 3, 0))
@@ -123,8 +148,98 @@ local function syncPile(pending)
 	end
 end
 
--- Van ----------------------------------------------------------------------------------
+-- Wholesale pallet: stock held for a buyer, wrapped beside the Dock -------------------
+local pallet
+local function syncPallet(data)
+	local held = 0
+	for _, inv in pairs(data.inventory) do
+		held += inv.reserved or 0
+	end
+	local _, _, dock = findPoints()
+	if held <= 0 or not dock then
+		if pallet then
+			pallet:Destroy()
+			pallet = nil
+		end
+		return
+	end
+	if not pallet then
+		pallet = Instance.new("Part")
+		pallet.Name = "WholesalePallet"
+		pallet.Anchored, pallet.CanCollide, pallet.CanQuery = true, false, false
+		pallet.Color = Color3.fromRGB(203, 213, 225)
+		pallet.Material = Enum.Material.Glass
+		pallet.Transparency = 0.2
+		local gui = Instance.new("BillboardGui")
+		gui.Size = UDim2.new(0, 150, 0, 22)
+		gui.StudsOffset = Vector3.new(0, 3, 0)
+		gui.MaxDistance = 60
+		local text = Instance.new("TextLabel")
+		text.Name = "Text"
+		text.Size = UDim2.fromScale(1, 1)
+		text.BackgroundColor3 = Color3.fromRGB(237, 233, 254)
+		text.Font = Enum.Font.GothamBold
+		text.TextSize = 13
+		text.TextColor3 = Color3.fromRGB(91, 33, 182)
+		text.Parent = gui
+		Instance.new("UICorner", text).CornerRadius = UDim.new(0, 6)
+		gui.Parent = pallet
+		pallet.Parent = pileFolder
+	end
+	local height = math.clamp(0.8 + held * 0.08, 1, 5)
+	pallet.Size = Vector3.new(4, height, 4)
+	pallet.CFrame = dock.CFrame * CFrame.new(dock.Size.X / 2 + 3, dock.Size.Y / 2 + height / 2, 0)
+	local label = pallet:FindFirstChild("Text", true)
+	if label then label.Text = ("Wholesale: %d held"):format(held) end
+end
+
 local van = nil
+
+-- Restock crates fly from the van to the product's first Shelf
+local function unloadCrates(delivered, onDone)
+	local data = ClientState.data
+	local plot = myPlot()
+	local items = plot and plot:FindFirstChild("Items", true)
+	local from = if van then van:GetPivot() * CFrame.new(0, 3, 2) else nil
+	local flights = {}
+	for skuId, units in pairs(delivered or {}) do
+		local shelf = data and Economy.ShelvesFor(data, skuId)[1]
+		local target
+		if shelf and items then
+			for _, m in ipairs(items:GetChildren()) do
+				if m:GetAttribute("ItemUid") == shelf.uid then target = m:GetPivot() * CFrame.new(0, 4, 0) end
+			end
+		end
+		if target then
+			for _ = 1, math.min(units, MAX_CRATES) do
+				table.insert(flights, target)
+			end
+		end
+	end
+	if not from or #flights == 0 then
+		onDone()
+		return
+	end
+	local total = math.min(#flights, MAX_CRATES)
+	local stagger = (LOAD_SECONDS * 0.6) / total
+	for i = 1, total do
+		task.delay((i - 1) * stagger, function()
+			local crate = Instance.new("Part")
+			crate.Size = Vector3.new(1.4, 1.4, 1.4)
+			crate.Anchored, crate.CanCollide, crate.CanQuery = true, false, false
+			crate.Color = Color3.fromRGB(161, 120, 72)
+			crate.Material = Enum.Material.WoodPlanks
+			crate.CFrame = from
+			crate.Parent = pileFolder
+			local tween = TweenService:Create(crate, TweenInfo.new(LOAD_SECONDS * 0.5, Enum.EasingStyle.Quad), { CFrame = flights[i] })
+			tween.Completed:Connect(function() crate:Destroy() end)
+			tween:Play()
+		end)
+	end
+	task.delay(LOAD_SECONDS, onDone)
+end
+
+-- Van ----------------------------------------------------------------------------------
 local vanForPayoutAt = nil
 local vanParked = false
 
@@ -274,22 +389,25 @@ local function loadParcels(onLoaded)
 	end)
 end
 
--- Payout sequence: (van rushes in if needed) → load → drive off → cash counts up
+-- Van visit: (van rushes in if needed) → unload restocks → load parcels → drive off → cash counts up
 local sequenceRunning = false
-local function shipSequence(amount)
+local function shipSequence(visit)
+	local amount = visit.amount or 0
 	if sequenceRunning then
-		ShippingSignals.CashArrived:Fire(amount)
+		if amount > 0 then ShippingSignals.CashArrived:Fire(amount) end
 		return
 	end
 	sequenceRunning = true
 	local function finish()
 		sequenceRunning = false
-		ShippingSignals.CashArrived:Fire(amount)
-		if ClientState.data then syncPile(ClientState.data.pendingBalance) end
+		if amount > 0 then ShippingSignals.CashArrived:Fire(amount) end
+		if ClientState.data then syncPile(ClientState.data.parcels or 0) end
 	end
 	local function loadAndGo()
-		loadParcels(function()
-			leave(finish)
+		unloadCrates(visit.delivered, function()
+			loadParcels(function()
+				leave(finish)
+			end)
 		end)
 	end
 	if van and vanParked then
@@ -303,29 +421,48 @@ local function shipSequence(amount)
 end
 
 Remotes:WaitForChild("PayoutReceived").OnClientEvent:Connect(function(amount, source)
-	if source == "payout" or source == "shipNow" then
-		if not sequenceRunning then
-			loading = true -- freeze the pile before the pending = 0 snapshot arrives
-		end
-		shipSequence(amount)
-	else
-		-- Wholesale payouts etc. go straight to cash
+	-- Van payouts count up when the van leaves (VanVisit); wholesale etc. go straight to cash
+	if source ~= "payout" and source ~= "shipNow" then
 		ShippingSignals.CashArrived:Fire(amount)
 	end
 end)
 
-ClientState.Changed.Event:Connect(function(data)
-	syncPile(data.pendingBalance)
+Remotes:WaitForChild("VanVisit").OnClientEvent:Connect(function(visit)
+	local hasDelivery = next(visit.delivered or {}) ~= nil
+	if (visit.parcels or 0) == 0 and not hasDelivery then
+		-- Nothing to carry: no trip (but still count up any cash)
+		if van and not sequenceRunning then leave() end
+		if (visit.amount or 0) > 0 then ShippingSignals.CashArrived:Fire(visit.amount) end
+		return
+	end
+	if not sequenceRunning then
+		loading = true -- freeze the pile before the parcels = 0 snapshot arrives
+	end
+	shipSequence(visit)
 end)
+
+ClientState.Changed.Event:Connect(function(data)
+	syncPile(data.parcels or 0)
+	syncPallet(data)
+end)
+
+-- True if the next van has something to bring or take
+local function vanNeeded(data)
+	if (data.parcels or 0) > 0 then return true end
+	for _, delivery in ipairs(data.deliveries) do
+		if delivery.arrivesAt <= data.nextPayoutAt then return true end
+	end
+	return false
+end
 
 RunService.Heartbeat:Connect(function()
 	local data = ClientState.data
 	if not data or data.nextPayoutAt == 0 or sequenceRunning then return end
 	local untilPayout = data.nextPayoutAt - workspace:GetServerTimeNow()
-	if not van and data.pendingBalance > 0 and untilPayout <= DRIVE_SECONDS and untilPayout > 0 then
+	if not van and vanNeeded(data) and untilPayout <= DRIVE_SECONDS and untilPayout > 0 then
 		arrive(data.nextPayoutAt, DRIVE_SECONDS)
 	elseif van and vanForPayoutAt and vanForPayoutAt ~= data.nextPayoutAt and untilPayout > DRIVE_SECONDS then
-		-- The payout was rescheduled without a PayoutReceived (e.g. nothing was pending)
+		-- The visit was rescheduled without a VanVisit
 		leave()
 	end
 end)

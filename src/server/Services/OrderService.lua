@@ -1,12 +1,15 @@
 -- Order queue: sales arrive as orders the player accepts (or Customer Service
--- auto-accepts). One order per SKU per tick, holding that tick's units.
+-- auto-accepts). Customers arrive at Economy.OrderRate (demand ÷ average order size),
+-- each ordering 1..ORDER_UNITS_MAX[tier] units of stock not already promised to a queued
+-- order (sold-out customers count as missed).
 --   Normal  — expires after ORDER_EXPIRY_SECONDS; missed if it expires or the queue is full
 --   Rush    — +50%, expires when the next van leaves; expiring or declining costs 2% followers
 --   Bundle  — two products, needs stock of both, +25% (Tier 2+)
 --   Return  — accepting refunds 50% of a recent order (pending first, then cash);
 --             declining or ignoring costs 1% followers (Tier 2+)
--- A BulkOrder event turns one SKU's next order into a big Normal order (gold border).
--- Accepting takes the stock and adds the order to pendingBalance (paid at the next payout).
+-- A BulkOrder event adds one big Normal order (10 average orders, gold border).
+-- Accepting takes the stock, adds the order to pendingBalance (paid at the next van) and
+-- its units to data.parcels (the Dock pile the van picks up).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local Economy = require(ReplicatedStorage.Shared.Economy)
@@ -67,11 +70,12 @@ local function push(data, order)
 end
 
 -- Turn a fresh Normal order into a special one when the roll hits (if allowed at this tier)
+-- `others` = other products with free stock (for Bundles); available(skuId) = unpromised stock.
 -- (forced = a kind picked by the Studio dev tools, skipping the tier check)
-local function makeSpecial(data, order, stocked, now, forced)
+local function makeSpecial(data, order, others, now, forced, available)
 	local tier = data.facilityTier
 	local options = { "Rush" }
-	if tier >= Constants.SPECIAL_ORDER_MIN_TIER.Bundle and #stocked > 1 then table.insert(options, "Bundle") end
+	if tier >= Constants.SPECIAL_ORDER_MIN_TIER.Bundle and #others > 0 then table.insert(options, "Bundle") end
 	if tier >= Constants.SPECIAL_ORDER_MIN_TIER.Return and #data.analytics.recentTotals > 0 then table.insert(options, "Return") end
 	local kind = forced or options[rng:NextInteger(1, #options)]
 
@@ -86,12 +90,8 @@ local function makeSpecial(data, order, stocked, now, forced)
 		end
 		order.expiresAt = vanAt
 	elseif kind == "Bundle" then
-		local others = {}
-		for _, skuId in ipairs(stocked) do
-			if skuId ~= order.skuId then table.insert(others, skuId) end
-		end
 		local second = others[rng:NextInteger(1, #others)]
-		local units2 = math.max(1, math.min(data.inventory[second].stock, math.floor(order.units / 2)))
+		local units2 = math.max(1, math.min(available(second), math.floor(order.units / 2)))
 		order.type = "Bundle"
 		order.skuId2 = second
 		order.units2 = units2
@@ -136,6 +136,7 @@ function OrderService.Accept(player, id, auto)
 	inv.stock -= order.units
 	if inv2 then inv2.stock -= order.units2 end
 	table.remove(data.orderQueue, index)
+	data.parcels += order.units + (order.units2 or 0) -- packed at the Dock until the van picks them up
 	record(data, order.skuId, order.total)
 
 	local recent = data.analytics.recentTotals
@@ -187,45 +188,74 @@ function OrderService.Tick(player, dt)
 		end
 	end
 
-	-- Units each SKU would sell this tick (carry keeps slow sell rates honest)
+	-- Stock already promised to orders in the queue can't be ordered again
+	local committed = {}
+	for _, order in ipairs(data.orderQueue) do
+		committed[order.skuId] = (committed[order.skuId] or 0) + order.units
+		if order.skuId2 then committed[order.skuId2] = (committed[order.skuId2] or 0) + order.units2 end
+	end
+	local function available(skuId)
+		local inv = data.inventory[skuId]
+		return if inv then inv.stock - (committed[skuId] or 0) else 0
+	end
+	local function commit(order)
+		committed[order.skuId] = (committed[order.skuId] or 0) + order.units
+		if order.skuId2 then committed[order.skuId2] = (committed[order.skuId2] or 0) + order.units2 end
+	end
+
 	local bulkSku = data.events.bulkOrderSku
 	data.events.bulkOrderSku = ""
-	local wanted = {}
-	local stocked = {}
-	for skuId, inv in pairs(data.inventory) do
-		local sku = ProductCatalog[skuId]
-		if sku then
-			if inv.stock > 0 then
-				local rate = Economy.SellRate(sku, Economy.EffectiveAdLevel(data, inv, now), data)
-				local exact = rate * dt + inv.sellCarry
-				wanted[skuId] = math.floor(exact)
-				inv.sellCarry = exact - wanted[skuId]
-				table.insert(stocked, skuId)
-			else
-				inv.sellCarry = 0
+	local maxUnits = Economy.OrderUnitsMax(data)
+	local chance = Constants.SPECIAL_ORDER_CHANCE[data.facilityTier] or 0.1
+
+	-- Customers arriving this tick, per product (sellCarry keeps fractional customers between ticks)
+	local skus = {}
+	for skuId in pairs(data.inventory) do
+		if ProductCatalog[skuId] then table.insert(skus, skuId) end
+	end
+	table.sort(skus)
+	for _, skuId in ipairs(skus) do
+		local inv = data.inventory[skuId]
+		if inv.stock <= 0 then
+			inv.sellCarry = 0
+		else
+			local rate = Economy.OrderRate(ProductCatalog[skuId], Economy.EffectiveAdLevel(data, inv, now), data)
+			local carry = inv.sellCarry + rate * dt * rng:NextNumber(0.5, 1.5)
+			local customers = math.floor(carry)
+			inv.sellCarry = math.min(carry - customers, 1)
+			for _ = 1, customers do
+				local free = available(skuId)
+				if free <= 0 then
+					data.analytics.ordersMissed += 1 -- sold out: this customer leaves
+				else
+					local units = math.min(free, rng:NextInteger(1, maxUnits))
+					local order = {
+						type = "Normal", skuId = skuId, units = units, total = orderValue(data, skuId, units),
+						big = false, expiresAt = now + Constants.ORDER_EXPIRY_SECONDS,
+					}
+					if rng:NextNumber() < chance then
+						local others = {}
+						for _, other in ipairs(skus) do
+							if other ~= skuId and available(other) > 0 then table.insert(others, other) end
+						end
+						makeSpecial(data, order, others, now, nil, available)
+					end
+					push(data, order)
+					commit(order)
+				end
 			end
 		end
 	end
 
-	local chance = Constants.SPECIAL_ORDER_CHANCE[data.facilityTier] or 0.1
-	for _, skuId in ipairs(stocked) do
-		local inv = data.inventory[skuId]
-		local units = wanted[skuId]
-		local big = skuId == bulkSku
-		if big then
-			units = math.max(units, 1) * Constants.BULK_ORDER_MULTIPLIER
-		end
-		units = math.min(units, inv.stock)
-		if units > 0 then
-			local order = {
-				type = "Normal", skuId = skuId, units = units, total = orderValue(data, skuId, units),
-				big = big, expiresAt = now + Constants.ORDER_EXPIRY_SECONDS,
-			}
-			if not big and rng:NextNumber() < chance then
-				makeSpecial(data, order, stocked, now)
-			end
-			push(data, order)
-		end
+	-- BulkOrder event: one big order (10 average orders' worth, capped by free stock)
+	if bulkSku ~= "" and data.inventory[bulkSku] and available(bulkSku) > 0 then
+		local units = math.min(available(bulkSku), math.floor(Economy.AverageOrderUnits(data) * Constants.BULK_ORDER_MULTIPLIER))
+		local order = {
+			type = "Normal", skuId = bulkSku, units = units, total = orderValue(data, bulkSku, units),
+			big = true, expiresAt = now + Constants.ORDER_EXPIRY_SECONDS,
+		}
+		push(data, order)
+		commit(order)
 	end
 
 	-- Customer Service: up to 3 Normal orders per staff member per tick, oldest first
@@ -245,20 +275,29 @@ end
 function OrderService.DevSpecial(player, kind)
 	local data = DataService.Get(player)
 	if not data then return false end
+	-- Only stock not already promised to queued orders
+	local function available(skuId)
+		local free = data.inventory[skuId].stock
+		for _, order in ipairs(data.orderQueue) do
+			if order.skuId == skuId then free -= order.units end
+			if order.skuId2 == skuId then free -= order.units2 end
+		end
+		return free
+	end
 	local stocked = {}
-	for skuId, inv in pairs(data.inventory) do
-		if inv.stock > 0 and ProductCatalog[skuId] then table.insert(stocked, skuId) end
+	for skuId in pairs(data.inventory) do
+		if ProductCatalog[skuId] and available(skuId) > 0 then table.insert(stocked, skuId) end
 	end
 	table.sort(stocked)
 	if #stocked == 0 or (kind == "Bundle" and #stocked < 2) then return false end
-	local skuId = stocked[1]
-	local units = math.min(2, data.inventory[skuId].stock)
+	local skuId = table.remove(stocked, 1)
+	local units = math.min(2, available(skuId))
 	local now = os.time()
 	local order = {
 		type = "Normal", skuId = skuId, units = units, total = orderValue(data, skuId, units),
 		big = false, expiresAt = now + Constants.ORDER_EXPIRY_SECONDS,
 	}
-	makeSpecial(data, order, stocked, now, kind)
+	makeSpecial(data, order, stocked, now, kind, available)
 	push(data, order)
 	return true
 end
