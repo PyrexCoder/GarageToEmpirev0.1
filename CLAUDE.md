@@ -43,6 +43,7 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 - Anything else that gives cash (wholesale payouts, creator results) goes straight to cash via `PayoutService.Award` so the client shows the money pop. The pop shows only for `PayoutReceived`.
 - Delivery van is a client-only visual (`VanController`): needs `VanSpawn`/`VanDock` Attachments in the facility model and `ReplicatedStorage/Vehicles/DeliveryVan` (not ServerStorage — clients can't see it). Plots get an `OwnerUserId` attribute so the client can find its own.
 - New players and rebirths start with `Constants.STARTER_SKUS` (Basic Tee, Phone Case), ads off.
+- **Discontinue:** `DiscontinueProduct(skuId)` frees a slot; leftover stock clears at `CLEARANCE_RATE` (50%) into pending. Not allowed with a delivery on the way or for the last product. `data.launchedSKUs` tracks launches this run: only the first launch gets `startingStock`, relaunches start at 0 (stops discontinue/relaunch farming). Rebirth resets it to the starters.
 - Studio-only dev tools: `DevService` + `DevPanel` (AddCash, NextTier, DeliverNow, ResetSave), gated by `RunService:IsStudio()`.
 
 ## Phase 2.5 design (not built yet — see TASKS.md)

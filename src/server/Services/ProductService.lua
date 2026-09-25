@@ -24,9 +24,33 @@ function ProductService.BuySKU(player, skuId)
 
 	data.cash -= sku.unlockCost
 	data.ownedSKUs[skuId] = true
-	data.inventory[skuId] = { stock = sku.startingStock, incoming = 0, adSpendLevel = 0, sellCarry = 0 }
+	-- Free starting stock only on the first launch, so discontinue/relaunch can't farm it
+	local stock = if data.launchedSKUs[skuId] then 0 else sku.startingStock
+	data.launchedSKUs[skuId] = true
+	data.inventory[skuId] = { stock = stock, incoming = 0, adSpendLevel = 0, sellCarry = 0 }
 	DataService.Sync(player)
 	return true
+end
+
+-- Frees the SKU's slot. Leftover stock sells at CLEARANCE_RATE into pending.
+-- Blocked while a delivery is on the way, and for the player's last product.
+-- Returns true plus the clearance amount on success.
+function ProductService.Discontinue(player, skuId)
+	local sku = ProductCatalog[skuId]
+	if not sku then return false, "invalid_sku" end
+	local data = DataService.Get(player)
+	if not data then return false, "no_data" end
+	local inv = data.inventory[skuId]
+	if not data.ownedSKUs[skuId] or not inv then return false, "not_owned" end
+	if countOwned(data) <= 1 then return false, "last_product" end
+	if inv.incoming > 0 then return false, "delivery_pending" end
+
+	local clearance = inv.stock * sku.sellPrice * Constants.CLEARANCE_RATE * Economy.RevenueMultiplier(data)
+	data.pendingBalance += clearance
+	data.ownedSKUs[skuId] = nil
+	data.inventory[skuId] = nil
+	DataService.Sync(player)
+	return true, clearance
 end
 
 function ProductService.Tick(player, dt)

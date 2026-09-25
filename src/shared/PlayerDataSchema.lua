@@ -1,9 +1,10 @@
 local Constants = require(script.Parent.Constants)
 local ProductCatalog = require(script.Parent.ProductCatalog)
 
-local ownedSKUs, inventory = {}, {}
+local ownedSKUs, inventory, launchedSKUs = {}, {}, {}
 for _, skuId in ipairs(Constants.STARTER_SKUS) do
 	ownedSKUs[skuId] = true
+	launchedSKUs[skuId] = true
 	inventory[skuId] = { stock = ProductCatalog[skuId].startingStock, incoming = 0, adSpendLevel = 0, sellCarry = 0 }
 end
 
@@ -20,6 +21,8 @@ return {
 
 	ownedSKUs = ownedSKUs,
 	inventory = inventory,
+	-- Every SKU ever launched this run; relaunching one starts with 0 stock
+	launchedSKUs = launchedSKUs,
 	-- Pending restocks: { skuId, units, arrivesAt (os.time) }
 	deliveries = {},
 

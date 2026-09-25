@@ -1,5 +1,5 @@
 -- Products panel: owned SKUs (stock, incoming + arrival timer, ad level,
--- Restock) and a "Launch a product" list for SKUs not owned yet.
+-- Restock, Discontinue) and a "Launch a product" list for SKUs not owned yet.
 -- Only renders server snapshots and fires requests; the server decides everything.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,6 +10,9 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local ClientState = require(script.Parent.ClientState)
 local AdSpendSlider = require(script.Parent.AdSpendSlider)
 local Format = require(script.Parent.Format)
+local Toast = require(script.Parent.Toast)
+
+local CONFIRM_SECONDS = 3
 
 local COLORS = {
 	Panel = Color3.fromRGB(255, 255, 255),
@@ -142,8 +145,44 @@ for index, skuId in ipairs(SKU_ORDER) do
 		Font = Enum.Font.GothamBold,
 		TextSize = 16,
 		Position = UDim2.new(0, 12, 0, 8),
-		Size = UDim2.new(1, -24, 0, 20),
+		Size = UDim2.new(1, -140, 0, 20),
 	})
+
+	-- Two-click Discontinue: first click shows the clearance amount, second confirms
+	local discontinue = button(row, {
+		Text = "Discontinue",
+		TextSize = 12,
+		Font = Enum.Font.GothamMedium,
+		TextColor3 = COLORS.SubText,
+		BackgroundTransparency = 1,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 8),
+		Size = UDim2.new(0, 130, 0, 20),
+	})
+	local armedUntil = 0
+	local function disarm()
+		armedUntil = 0
+		discontinue.Text = "Discontinue"
+		discontinue.TextColor3 = COLORS.SubText
+	end
+	discontinue.Activated:Connect(function()
+		local data = ClientState.data
+		local inv = data and data.inventory[skuId]
+		if not inv then return end
+		if os.clock() < armedUntil then
+			disarm()
+			Remotes.DiscontinueProduct:FireServer(skuId)
+			return
+		end
+		local clearance = inv.stock * sku.sellPrice * Constants.CLEARANCE_RATE * Economy.RevenueMultiplier(data)
+		discontinue.Text = ("Confirm? +%s"):format(Format.Money(clearance))
+		discontinue.TextColor3 = COLORS.Warning
+		armedUntil = os.clock() + CONFIRM_SECONDS
+		task.delay(CONFIRM_SECONDS, function()
+			if os.clock() >= armedUntil then disarm() end
+		end)
+	end)
 	local stockLabel = label(row, {
 		Position = UDim2.new(0, 12, 0, 30),
 		Size = UDim2.new(1, -24, 0, 18),
@@ -310,9 +349,10 @@ local function render(data)
 		shop.Frame.Visible = not isOwned
 		if not isOwned then
 			anyForSale = true
-			shop.Info.Text = ("Earns ~%s  ·  %s each"):format(
+			local relaunch = data.launchedSKUs and data.launchedSKUs[skuId]
+			shop.Info.Text = ("Earns ~%s  ·  %s"):format(
 				Format.Rate(Economy.RevenuePerSecond(sku, 0, data)),
-				Format.Money(sku.sellPrice)
+				if relaunch then "no starting stock" else ("%s each"):format(Format.Money(sku.sellPrice))
 			)
 			local canBuy = false
 			if data.facilityTier < sku.unlockTier then
@@ -320,7 +360,9 @@ local function render(data)
 			elseif owned >= slots then
 				shop.Button.Text = "No free slots"
 			else
-				shop.Button.Text = if sku.unlockCost == 0 then "Launch · Free" else ("Launch · %s"):format(Format.Money(sku.unlockCost))
+				-- Relaunching a product you've sold before comes with no starting stock
+				local verb = if data.launchedSKUs and data.launchedSKUs[skuId] then "Relaunch" else "Launch"
+				shop.Button.Text = if sku.unlockCost == 0 then verb .. " · Free" else ("%s · %s"):format(verb, Format.Money(sku.unlockCost))
 				canBuy = data.cash >= sku.unlockCost
 			end
 			shop.Button.BackgroundColor3 = if canBuy then COLORS.Primary else COLORS.Disabled
@@ -330,6 +372,12 @@ local function render(data)
 
 	updateIncoming(data)
 end
+
+Remotes.ActionResult.OnClientEvent:Connect(function(action, ok, clearance)
+	if action == "DiscontinueProduct" and ok then
+		Toast.Show(("Discontinued · %s clearance added to Pending"):format(Format.Money(clearance or 0)))
+	end
+end)
 
 ClientState.Changed.Event:Connect(render)
 if ClientState.data then

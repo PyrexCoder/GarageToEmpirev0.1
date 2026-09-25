@@ -25,7 +25,9 @@ return {
 	PAYOUT_MIN_CYCLE_SECONDS = 10,
 	PACKER_PAYOUT_REDUCTION_SECONDS = 2, -- per Packer (Phase 2.5 staff)
 	SHIP_NOW_FEE = 0.10, -- Ship Now pays out immediately at 90%
-	VAN_LEAD_SECONDS = 3, -- delivery van arrives this long before a payout (client visual)
+	VAN_LEAD_SECONDS = 3,
+
+	CLEARANCE_RATE = 0.5, -- discontinued stock sells at this fraction of sellPrice (into pending) -- delivery van arrives this long before a payout (client visual)
  -- UI warns when a product will sell out within this many seconds
 
 	-- PLACEHOLDER IDS — replace before publishing

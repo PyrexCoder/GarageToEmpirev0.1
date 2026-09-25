@@ -18,8 +18,10 @@ function RebirthService.Rebirth(player)
 	data.rebirthMultiplier = 1.0 + data.rebirths * Constants.REBIRTH_MULTIPLIER_STEP
 	data.ownedSKUs = {}
 	data.inventory = {}
+	data.launchedSKUs = {}
 	for _, skuId in ipairs(Constants.STARTER_SKUS) do
 		data.ownedSKUs[skuId] = true
+		data.launchedSKUs[skuId] = true
 		data.inventory[skuId] = { stock = 10, incoming = 0, adSpendLevel = 0, sellCarry = 0 }
 	end
 	data.deliveries = {}

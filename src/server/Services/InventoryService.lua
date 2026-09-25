@@ -52,6 +52,11 @@ function InventoryService.Reconcile(player)
 	local data = DataService.Get(player)
 	if not data then return end
 
+	-- Saves from before launchedSKUs existed: everything owned counts as launched
+	for skuId in pairs(data.ownedSKUs) do
+		data.launchedSKUs[skuId] = true
+	end
+
 	local pending = {}
 	for i = #data.deliveries, 1, -1 do
 		local delivery = data.deliveries[i]

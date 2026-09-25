@@ -36,6 +36,15 @@
 
 **Payout verify steps:** Play → Reset save → cash stays $100 while "Pending" grows and "next payout in 30s" counts down → at 0, cash counts up with a green "+$X" pop and Pending resets to $0 → Ship Now with some pending: cash rises by 90% of it, timer restarts at 30s → Ship Now with $0 pending does nothing → turn ads on: Pending grows slower, cash doesn't drop → let Pending build, Stop, wait 30s+, Play: the pending amount is added to cash on join → (optional) add `VanSpawn`/`VanDock` Attachments to a facility model + a `DeliveryVan` model in ReplicatedStorage/Vehicles: van arrives 3s before payout and leaves on payout.
 
+### Discontinue products
+- [x] `DiscontinueProduct(skuId)` (C→S) → `ProductService.Discontinue`: frees the slot; leftover stock sells at `CLEARANCE_RATE` (50%) into pending
+- [x] Blocked while a delivery is on the way (`delivery_pending`) and for the last product (`last_product`)
+- [x] `data.launchedSKUs`: first launch gets startingStock; relaunch costs unlockCost again and starts at 0 stock. Reset to starters on rebirth
+- [x] Products panel: two-click "Discontinue" (shows "Confirm? +$X" for 3s), success toast, "Relaunch" label in the shop
+- [ ] Verify in Studio (steps below)
+
+**Discontinue verify steps:** Play → Reset save → +$10,000 → Next tier → Discontinue on Basic Tee: first click shows "Confirm? +$X", wait 3s and it reverts → click twice: Tee disappears, toast "Discontinued · $X clearance added to Pending", Pending jumps by X, slots 1/3 → Restock Phone Case, then Discontinue it: "Wait for your delivery…" → Deliver now → launch Hoodie (Stock 10) → shop shows Basic Tee as "Relaunch · Free · no starting stock" → relaunch: Stock 0 → discontinue down to one product: "You can't discontinue your last product".
+
 ## Phase 2 — Progression
 - [ ] FacilityService: plot assignment, clone facility model on tier-up
 - [ ] Auto tier-up when lifetime revenue crosses threshold

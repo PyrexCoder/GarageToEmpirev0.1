@@ -12,6 +12,8 @@ local ERROR_TEXT = {
 	not_owned = "You don't sell this product yet",
 	invalid_level = "Invalid ad level",
 	threshold_not_met = "Not enough lifetime revenue to sell the brand yet",
+	last_product = "You can't discontinue your last product",
+	delivery_pending = "Wait for your delivery to arrive before discontinuing",
 }
 
 local gui = Instance.new("ScreenGui")

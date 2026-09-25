@@ -8,7 +8,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local Remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 Remotes.Name = "Remotes"
 Remotes.Parent = ReplicatedStorage
-for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRebirth", "DataUpdated", "LeaderboardUpdated", "ActionResult", "RequestSync", "PayoutReceived", "ShipNow" }) do
+for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRebirth", "DataUpdated", "LeaderboardUpdated", "ActionResult", "RequestSync", "PayoutReceived", "ShipNow", "DiscontinueProduct" }) do
 	if not Remotes:FindFirstChild(name) then
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
@@ -65,6 +65,11 @@ end
 Remotes.BuyProduct.OnServerEvent:Connect(function(player, skuId)
 	if type(skuId) ~= "string" then return end
 	reply(player, "BuyProduct", ProductService.BuySKU(player, skuId))
+end)
+
+Remotes.DiscontinueProduct.OnServerEvent:Connect(function(player, skuId)
+	if type(skuId) ~= "string" then return end
+	reply(player, "DiscontinueProduct", ProductService.Discontinue(player, skuId))
 end)
 
 Remotes.SetAdSpend.OnServerEvent:Connect(function(player, skuId, level)
