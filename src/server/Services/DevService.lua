@@ -8,6 +8,7 @@ local DataService = require(script.Parent.DataService)
 local FacilityService = require(script.Parent.FacilityService)
 local InventoryService = require(script.Parent.InventoryService)
 local BuildService = require(script.Parent.BuildService)
+local InboxService = require(script.Parent.InboxService)
 
 local DevService = {}
 
@@ -45,6 +46,14 @@ local COMMANDS = {
 			data.stats.totalRevenue += missing
 			data.stats.lifetimeRevenue += missing
 		end
+	end,
+
+	-- Phone message / random event on the next tick (≤5s)
+	MessageNow = function(player)
+		InboxService.ForceNext(player)
+	end,
+	EventNow = function(player, data)
+		data.events.nextEventAt = 1
 	end,
 
 	-- Delivers every pending restock now

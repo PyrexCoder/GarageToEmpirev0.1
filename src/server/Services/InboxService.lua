@@ -370,6 +370,11 @@ function InboxService.OnRebirth(player, data)
 	send(player)
 end
 
+-- Studio dev tool: next tick generates a message
+function InboxService.ForceNext(player)
+	getState(player).nextAt = 0
+end
+
 function InboxService.SendTo(player)
 	send(player)
 end

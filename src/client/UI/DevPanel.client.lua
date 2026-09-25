@@ -14,6 +14,8 @@ local BUTTONS = {
 	{ "BuyAllTiles", "Buy all tiles" },
 	{ "RebirthReady", "Rebirth ready" },
 	{ "DeliverNow", "Deliver now" },
+	{ "MessageNow", "Message now" },
+	{ "EventNow", "Event now" },
 	{ "ResetSave", "Reset save" },
 }
 
