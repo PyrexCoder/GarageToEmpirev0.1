@@ -11,9 +11,9 @@ local SHUTDOWN_TIMEOUT = 25
 
 -- Keys whose children are dynamic (keyed by skuId): saved contents replace the
 -- schema's defaults instead of being merged key-by-key.
-local DYNAMIC_KEYS = { inventory = true, ownedSKUs = true }
+local DYNAMIC_KEYS = { inventory = true, ownedSKUs = true, deliveries = true }
 -- Defaults applied to every saved inventory entry so new per-SKU fields reach old saves.
-local INVENTORY_ENTRY_DEFAULTS = { stock = 0, incoming = 0, adSpendLevel = 0 }
+local INVENTORY_ENTRY_DEFAULTS = { stock = 0, incoming = 0, adSpendLevel = 0, sellCarry = 0 }
 
 local store
 do

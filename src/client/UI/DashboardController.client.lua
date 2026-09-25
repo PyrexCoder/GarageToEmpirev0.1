@@ -5,6 +5,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local ClientState = require(script.Parent.ClientState)
+local Format = require(script.Parent.Format)
+require(script.Parent.Toast) -- shows failed-action messages from the server
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "Dashboard"
@@ -33,17 +35,19 @@ rebirthBtn.Position = UDim2.new(1, -196, 0, 16)
 rebirthBtn.Text = "Sell the Brand"
 rebirthBtn.Font = Enum.Font.GothamBold
 rebirthBtn.TextSize = 16
+rebirthBtn.Visible = false
 rebirthBtn.Parent = gui
 rebirthBtn.MouseButton1Click:Connect(function()
 	Remotes.RequestRebirth:FireServer()
 end)
 
-local function fmt(n)
-	return "$" .. string.format("%d", math.floor(n)):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
-end
-
-ClientState.Changed.Event:Connect(function(data)
-	cashLabel.Text = fmt(data.cash)
+local function render(data)
+	cashLabel.Text = Format.Money(data.cash)
 	tierLabel.Text = string.format("Tier %d · %s · x%.1f", data.facilityTier, Constants.TIER_NAMES[data.facilityTier], data.rebirthMultiplier)
 	rebirthBtn.Visible = data.stats.totalRevenue >= Constants.REBIRTH_REVENUE_THRESHOLD
-end)
+end
+
+ClientState.Changed.Event:Connect(render)
+if ClientState.data then
+	render(ClientState.data)
+end

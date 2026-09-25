@@ -8,7 +8,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local Remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 Remotes.Name = "Remotes"
 Remotes.Parent = ReplicatedStorage
-for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRebirth", "DataUpdated", "LeaderboardUpdated", "ActionResult" }) do
+for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRebirth", "DataUpdated", "LeaderboardUpdated", "ActionResult", "RequestSync" }) do
 	if not Remotes:FindFirstChild(name) then
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
@@ -37,6 +37,7 @@ LeaderboardService.Start()
 local function onPlayerAdded(player)
 	local data = DataService.Load(player)
 	if not data then return end -- load failed (kicked) or player left mid-load
+	InventoryService.Reconcile(player)
 	GamepassService.LoadOwnership(player)
 	FacilityService.Assign(player)
 	FacilityService.SetTier(player, data.facilityTier)
@@ -75,6 +76,11 @@ Remotes.RequestRebirth.OnServerEvent:Connect(function(player)
 	reply(player, "RequestRebirth", RebirthService.Rebirth(player))
 end)
 
+-- Client UI asks for a snapshot once it's listening (the join-time Sync can arrive before that)
+Remotes.RequestSync.OnServerEvent:Connect(function(player)
+	DataService.Sync(player)
+end)
+
 -- 5. Tick loop
 local acc = 0
 RunService.Heartbeat:Connect(function(dt)
@@ -84,6 +90,7 @@ RunService.Heartbeat:Connect(function(dt)
 	acc = 0
 	for _, player in ipairs(Players:GetPlayers()) do
 		if DataService.Get(player) then
+			InventoryService.Tick(player)
 			AdSpendService.Tick(player, tick)
 			ProductService.Tick(player, tick)
 			InventoryService.AutoRestockTick(player)

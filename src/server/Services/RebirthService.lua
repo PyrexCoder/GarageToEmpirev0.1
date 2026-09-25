@@ -17,7 +17,8 @@ function RebirthService.Rebirth(player)
 	data.rebirths += 1
 	data.rebirthMultiplier = 1.0 + data.rebirths * Constants.REBIRTH_MULTIPLIER_STEP
 	data.ownedSKUs = { [Constants.STARTER_SKU] = true }
-	data.inventory = { [Constants.STARTER_SKU] = { stock = 10, incoming = 0, adSpendLevel = 0 } }
+	data.inventory = { [Constants.STARTER_SKU] = { stock = 10, incoming = 0, adSpendLevel = 0, sellCarry = 0 } }
+	data.deliveries = {}
 	data.facilityTier = 1
 	-- totalRevenue is lifetime (leaderboard); reset the rebirth progress marker instead
 	data.stats.totalRevenue = 0

@@ -8,8 +8,10 @@ return {
 
 	ownedSKUs = { [Constants.STARTER_SKU] = true },
 	inventory = {
-		[Constants.STARTER_SKU] = { stock = 20, incoming = 0, adSpendLevel = 1 },
+		[Constants.STARTER_SKU] = { stock = 20, incoming = 0, adSpendLevel = 1, sellCarry = 0 },
 	},
+	-- Pending restocks: { skuId, units, arrivesAt (os.time) }
+	deliveries = {},
 
 	gamepasses = {
 		DoubleCash = false,

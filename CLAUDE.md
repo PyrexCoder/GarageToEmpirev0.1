@@ -30,7 +30,9 @@ Remotes live in `ReplicatedStorage/Remotes` and are created by `InitServer` at b
 | 4 | HQ | unlimited | 500,000 |
 
 ## Tick loop
-Every `SELL_TICK_SECONDS` (5s) per player, in this order: `AdSpendService.Tick` → `ProductService.Tick` → `FacilityService.CheckTierUp` → `DataService.Sync`.
+Every `SELL_TICK_SECONDS` (5s) per player, in this order: `InventoryService.Tick` (deliver arrived restocks) → `AdSpendService.Tick` → `ProductService.Tick` → `InventoryService.AutoRestockTick` → `FacilityService.CheckTierUp` → `DataService.Sync`.
+
+Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not `task.delay`), so they survive leaving. `InventoryService.Reconcile` runs once after load.
 
 ## Monetization
 Gamepasses: DoubleCash, AutoRestock, PremiumAdReach, VIPHQSkin. Dev products: InstantRestock, AdBoost24h, RebirthSkip. IDs are placeholders in `Constants.lua` — replace before publish.

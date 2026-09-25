@@ -16,4 +16,7 @@ Remotes:WaitForChild("LeaderboardUpdated").OnClientEvent:Connect(function(top)
 	ClientState.LeaderboardChanged:Fire(top)
 end)
 
+-- The server's join-time snapshot can arrive before we connected above, so ask for one now
+Remotes:WaitForChild("RequestSync"):FireServer()
+
 return ClientState

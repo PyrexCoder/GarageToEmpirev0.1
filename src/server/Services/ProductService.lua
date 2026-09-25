@@ -23,7 +23,7 @@ function ProductService.BuySKU(player, skuId)
 
 	data.cash -= sku.unlockCost
 	data.ownedSKUs[skuId] = true
-	data.inventory[skuId] = { stock = sku.startingStock, incoming = 0, adSpendLevel = 0 }
+	data.inventory[skuId] = { stock = sku.startingStock, incoming = 0, adSpendLevel = 0, sellCarry = 0 }
 	DataService.Sync(player)
 	return true
 end
@@ -37,7 +37,11 @@ function ProductService.Tick(player, dt)
 		if sku then
 			local level = inv.adSpendLevel + (adBoost and 1 or 0)
 			local sellRate = sku.baseSellRate * (1 + level * sku.adSellBoost)
-			local unitsSold = math.min(inv.stock, math.floor(sellRate * dt))
+			-- Carry fractional units between ticks so slow sell rates aren't rounded away
+			local exact = sellRate * dt + inv.sellCarry
+			local wanted = math.floor(exact)
+			local unitsSold = math.min(inv.stock, wanted)
+			inv.sellCarry = if unitsSold == wanted then exact - wanted else 0
 			if unitsSold > 0 then
 				inv.stock -= unitsSold
 				local revenue = unitsSold * sku.sellPrice * data.rebirthMultiplier

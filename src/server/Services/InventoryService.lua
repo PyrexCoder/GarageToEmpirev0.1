@@ -1,8 +1,15 @@
+-- Restocking and delivery. Deliveries are saved in data.deliveries with an
+-- os.time() arrival stamp, so stock that's on the way survives leaving/rejoining.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
 local DataService = require(script.Parent.DataService)
 
 local InventoryService = {}
+
+local function addDelivery(data, skuId, units, arrivesAt)
+	table.insert(data.deliveries, { skuId = skuId, units = units, arrivesAt = arrivesAt })
+	data.inventory[skuId].incoming += units
+end
 
 function InventoryService.Restock(player, skuId)
 	local sku = ProductCatalog[skuId]
@@ -14,19 +21,55 @@ function InventoryService.Restock(player, skuId)
 	if data.cash < sku.restockCost then return false, "insufficient_funds" end
 
 	data.cash -= sku.restockCost
-	inv.incoming += sku.restockUnits
-
-	task.delay(sku.supplyDelaySeconds, function()
-		local live = DataService.Get(player)
-		if live and live.inventory[skuId] then
-			live.inventory[skuId].incoming = math.max(0, live.inventory[skuId].incoming - sku.restockUnits)
-			live.inventory[skuId].stock += sku.restockUnits
-			DataService.Sync(player)
-		end
-	end)
+	addDelivery(data, skuId, sku.restockUnits, os.time() + sku.supplyDelaySeconds)
 
 	DataService.Sync(player)
 	return true
+end
+
+-- Called each tick before sales: moves arrived deliveries into stock
+function InventoryService.Tick(player)
+	local data = DataService.Get(player)
+	if not data then return end
+	local now = os.time()
+	for i = #data.deliveries, 1, -1 do
+		local delivery = data.deliveries[i]
+		if delivery.arrivesAt <= now then
+			table.remove(data.deliveries, i)
+			local inv = data.inventory[delivery.skuId]
+			if inv then
+				inv.stock += delivery.units
+				inv.incoming = math.max(0, inv.incoming - delivery.units)
+			end
+		end
+	end
+end
+
+-- Called once after load: makes each SKU's `incoming` match its pending deliveries.
+-- Saves from before deliveries were tracked have `incoming` with no delivery,
+-- so those units arrive right away instead of being stuck forever.
+function InventoryService.Reconcile(player)
+	local data = DataService.Get(player)
+	if not data then return end
+
+	local pending = {}
+	for i = #data.deliveries, 1, -1 do
+		local delivery = data.deliveries[i]
+		if data.inventory[delivery.skuId] then
+			pending[delivery.skuId] = (pending[delivery.skuId] or 0) + delivery.units
+		else
+			table.remove(data.deliveries, i)
+		end
+	end
+
+	for skuId, inv in pairs(data.inventory) do
+		local tracked = pending[skuId] or 0
+		local orphaned = inv.incoming - tracked
+		inv.incoming = tracked
+		if orphaned > 0 then
+			addDelivery(data, skuId, orphaned, os.time())
+		end
+	end
 end
 
 -- AutoRestock gamepass: called from the tick loop
