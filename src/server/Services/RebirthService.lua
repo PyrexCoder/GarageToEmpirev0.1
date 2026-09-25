@@ -3,6 +3,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local DataService = require(script.Parent.DataService)
 local FacilityService = require(script.Parent.FacilityService)
 local BuildService = require(script.Parent.BuildService)
+local InboxService = require(script.Parent.InboxService)
 
 local RebirthService = {}
 
@@ -31,6 +32,7 @@ function RebirthService.Rebirth(player)
 	end
 	data.deliveries = {}
 	data.staff = { Packer = 0, Marketer = 0, Buyer = 0, Manager = 0 }
+	InboxService.OnRebirth(player, data)
 	data.facilityTier = 1
 	-- Grid back to the starter kit; decor unlocks, paint and brand name are kept
 	BuildService.ResetForRebirth(data)

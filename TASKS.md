@@ -109,7 +109,7 @@
 - [ ] Expand `ProductCatalog` to ~15 SKUs (2–4 per tier) so Tier 4 shelves stay useful
 
 ## Phase 2.5 — Economy Depth (after Progression, before Monetization)
-Design only — not built yet. See CLAUDE.md → "Phase 2.5 design" for the rules.
+Built — see CLAUDE.md → "Phase 2.5" for the rules.
 
 ### Big number formatting
 - [x] `src/shared/NumberFormat.lua`: 3 significant digits + suffix: K, M, B, T, Qa, Qi, then aa, ab … az, ba … (no upper limit)
@@ -138,25 +138,17 @@ Design only — not built yet. See CLAUDE.md → "Phase 2.5 design" for the rule
 - [ ] Verify in Studio
 
 ### Phone: followers, creator offers, wholesale deals
-- [ ] `data.followers` (start 100). Sell-rate multiplier `1 + log10(followers/100) * 0.3`, clamped 0.5–4.0, in `Economy.lua` (applied by `ProductService.Tick`); followers never below 1
-- [ ] `InboxService` (server): new message every 40–120s, max 4 pending, unanswered messages expire after 45s
-- [ ] `src/shared/CreatorPool.lua`: generated creator names + follower counts. Buckets: Small 1K–50K (T1+), Mid 50K–1M (T2+), Big 1M+ (T3+)
-- [ ] CreatorOffer fields: creatorName, creatorFollowers, skuId, askType (FreeStock units | CashFee | None), isScam (server only), tells
-- [ ] Wholesale payouts and creator results pay straight to cash via `PayoutService.Award` (money pop), not pending
-- [ ] Scam rate at generation: Small 12.5%, Mid 10%, Big 10%. Scams always resolve as a dud with the follower loss (Big: bad outcome)
-- [ ] Accept pays the ask (stock or cash) up front, then resolves after 20–60s:
-  - [ ] Small: 60% modest (+2–5% of creator followers), 15% viral (+15–25%), 25% dud (0; scam: −5% your followers)
-  - [ ] Mid: 70% modest, 10% viral, 20% dud (0; scam: −8%)
-  - [ ] Big: 75% good, 5% viral, 20% bad (−15% followers + SKU `badRepUntil = now + 300`, halving its sell rate)
-- [ ] Scams carry 1–2 tells (asks cash upfront, round follower numbers, "guaranteed results", no product mentioned); non-scams never use those phrases
-- [ ] WholesaleDeal (T3+): buyerName, skuId, units, pricePerUnit (1.3–2.0x sellPrice), deadlineAt
-- [ ] Accept reserves stock (`inventory[skuId].reserved`, not sellable); new deliveries keep topping up the reservation until the deadline. At deadline: reserved ≥ units → payout + followers +3%; otherwise release the stock, followers −6%
-- [ ] Persistence: accepted creator deals and accepted wholesale deals are saved and resolve on return (like restocks); deadlines that passed while offline resolve on load. Unanswered inbox messages are not saved
-- [ ] Rebirth keeps 25% of followers (min 100): "you sold the brand, the audience goes with it; you keep your founder following"
-- [ ] Remotes: `InboxUpdated` (S→C), `InboxRespond(messageId, accepted)` (C→S)
-- [ ] PhoneUI bottom-right: buzz + slide-in on new message; newest-first list; card = sender, follower count, offer, tells as normal text (no scam label), Accept / Ignore
-- [ ] Outcomes post back as follow-up messages ("@creator posted your Hoodie — +2,400 followers" / "@creator called it a scam — −900 followers")
-- [ ] Dashboard shows followers with NumberFormat suffixes
+- [x] `data.followers` (start 100, min 1) → sell rate × `1 + log10(followers/100) × 0.3`, clamped 0.5–4.0 (`Economy.FollowerMultiplier`)
+- [x] `InboxService`: first message 20s after joining, then every 40–120s; max 4 pending; unanswered expire after 45s (not saved); Server Racks: +1 max and −15% interval each
+- [x] `shared/CreatorPool.lua`: generated handles, follower counts (Small 1K–50K T1+, Mid 50K–1M T2+, Big 1M+ T3+), buyer names, message wording
+- [x] CreatorOffer: ask FreeStock / CashFee / None, paid on accept (fees respect the restock reserve); resolves 20–60s later with the approved odds; scams 12.5% / 10% / 10% always dud (−5% / −8% / −15%); Big bad also halves that SKU's sell rate for 5 min (`data.badRep`)
+- [x] Scam tells (cash upfront, round follower count, "guaranteed results", no product) only in scam messages; `isScam` never sent to the client
+- [x] WholesaleDeal (Warehouse+): units 0.6–1.5× restock size at 1.3–2.0× price, 90–180s deadline; accepting moves stock into `inventory.reserved`; deliveries keep filling it; success pays straight to cash (`PayoutService.Award`, money pop) +3% followers; failure returns stock, −6% followers; can't discontinue a product with a deal
+- [x] Accepted deals saved in `data.deals` and resolved after rejoining; rebirth clears deals and bad reputation
+- [x] Remotes `InboxUpdated` (feed) / `InboxRespond(id, accepted)`
+- [x] PhoneUI bottom-right: badge, buzz + slide-in on new offers, newest first, Accept / Ignore, time left, green/red outcome notes
+- [x] Followers shown on the Stats card; Products panel shows reserved units
+- [ ] Verify in Studio
 
 ## Phase 3 — Monetization
 ### Credits (second currency)

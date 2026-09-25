@@ -38,6 +38,13 @@ return {
 
 	staff = { Packer = 0, Marketer = 0, Buyer = 0, Manager = 0 },
 
+	-- Accepted Phone deals (resolve on return, like restocks)
+	deals = {
+		creator = {}, -- { id, handle, followers, size, skuId, isScam, resolveAt }
+		wholesale = {}, -- { id, buyer, skuId, units, pricePerUnit, deadlineAt }
+	},
+	badRep = {}, -- [skuId] = os.time until which the SKU sells at half rate
+
 	-- Random event state (CustomerService); "" / 0 / false = inactive
 	events = { nextEventAt = 0, bulkOrderSku = "", viralUntil = 0, supplierDelay = false },
 

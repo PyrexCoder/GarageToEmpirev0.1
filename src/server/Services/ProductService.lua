@@ -46,6 +46,7 @@ function ProductService.Discontinue(player, skuId)
 	if not data.ownedSKUs[skuId] or not inv then return false, "not_owned" end
 	if countOwned(data) <= 1 then return false, "last_product" end
 	if inv.incoming > 0 then return false, "delivery_pending" end
+	if (inv.reserved or 0) > 0 then return false, "deal_pending" end
 
 	local clearance = inv.stock * sku.sellPrice * Constants.CLEARANCE_RATE * Economy.RevenueMultiplier(data)
 	data.pendingBalance += clearance

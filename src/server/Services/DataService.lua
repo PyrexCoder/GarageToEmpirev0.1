@@ -13,10 +13,10 @@ local SHUTDOWN_TIMEOUT = 25
 -- schema's defaults instead of being merged key-by-key.
 local DYNAMIC_KEYS = {
 	inventory = true, ownedSKUs = true, deliveries = true, launchedSKUs = true,
-	tiles = true, placed = true, storage = true, unlockedDecor = true,
+	tiles = true, placed = true, storage = true, unlockedDecor = true, deals = true, badRep = true,
 }
 -- Defaults applied to every saved inventory entry so new per-SKU fields reach old saves.
-local INVENTORY_ENTRY_DEFAULTS = { stock = 0, incoming = 0, adSpendLevel = 0, sellCarry = 0 }
+local INVENTORY_ENTRY_DEFAULTS = { stock = 0, incoming = 0, adSpendLevel = 0, sellCarry = 0, reserved = 0 }
 
 local store
 do

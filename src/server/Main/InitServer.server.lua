@@ -10,7 +10,8 @@ Remotes.Name = "Remotes"
 Remotes.Parent = ReplicatedStorage
 for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRebirth", "DataUpdated", "LeaderboardUpdated", "ActionResult", "RequestSync", "PayoutReceived", "ShipNow", "DiscontinueProduct",
 	"BuyTile", "UpgradeTile", "SellTileUpgrade", "PlaceItem", "MoveItem", "SellItem", "MoveFacility", "SetPaint", "SetBrandName",
-	"HireStaff", "FireStaff", "OrderPlaced", "EventFired" }) do
+	"HireStaff", "FireStaff", "OrderPlaced", "EventFired",
+	"InboxUpdated", "InboxRespond" }) do
 	if not Remotes:FindFirstChild(name) then
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
@@ -34,6 +35,7 @@ local PayoutService = require(Services.PayoutService)
 local BuildService = require(Services.BuildService)
 local StaffService = require(Services.StaffService)
 local CustomerService = require(Services.CustomerService)
+local InboxService = require(Services.InboxService)
 
 DataService.StartAutosave()
 GamepassService.Start()
@@ -148,10 +150,16 @@ Remotes.FireStaff.OnServerEvent:Connect(function(player, role)
 	reply(player, "FireStaff", StaffService.Fire(player, role))
 end)
 
+Remotes.InboxRespond.OnServerEvent:Connect(function(player, id, accepted)
+	if type(id) ~= "number" or type(accepted) ~= "boolean" then return end
+	reply(player, "InboxRespond", InboxService.Respond(player, id, accepted))
+end)
+
 -- Client UI asks for a snapshot once it's listening (the join-time Sync can arrive before that)
 Remotes.RequestSync.OnServerEvent:Connect(function(player)
 	DataService.Sync(player)
 	LeaderboardService.SendTo(player)
+	InboxService.SendTo(player)
 end)
 
 -- 5. Tick loop
@@ -164,6 +172,7 @@ RunService.Heartbeat:Connect(function(dt)
 	for _, player in ipairs(Players:GetPlayers()) do
 		if DataService.Get(player) then
 			InventoryService.Tick(player)
+			InboxService.Tick(player) -- fills wholesale reservations from new stock before sales
 			AdSpendService.Tick(player, tick)
 			CustomerService.OnSales(player, ProductService.Tick(player, tick))
 			InventoryService.AutoRestockTick(player)

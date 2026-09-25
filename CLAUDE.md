@@ -15,7 +15,7 @@ Roblox business tycoon. Player starts in a garage, launches products (SKUs), set
 
 ## Layout
 ```
-src/shared   -> ReplicatedStorage/Shared   (Constants, ProductCatalog, PlayerDataSchema, Economy, Grid, BuildRules, StationCatalog, DecorCatalog, StaffCatalog, NumberFormat)
+src/shared   -> ReplicatedStorage/Shared   (Constants, ProductCatalog, PlayerDataSchema, Economy, Grid, BuildRules, StationCatalog, DecorCatalog, StaffCatalog, NumberFormat, CreatorPool)
 (Studio)     -> ReplicatedStorage/Vehicles (DeliveryVan model, client-visible)
 (Studio)     -> ServerStorage/PlayerFacilityModels (Garage, Storage Unit, Warehouse, HQ — need BuildArea + Dock)
 (Studio)     -> ServerStorage/StationModels (optional real models per station/decor id)
@@ -34,7 +34,7 @@ Remotes live in `ReplicatedStorage/Remotes` and are created by `InitServer` at b
 Moving also needs Facility Rating ≥ 80%. Product slots come from Shelves, not the tier.
 
 ## Tick loop
-Every `SELL_TICK_SECONDS` (5s) per player, in this order: `InventoryService.Tick` (deliver arrived restocks) → `AdSpendService.Tick` (ads + staff wages) → `ProductService.Tick` (returns sales → `CustomerService.OnSales`) → `InventoryService.AutoRestockTick` (gamepass, Buyer) → `BuildService.Tick` (Ring Light followers) → `CustomerService.Tick` (random events) → `DataService.Sync`.
+Every `SELL_TICK_SECONDS` (5s) per player, in this order: `InventoryService.Tick` (deliver arrived restocks) → `InboxService.Tick` (fill wholesale reservations, resolve deals, expire/generate messages) → `AdSpendService.Tick` (ads + staff wages) → `ProductService.Tick` (returns sales → `CustomerService.OnSales`) → `InventoryService.AutoRestockTick` (gamepass, Buyer) → `BuildService.Tick` (Ring Light followers) → `CustomerService.Tick` (random events) → `DataService.Sync`.
 
 Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not `task.delay`), so they survive leaving. `InventoryService.Reconcile` runs once after load.
 
@@ -79,7 +79,7 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 - **World drawing** (`FacilityService`): placeholder building if a tier model is missing or lacks BuildArea/Dock; tiles and items are drawn server-side; item models from `ServerStorage/StationModels/<itemId>` or a placeholder block (attribute `ItemUid` on each).
 - **Client:** `BuildController` (Build button; Stations/Decor/Floor/Style tabs; ghost preview; Move/Sell popup; Q/right-click/Esc cancel; own plot only). Dashboard shows Facility Rating, next-tier requirements and the Move button.
 
-## Phase 2.5 design (not built yet — see TASKS.md)
+## Phase 2.5 (built — see TASKS.md for test steps)
 **Numbers (built).** `shared/NumberFormat.lua`: 3 significant digits + K, M, B, T, Qa, Qi, then aa, ab … az, ba …, no cap. All client money text goes through it. Cash is a plain number; never save NaN/inf.
 
 **Customers (built).** `CustomerService` (server) receives sales from `ProductService.Tick` and fires `OrderPlaced(skuId, units, revenue)` (Server→Client), batched to one message per SKU per tick. Client queues "New order · [name] · +$X" toasts and shows them one at a time (queue max 5, oldest dropped) and, if the facility model has an `EntryPoint` Attachment, a client-only NPC that walks in and despawns.
@@ -100,7 +100,7 @@ Event state is kept in `data.events` so `Economy.lua` and the UI can read it.
 | Buyer | $20,000 | $10/s | Auto-restock empty products | 1 | Tier 3 |
 | Manager | $150,000 | $25/s | +25% all revenue | 1 | Tier 4 |
 
-**Phone (followers, creator offers, wholesale).** `data.followers` starts at 100 (min 1). Sell-rate multiplier `1 + log10(followers/100) * 0.3`, clamped 0.5–4.0, computed in `Economy.lua`. `InboxService` (server) posts a message every 40–120s (max 4 pending, expires after 45s unanswered). Remotes: `InboxUpdated` (S→C), `InboxRespond(messageId, accepted)` (C→S).
+**Phone (built).** `InboxService` + `shared/CreatorPool.lua` + `PhoneUI`. Accepted deals in `data.deals = { creator, wholesale }`; `data.badRep[skuId]`; wholesale stock is held in `inventory[skuId].reserved` (moved out of `stock`, so it can't sell). `InboxService.Tick` runs right after `InventoryService.Tick` so deliveries fill reservations before sales. All tuning in `Constants` (INBOX_*, CREATOR_*, WHOLESALE_*). `data.followers` starts at 100 (min 1). Sell-rate multiplier `1 + log10(followers/100) * 0.3`, clamped 0.5–4.0, computed in `Economy.lua`. `InboxService` (server) posts a message every 40–120s (max 4 pending, expires after 45s unanswered). Remotes: `InboxUpdated` (S→C), `InboxRespond(messageId, accepted)` (C→S).
 - *CreatorOffer* (creators from `shared/CreatorPool.lua`; Small 1K–50K T1+, Mid 50K–1M T2+, Big 1M+ T3+): ask = FreeStock units, CashFee or None, paid on accept. Resolves 20–60s later:
 
 | Size | Modest/Good | Viral | Dud/Bad |
@@ -123,7 +123,7 @@ Gamepasses: DoubleCash, AutoRestock, PremiumAdReach, VIPHQSkin. Dev products: In
 ## Style
 Clean, bright, modern startup/e-commerce dashboard. Not cartoonish.
 - All panels use `src/client/UI/Theme.lua` (colours, fonts, `Card`, `Label`, `Button`, `Bar`, `Stack`/`Row`). Don't hard-code colours or fonts in panels.
-- Screen layout: left column = Stats card (cash, pending + payout bar, Ship Now, income, followers) and Facility card (tier, rating, move requirements, Move, Sell the Brand). Right = Products panel. Bottom centre = Build button/panel. Bottom left = "Top Brands" button (opens a centred panel above everything). Top centre = toasts. Studio DEV tools collapsed next to the Products panel.
+- Screen layout: left column = Stats card (cash, pending + payout bar, Ship Now, income, followers) and Facility card (tier, rating, move requirements, Move, Sell the Brand). Right = Products panel. Bottom centre = Build button/panel. Bottom left = "Top Brands" button (opens a centred panel above everything). Bottom centre = Build + Staff buttons (one panel open at a time via `Panels.lua`). Bottom right = Phone button (panel slides up). Order cards appear under the top toast. Top centre = toasts. Studio DEV tools collapsed next to the Products panel.
 
 ## Workflow
 Work through TASKS.md phase by phase. Do not skip Phase 0 (boot + data) — everything depends on it. After each phase: `rojo build -o build.rbxl` must succeed and Studio must boot with no output errors.

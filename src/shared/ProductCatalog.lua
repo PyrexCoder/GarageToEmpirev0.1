@@ -41,7 +41,8 @@ local catalog = {
 	},
 }
 
-for _, sku in pairs(catalog) do
+for skuId, sku in pairs(catalog) do
+	sku.id = skuId
 	sku.restockCost = math.floor(Constants.RESTOCK_COST_SHARE * sku.restockUnits * sku.sellPrice)
 end
 

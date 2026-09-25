@@ -35,6 +35,10 @@ local ERROR_TEXT = {
 	threshold_not_met = "Not enough lifetime revenue to sell the brand yet",
 	last_product = "You can't discontinue your last product",
 	delivery_pending = "Wait for your delivery to arrive before discontinuing",
+	deal_pending = "Finish the wholesale deal for this product first",
+	offer_gone = "That offer has expired",
+	not_enough_stock = "Not enough stock for that",
+	deal_exists = "You already have a wholesale deal for that product",
 }
 
 local gui = Instance.new("ScreenGui")

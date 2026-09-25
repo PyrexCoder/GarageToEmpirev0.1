@@ -58,6 +58,38 @@ return {
 	SUPPLIER_DELAY_MULTIPLIER = 2,
 
 	STARTING_FOLLOWERS = 100,
+	-- Followers → sell rate: 1 + log10(followers / 100) × FOLLOWER_SELL_SCALE, clamped
+	FOLLOWER_SELL_SCALE = 0.3,
+	FOLLOWER_MULT_MIN = 0.5,
+	FOLLOWER_MULT_MAX = 4.0,
+
+	-- Phone inbox
+	INBOX_INTERVAL_MIN = 40,
+	INBOX_INTERVAL_MAX = 120,
+	INBOX_MAX_PENDING = 4,
+	INBOX_EXPIRY_SECONDS = 45,
+	INBOX_FIRST_MESSAGE_SECONDS = 20, -- after joining
+	SERVER_RACK_INTERVAL_REDUCTION = 0.15, -- per Server Rack (also +1 max pending each)
+
+	-- Creator offers
+	CREATOR_RESOLVE_MIN = 20,
+	CREATOR_RESOLVE_MAX = 60,
+	CREATOR_SCAM_RATE = { Small = 0.125, Mid = 0.10, Big = 0.10 },
+	-- Chance of a good/modest and a viral result; the rest is dud (Small/Mid) or bad (Big)
+	CREATOR_OUTCOMES = { Small = { good = 0.60, viral = 0.15 }, Mid = { good = 0.70, viral = 0.10 }, Big = { good = 0.75, viral = 0.05 } },
+	CREATOR_GAIN = { good = { 0.02, 0.05 }, viral = { 0.15, 0.25 } }, -- share of the creator's followers
+	CREATOR_LOSS = { Small = 0.05, Mid = 0.08, Big = 0.15 }, -- share of yours (scams; Big bad always)
+	BAD_REP_SECONDS = 300, -- Big bad outcome: that product sells at half rate
+	CREATOR_FEE = { Small = { 150, 400 }, Mid = { 1500, 5000 }, Big = { 20000, 60000 } },
+	CREATOR_STOCK_ASK = { Small = { 3, 8 }, Mid = { 8, 15 }, Big = { 15, 30 } },
+
+	-- Wholesale deals (Warehouse and up)
+	WHOLESALE_TIER = 3,
+	WHOLESALE_PRICE = { 1.3, 2.0 }, -- × sellPrice per unit
+	WHOLESALE_UNITS = { 0.6, 1.5 }, -- × restockUnits
+	WHOLESALE_DEADLINE = { 90, 180 }, -- seconds after accepting
+	WHOLESALE_SUCCESS_FOLLOWERS = 0.03,
+	WHOLESALE_FAIL_FOLLOWERS = 0.06,
 	REBIRTH_FOLLOWER_KEEP = 0.25, -- share of followers kept on rebirth (min STARTING_FOLLOWERS)
 
 	-- Customization

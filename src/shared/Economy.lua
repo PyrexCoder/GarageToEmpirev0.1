@@ -235,8 +235,19 @@ function Economy.SellRate(sku, adLevel, data)
 	if data then
 		local marketers = (data.staff and data.staff.Marketer) or 0
 		rate *= Economy.Layout(data).sellMultiplier * (1 + marketers * Constants.MARKETER_SELL_BONUS)
+		rate *= Economy.FollowerMultiplier(data)
+		if data.badRep and (data.badRep[sku.id] or 0) > os.time() then
+			rate *= 0.5 -- a Big creator called this product out
+		end
 	end
 	return rate
+end
+
+-- Followers → sell-rate multiplier: 1 + log10(followers/100) × 0.3, clamped 0.5–4.0
+function Economy.FollowerMultiplier(data)
+	local followers = math.max(1, data.followers or Constants.STARTING_FOLLOWERS)
+	local mult = 1 + math.log10(followers / 100) * Constants.FOLLOWER_SELL_SCALE
+	return math.clamp(mult, Constants.FOLLOWER_MULT_MIN, Constants.FOLLOWER_MULT_MAX)
 end
 
 -- Ad level actually applied: the player's level, +1 while the AdBoost dev product

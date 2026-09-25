@@ -330,6 +330,9 @@ local function render(data)
 			row.Stock.Text = if inv.stock > 0
 				then ("Stock: %d  ·  Earning %s"):format(inv.stock, Format.Rate(earning))
 				else "Out of stock  ·  Earning $0/s"
+			if (inv.reserved or 0) > 0 then
+				row.Stock.Text ..= ("  ·  %d reserved"):format(inv.reserved) -- held for a wholesale deal
+			end
 			row.Stock.TextColor3 = if inv.stock == 0 then COLORS.Warning else COLORS.Text
 			row.Ad.Text = if inv.adSpendLevel == 0
 				then "Ads off"
