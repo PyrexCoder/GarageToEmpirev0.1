@@ -14,6 +14,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local StationCatalog = require(ReplicatedStorage.Shared.StationCatalog)
+local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
 local DecorCatalog = require(ReplicatedStorage.Shared.DecorCatalog)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local ClientState = require(script.Parent.ClientState)
@@ -38,7 +39,9 @@ local COLORS = {
 -- Catalogs in display order (cheapest first)
 local function sortedIds(catalog)
 	local ids = {}
-	for id in pairs(catalog) do table.insert(ids, id) end
+	for id, def in pairs(catalog) do
+		if not def.hidden then table.insert(ids, id) end
+	end
 	table.sort(ids, function(a, b)
 		local da, db = catalog[a], catalog[b]
 		if da.tierUnlock ~= db.tierUnlock then return da.tierUnlock < db.tierUnlock end
@@ -121,8 +124,8 @@ local function textButton(parent, text, size, color)
 end
 
 local toggle = textButton(gui, "Build", UDim2.new(0, 120, 0, 40))
-toggle.AnchorPoint = Vector2.new(1, 1)
-toggle.Position = UDim2.new(0.5, -6, 1, -16)
+toggle.AnchorPoint = Vector2.new(0.5, 1)
+toggle.Position = UDim2.new(0.5, 0, 1, -16)
 toggle.TextSize = 16
 
 local panel = Instance.new("Frame")
@@ -525,6 +528,11 @@ local function openPopup(entry, screenPos)
 	local def = BuildRules.Item(entry.itemId)
 	popupUid = entry.uid
 	popupTitle.Text = def and def.name or entry.itemId
+	if entry.itemId == "Shelf" and entry.assignedSku and entry.assignedSku ~= "" then
+		local sku = ProductCatalog[entry.assignedSku]
+		popupTitle.Text ..= " · " .. (sku and sku.name or entry.assignedSku)
+	end
+	sellBtn.Visible = not (def and def.locked)
 	sellBtn.Text = ("Sell for %s"):format(Format.Money(math.floor((entry.paid or 0) * Constants.SELL_REFUND)))
 	popup.Position = UDim2.new(0, screenPos.X + 12, 0, screenPos.Y - 20)
 	popup.Visible = true

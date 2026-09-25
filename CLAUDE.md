@@ -17,7 +17,8 @@ Roblox business tycoon. Player starts in a garage, launches products (SKUs), set
 ```
 src/shared   -> ReplicatedStorage/Shared   (Constants, ProductCatalog, PlayerDataSchema, Economy, Grid, BuildRules, StationCatalog, DecorCatalog, StaffCatalog, NumberFormat, CreatorPool)
 (Studio)     -> ReplicatedStorage/Vehicles (DeliveryVan model, client-visible)
-(Studio)     -> ReplicatedStorage/Customers (optional customer models; one is picked at random, pivot at the feet)
+(Studio)     -> ReplicatedStorage/Customers (optional customer models; walk-ins disabled for now)
+(Studio)     -> ReplicatedStorage/ProductModels (optional per-SKU models named by skuId; shown on Shelves)
 (Studio)     -> ServerStorage/PlayerFacilityModels (Garage, Storage Unit, Warehouse, HQ — need BuildArea + Dock)
 (Studio)     -> ServerStorage/StationModels (optional real models per station/decor id)
 src/server   -> ServerScriptService        (Main/InitServer, Services/*)
@@ -35,18 +36,18 @@ Remotes live in `ReplicatedStorage/Remotes` and are created by `InitServer` at b
 Moving also needs Facility Rating ≥ 80%. Product slots come from Shelves, not the tier.
 
 ## Tick loop
-Every `SELL_TICK_SECONDS` (5s) per player, in this order: `InventoryService.Tick` (deliver arrived restocks) → `InboxService.Tick` (fill wholesale reservations, resolve deals, expire/generate messages) → `AdSpendService.Tick` (ads + staff wages) → `ProductService.Tick` (returns sales → `CustomerService.OnSales`) → `InventoryService.AutoRestockTick` (gamepass, Buyer) → `BuildService.Tick` (Ring Light followers) → `CustomerService.Tick` (random events) → `DataService.Sync`.
+Every `SELL_TICK_SECONDS` (5s) per player, in this order: `InventoryService.Tick` (deliver arrived restocks) → `InboxService.Tick` (fill wholesale reservations, resolve deals, expire/generate messages) → `AdSpendService.Tick` (ads + staff wages) → `OrderService.Tick` (expire orders, generate this tick's orders, Customer Service auto-accept) → `InventoryService.AutoRestockTick` (gamepass, Buyer) → `BuildService.Tick` (Ring Light followers) → `CustomerService.Tick` (random events) → `DataService.Sync`.
 
 Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not `task.delay`), so they survive leaving. `InventoryService.Reconcile` runs once after load.
 
 ## Economy rules
 - All rate math (sell rate, revenue/sec, ad cost, multipliers) lives in `src/shared/Economy.lua`. Server uses it for payouts, client for display, so shown $/sec always matches.
 - Ads are only charged while a SKU has stock.
-- **Payouts:** sales never add to cash directly. `ProductService.Tick` adds revenue to `data.pendingBalance` (and `stats.totalRevenue` at sale time). `PayoutService` pays pending into cash at `data.nextPayoutAt` (cycle by tier 30/25/20/15s, −2s per Packer, min 10s — `Economy.PayoutCycleSeconds`) and fires `PayoutReceived(amount, source)`. `ShipNow` pays now at 90%. Both fields persist; overdue payouts pay on load. Ad spend (and later wages) come out of pending first, then cash.
+- **Payouts:** sales never add to cash directly. Accepting an order (`OrderService.Accept`) adds its total to `data.pendingBalance` (and `stats.totalRevenue` at that moment). `PayoutService` pays pending into cash at `data.nextPayoutAt` (cycle by tier 30/25/20/15s, −2s per Packer, min 10s — `Economy.PayoutCycleSeconds`) and fires `PayoutReceived(amount, source)`. `ShipNow` pays now at 90%. Both fields persist; overdue payouts pay on load. Ad spend (and later wages) come out of pending first, then cash.
 - Anything else that gives cash (wholesale payouts, creator results) goes straight to cash via `PayoutService.Award` so the client shows the money pop. The pop shows only for `PayoutReceived`.
 - **Shipping visuals** (`ShippingController`, client only): a parcel pile on the facility's `Dock` part sized from `pendingBalance` (log scale, max 40 boxes); a delivery van (`ReplicatedStorage/Vehicles/DeliveryVan`, or a built-in placeholder) drives from `VanSpawn` to `VanDock` 3s before a payout. On a payout or Ship Now the parcels fly into the van (~1s), the van drives off, then `ShippingSignals.CashArrived` fires and the dashboard counts cash up (it holds the old number until then). Other `PayoutReceived` sources count up immediately. Plots get an `OwnerUserId` attribute so the client can find its own.
 - **Walk-in customers are disabled** (`CUSTOMERS_ENABLED = false` in `OrdersController`; `ReplicatedStorage/Customers` support kept) — sales are online. Reserved for the Tier 4 Flagship Store idea.
-- New players and rebirths start with `Constants.STARTER_SKUS` (Basic Tee only), ads off, and the starter kit (1 Shelf = 1 product slot). A second Shelf ($800) opens a second product.
+- New players and rebirths start with `Constants.STARTER_SKUS` (Basic Tee only), ads off, and the starter kit (Packing Table, Shelf set to Basic Tee, Ops Computer). A second Shelf ($800) opens a second product.
 - **Restocks** cost `RESTOCK_COST_SHARE` (40%) × restockUnits × sellPrice, derived in `ProductCatalog.lua`.
 - **Restock reserve:** investments (tiles, stations, decor, launching products, moving) can't take cash below the cheapest restock of an owned product (`Economy.CanInvest` / `RestockReserve` / `SpendableCash`; error `restock_reserve`). Restocks, ads and wages ignore it. The Stats card shows "Spendable $X · $Y kept for restocks".
 - **Emergency restock (backstop):** if ads drain cash anyway and every product is out of stock, nothing is on the way, pending < $1 and cash < the cheapest restock, that restock is free (`Economy.EmergencyRestockSku`).
@@ -54,7 +55,7 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 - **Revenue stats:** `stats.totalRevenue` = this run (tier move, rebirth gate; reset on rebirth). `stats.lifetimeRevenue` = all runs, never reset (leaderboard). Both increase at sale time.
 - **Facilities:** `FacilityService` generates 6 placeholder plots (100×100) if `Workspace/Plots` is empty and a placeholder building if a tier model is missing (or lacks BuildArea/Dock). Models go on the plot's top surface (pivot at base centre, front = plot LookVector). Players spawn at their plot.
 - **Rebirth:** $1M this run → "Sell the Brand" button in the Facility card opens a confirm modal (what you keep/lose, new multiplier, followers kept). Cash resets to `STARTING_CASH` and pending to 0; resets products to starters, tier 1, deliveries, launchedSKUs, and the grid to the starter kit; followers keep 25% (min 100); multiplier `1 + rebirths × 0.5`.
-- Studio-only dev tools: `DevService` + `DevPanel` (AddCash, NextTier = free move, BuyAllTiles, RebirthReady, DeliverNow, ResetSave), gated by `RunService:IsStudio()`.
+- Studio-only dev tools: `DevService` + `DevPanel` (AddCash, NextTier = free move, BuyAllTiles, RebirthReady, DeliverNow, MessageNow, EventNow, Rush/Bundle/Return order, ResetSave), gated by `RunService:IsStudio()`.
 
 ## Build grid (Phase 2)
 - Facility models (per tier) contain a `BuildArea` part (columns × 4 by rows × 4 studs, `Constants.GRID_SIZES`) and a `Dock` part centred on its front edge. Cells are 4 studs; keys are `"x,z"` (x = column, z = row, z = 0 at the Dock). Shared grid maths: `shared/Grid.lua`.
@@ -64,7 +65,8 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 
 | Station | Size | Unlock | Cost | Effect |
 |---|---|---|---|---|
-| Shelf | 1×2 | T1 | $800, ×1.9 each | +1 product slot; +5% sell rate if linked to a Packing Table |
+| Shelf | 1×2 | T1 | $800, ×1.9 each | Holds one product (20/45/100 space by level); +5% sell rate if linked to a Packing Table |
+| OpsComputer | 2×2 | T1 | free, max 1 | Manage Business (OpsUI); always placed, can't be sold or stored |
 | PackingTable | 2×2 | T1 | $300, ×1.5 each | −1s payout cycle (+10% at the Dock) |
 | Desk | 2×2 | T1 | $1,000 | +1 staff seat |
 | RingLight | 1×1 | T1 | $500 | followers/min: T1 5, T2 20, T3 80, T4 300 |
@@ -73,7 +75,7 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 
 - Each station's effect gets +2% per level of the **lowest** tile under it. All layout effects are computed in `Economy.Layout(data)` (cached per `data.layoutVersion`, which must be bumped on every tile/placement change).
 - **Placement:** `data.placed = { { uid, itemId, cell, rotation, paid } }`, `data.storage = { { uid, itemId, paid } }`. `PlaceItem` uses a stored one first (free), else buys. `MoveItem`, `SellItem` (refund 50% of `paid`). Rules in `shared/BuildRules.lua` (bought cells, bounds, no overlap, tier, premium) — used by the server and the client ghost.
-- **Product slots = placed Shelves** (only limits launching; owned products keep selling). **Staff cap = Desks.**
+- **Product slots = Shelves** (each holds one product; see Physical stock). **Staff cap = Desks.**
 - **Starter kit:** new players, pre-grid saves and every rebirth get a free Packing Table at the Dock and a free Shelf beside it.
 - **Tier move:** replaces auto tier-up. Requires this run's revenue ≥ threshold, Facility Rating ≥ 80%, cash ≥ `MOVE_COST` ($2K / $20K / $200K). Moving puts all stations and decor in storage and starts the new facility at 40% concrete. Paint and brand name carry over.
 - **Customization (cosmetic):** `shared/DecorCatalog.lua` items (`cosmetic = true`, some `premium`) use the same Place/Move/Sell. `SetPaint(target, colorIndex)` (walls = parts named "Wall…" or with attribute `Paint = "walls"`, floor = tile colour). `SetBrandName` (≤20 chars, TextService-filtered, rejected on failure) shows on the facility `Sign` part and the van's `Sign` part. Premium decor via `PremiumDecor` gamepass or `DEVPRODUCT_PREMIUM_DECOR`.
@@ -84,17 +86,17 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 ## Phase 2.5 (built — see TASKS.md for test steps)
 **Numbers (built).** `shared/NumberFormat.lua`: 3 significant digits + K, M, B, T, Qa, Qi, then aa, ab … az, ba …, no cap. All client money text goes through it. Cash is a plain number; never save NaN/inf.
 
-**Customers (built).** `CustomerService` (server) receives sales from `ProductService.Tick` and fires `OrderPlaced(skuId, units, revenue)` (Server→Client), batched to one message per SKU per tick. Client queues "New order · [name] · +$X" toasts and shows them one at a time (queue max 5, oldest dropped). Visual feedback is the Dock parcel pile (walk-ins disabled).
+**Order feedback (built).** `OrderService.Accept` fires `OrderPlaced(skuId, units, revenue)` (Server→Client) for each accepted order. Client queues "Order packed · [name] · +$X" toasts and shows them one at a time (queue max 5, oldest dropped). Visual feedback is the Dock parcel pile (walk-ins disabled).
 
 **Random events (built)** (per player, every 60–180s, announced with `EventFired(eventId, payload)`; `data.events = { nextEventAt, bulkOrderSku, viralUntil, supplierDelay }`):
 | Event | Effect |
 |---|---|
-| BulkOrder | One random in-stock SKU sells 10x on the next tick, once (capped by stock) |
+| BulkOrder | One random in-stock SKU's next order is a big Normal order, 10× units (capped by stock), gold border |
 | Viral | +1 free ad level on all SKUs for 30s (no ad cost) |
 | SupplierDelay | Next restock's supply delay ×2 |
 Event state is kept in `data.events` so `Economy.lua` and the UI can read it.
 
-**Staff (built).** `data.staff = { [role] = count }`; `shared/StaffCatalog.lua`. `HireStaff(role)` → `StaffService.Hire` (tier, max, free Desk seat, `CanInvest`); `FireStaff(role)` removes one, no refund. Wages (`wagePerTick`) are charged in `AdSpendService.Tick` from pending first. Staff resets on rebirth. Effects in `Economy`: `SellRate` (Marketer), `RevenueMultiplier` (Manager), `PayoutCycleSeconds` (Packer), `SupplyDelayMultiplier` (Packer); Buyer auto-restock in `InventoryService.AutoRestockTick`, separate from the AutoRestock gamepass.
+**Staff (built).** CustomerService: see Order queue. `data.staff = { [role] = count }`; `shared/StaffCatalog.lua`. `HireStaff(role)` → `StaffService.Hire` (tier, max, free Desk seat, `CanInvest`); `FireStaff(role)` removes one, no refund. Wages (`wagePerTick`) are charged in `AdSpendService.Tick` from pending first. Staff resets on rebirth. Effects in `Economy`: `SellRate` (Marketer), `RevenueMultiplier` (Manager), `PayoutCycleSeconds` (Packer), `SupplyDelayMultiplier` (Packer); Buyer auto-restock in `InventoryService.AutoRestockTick`, separate from the AutoRestock gamepass.
 | Role | Hire | Wage | Effect | Max | Unlock |
 |---|---|---|---|---|---|
 | Packer | $1,000 | $0.50/s | −20% supply delay and −2s payout cycle each | 3 | Tier 1 |
@@ -117,10 +119,27 @@ Event state is kept in `data.events` so `Economy.lua` and the UI can read it.
 - *Rebirth:* keep 25% of followers (min 100) — you sold the brand and its audience, you keep your founder following. The rebirth confirm modal shows "You keep X followers."
 - *PhoneUI* (bottom-right): buzz + slide-in, newest first, cards with sender, followers, offer, Accept/Ignore. Outcomes arrive as follow-up messages. Dashboard shows followers via NumberFormat.
 
-## Phase 2.5 additions (designed, awaiting confirmation — not built)
-**Order queue** (replaces instant sales): `ProductService.Tick` generates orders at the sell rate into `data.orderQueue = { { id, skuId, units, total, type, expiresAt } }` (max 10; excess lost). Normal orders expire after 60s. `AcceptOrder(id)` checks and deducts stock, adds `total` to pending and parcels to the Dock pile; `DeclineOrder(id)`. Special types (~10%, rising with tier): **Rush** (+50%, must ship on the next van or −2% followers), **Bundle** (2 SKUs, needs both, +25%, T2+), **Return** (accept = refund 50% of a past order's value; decline = −1% followers; T2+). New staff role **CustomerService** (Desk, max 2, T1) auto-accepts Normal orders when stock exists; never Rush/Bundle/Return.
-**Phone tabs:** Orders | Inbox, badge on each; Orders shows countdown bars.
-**OpsComputer** station (2×2, free in the starter kit, max 1): ProximityPrompt "Manage Business" opens full-screen OpsUI — Staff, Ads, Inventory, Products, Analytics (revenue/min over 10 min, top 3 SKUs, orders missed). Hire/fire, ad levels, restock and launching move there; the HUD keeps cash, pending/next payout, followers, rating bar, Phone and Build.
+## Phase 2.5 — orders, Ops Computer, physical stock (built)
+**Order queue** (`OrderService`, replaces instant sales). Each tick, one order per stocked SKU holding that tick's units (sell rate + `sellCarry`) goes into `data.orderQueue = { { id, skuId, units, total, type, expiresAt, big?, skuId2?, units2?, refund? } }` (max `ORDER_QUEUE_MAX` 10; overflow counts in `analytics.ordersMissed`). Stock is only taken on accept.
+- `AcceptOrder(id)`: checks + deducts stock, total → pending, `analytics` (per-minute revenue, per-SKU revenue, `recentTotals`), fires `OrderPlaced`. `DeclineOrder(id)`.
+- Normal: expires after 60s (missed). Special roll per order `SPECIAL_ORDER_CHANCE` 8/10/12/15% by tier:
+  **Rush** +50%, `expiresAt` = the next van (`nextPayoutAt`, or the one after if it leaves within 3s); decline or expiry −2% followers (`EventFired "RushMissed"`).
+  **Bundle** (T2+, 2 stocked SKUs) second SKU ×half units, +25%, needs both in stock.
+  **Return** (T2+) accept refunds 50% of a recent order (pending first, then cash); decline or expiry −1% followers (`"ReturnIgnored"`).
+- BulkOrder event → next order for that SKU is ×10 units, Normal, `big = true` (gold border).
+- **CustomerService** staff ($2,000, $1/s, max 2, T1, Desk seat): auto-accepts up to 3 Normal orders per tick each, oldest first; never specials.
+- PhoneUI: tabs **Orders | Inbox**, badge on each (plus total on the Phone button). Order cards: type, customer name, items, total, 60s countdown bar or "Ships on next van" (Rush), Accept/Decline (Refund/Decline for Returns). Buzzes on new specials and inbox offers; opens on new inbox offers.
+
+**Ops Computer.** `StationCatalog.OpsComputer` (2×2, free, max 1, `locked` = can't sell/store, `hidden` from the Build shop). `BuildService.ensureOpsComputer` places one in every facility (starter kit, migrations, tier move — it isn't stored on move). The model's screen has ProximityPrompt `ManageBusiness` with attribute `OwnerUserId`; `OpsUI` enables only your own and opens the full-screen panel: **Staff** (hire/fire), **Ads** (levels per product), **Inventory** (stock/max bar, restock full or partial, emergency restock, Shelves list with product picker + upgrade), **Products** (launch, discontinue with confirm), **Analytics** (revenue/min last 10 min, top 3 products, orders missed, Top Brands).
+**HUD:** left Stats card (cash, pending + payout bar, Ship Now, income, followers) and Facility card (tier, rating bar, move requirements, Move, Sell the Brand); bottom centre Build; bottom right Phone; top centre toasts + order cards; Studio DEV tools top-right.
+**Top Brands board:** `LeaderboardService` builds a Part `TopBrandsBoard` (SurfaceGui front and back, top `LEADERBOARD_BOARD_ROWS` 10) at x = 60 between the plot rows, refreshed with the leaderboard.
+
+**Physical stock.** Placed Shelves carry `assignedSku` ("" = empty) and `level` (1 Wire, 2 Metal, 3 Pallet Rack). Capacity `SHELF_CAPACITY` 20/45/100 space; `UpgradeShelf(uid)` costs `SHELF_UPGRADE_COST` $500 / $4,000 (Pallet Rack T3+). Product `unitSize`: Tee 1, Phone Case 0.5, Candle 1, Hoodie 2, Sneakers 2, Fragrance 0.5, Smartwatch 0.25.
+- `Economy.MaxStock` = Σ capacity of its Shelves ÷ unitSize; `RoomFor` = max − stock − reserved − incoming; `ShelfShares` fills Shelves in uid order (for visuals).
+- `RestockRequest(skuId, units?)`: `no_room` if it doesn't fit (cost per unit = restockCost ÷ restockUnits, rounded up); `no_shelf` if the product has no Shelf. Buyer / AutoRestock / emergency restocks are capped by room.
+- `AssignShelf(uid, skuId)` only while that Shelf holds none of its product (`shelf_not_empty`); a Shelf holding stock can't be sold. Launching a product needs one of its Shelves or an empty Shelf (auto-assigned; `no_slots`). Starting stock is capped at max. Discontinue empties its Shelves. Product slots = Shelves assigned to distinct products.
+- Stored Shelves keep level and product. Old saves migrate (`BuildService.migrateShelves`).
+- Client `ShelfStockController` fills your Shelves (Board1–3, or the model's top) with `ReplicatedStorage/ProductModels/<skuId>` (scaled) or coloured boxes sized by unitSize, count proportional to fill (max 120 per shelf), and a label "Basic Tee · 12/20 · Wire". Redraws on snapshots and when Items are rebuilt.
 
 ## Monetization
 **Credits** (Phase 3): second currency. Earned from moves (5), rebirths (25), daily login; bought with Robux. Spent on instant restock delivery (scales by tier), premium decor, brand sign styles, and loan unlocks. Never buys cash, multipliers or revenue boosts.
@@ -130,7 +149,7 @@ Gamepasses: DoubleCash, AutoRestock, PremiumAdReach, VIPHQSkin. Dev products: In
 ## Style
 Clean, bright, modern startup/e-commerce dashboard. Not cartoonish.
 - All panels use `src/client/UI/Theme.lua` (colours, fonts, `Card`, `Label`, `Button`, `Bar`, `Stack`/`Row`). Don't hard-code colours or fonts in panels.
-- Screen layout: left column = Stats card (cash, pending + payout bar, Ship Now, income, followers) and Facility card (tier, rating, move requirements, Move, Sell the Brand). Right = Products panel. Bottom centre = Build button/panel. Bottom left = "Top Brands" button (opens a centred panel above everything). Bottom centre = Build + Staff buttons (one panel open at a time via `Panels.lua`). Bottom right = Phone button (panel slides up). Order cards appear under the top toast. Top centre = toasts. Studio DEV tools collapsed next to the Products panel.
+- Screen layout: left column = Stats card (cash, pending + payout bar, Ship Now, income, followers) and Facility card (tier, rating, move requirements, Move, Sell the Brand). Bottom centre = Build button/panel. Bottom right = Phone (Orders | Inbox, slides up). Top centre = toasts, order cards under them. Top right = Studio DEV tools. Everything else (staff, ads, inventory, products, analytics, Top Brands) lives in the Ops Computer's full-screen OpsUI.
 
 ## Workflow
 Work through TASKS.md phase by phase. Do not skip Phase 0 (boot + data) — everything depends on it. After each phase: `rojo build -o build.rbxl` must succeed and Studio must boot with no output errors.

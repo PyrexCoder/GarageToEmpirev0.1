@@ -16,6 +16,9 @@ local BUTTONS = {
 	{ "DeliverNow", "Deliver now" },
 	{ "MessageNow", "Message now" },
 	{ "EventNow", "Event now" },
+	{ "RushOrder", "Rush order" },
+	{ "BundleOrder", "Bundle order" },
+	{ "ReturnOrder", "Return order" },
 	{ "ResetSave", "Reset save" },
 }
 
@@ -26,7 +29,7 @@ gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local frame = Instance.new("Frame")
 frame.AnchorPoint = Vector2.new(1, 0)
-frame.Position = UDim2.new(1, -368, 0, 16)
+frame.Position = UDim2.new(1, -16, 0, 16)
 frame.Size = UDim2.new(0, 0, 0, 0)
 frame.AutomaticSize = Enum.AutomaticSize.XY
 frame.BackgroundColor3 = Color3.fromRGB(255, 237, 213)

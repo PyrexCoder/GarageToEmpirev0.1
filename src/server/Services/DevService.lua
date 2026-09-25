@@ -9,6 +9,7 @@ local FacilityService = require(script.Parent.FacilityService)
 local InventoryService = require(script.Parent.InventoryService)
 local BuildService = require(script.Parent.BuildService)
 local InboxService = require(script.Parent.InboxService)
+local OrderService = require(script.Parent.OrderService)
 
 local DevService = {}
 
@@ -54,6 +55,17 @@ local COMMANDS = {
 	end,
 	EventNow = function(player, data)
 		data.events.nextEventAt = 1
+	end,
+
+	-- Queues a special order now (needs stock; Bundle needs 2 stocked products)
+	RushOrder = function(player)
+		if not OrderService.DevSpecial(player, "Rush") then warn("[DevService] Rush needs a product in stock") end
+	end,
+	BundleOrder = function(player)
+		if not OrderService.DevSpecial(player, "Bundle") then warn("[DevService] Bundle needs 2 products in stock") end
+	end,
+	ReturnOrder = function(player)
+		if not OrderService.DevSpecial(player, "Return") then warn("[DevService] Return needs a product in stock") end
 	end,
 
 	-- Delivers every pending restock now

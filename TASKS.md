@@ -118,12 +118,11 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] Cash stays a plain number, no cap; NaN/inf replaced with 0 (and warned) before saving; leaderboard values capped at 2^53
 
 ### Customer & order feedback
-- [x] `CustomerService` (server); `ProductService.Tick` returns the tick's sales
-- [x] `OrderPlaced(skuId, units, revenue)` batched: one message per SKU per tick that sold
-- [x] Client order cards "New order · [name] · [product] ×N · +$X" under the top toast, one at a time, queue max 5 (oldest dropped)
+- [x] `OrderPlaced(skuId, units, revenue)` fired when an order is accepted
+- [x] Client order cards "Order packed · [name] · [product] ×N · +$X" under the top toast, one at a time, queue max 5 (oldest dropped)
 - [x] ~~Walk-in customers~~ — disabled (sales are online); code kept behind `CUSTOMERS_ENABLED`
 - [x] Random events per player every 60–180s via `EventFired(eventId, payload)`, state in `data.events`:
-  - [x] BulkOrder: one in-stock SKU sells 10x on the next tick (capped by stock)
+  - [x] BulkOrder: one in-stock SKU's next order is a big ×10 order (capped by stock)
   - [x] Viral: +1 free ad level on all SKUs for 30s
   - [x] SupplierDelay: next restock's delay ×2
 - [ ] Verify in Studio
@@ -135,17 +134,32 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] Order cards kept
 - [ ] Verify in Studio
 
-### Order queue (designed — awaiting confirmation, not built)
-- [ ] `ProductService.Tick` generates orders at the sell rate into `data.orderQueue` `{ id, skuId, units, total, type, expiresAt }`, max 10 (excess lost)
-- [ ] Normal orders expire after 60s; `AcceptOrder(id)` / `DeclineOrder(id)`; accept checks + deducts stock, adds total to pending, adds parcels
-- [ ] Special types (~10%, rising with tier): Rush (+50%, next van or −2% followers), Bundle (2 SKUs, +25%, T2+), Return (accept refunds 50% of a past order; decline −1% followers; T2+)
-- [ ] Staff role CustomerService (Desk, max 2, T1): auto-accepts Normal orders with stock; never special types
-- [ ] Phone tabs Orders | Inbox with badges; Orders tab countdown bars
+### Order queue
+- [x] `OrderService.Tick` (replaces `ProductService.Tick`): one order per stocked SKU per tick holding that tick's units (sell-rate carry kept) into `data.orderQueue` `{ id, skuId, units, total, type, expiresAt }`, max 10 (excess counts as missed)
+- [x] Normal orders expire after 60s (missed); `AcceptOrder(id)` checks + deducts stock, adds total to pending (→ Dock parcels) and fires `OrderPlaced`; `DeclineOrder(id)`
+- [x] Special orders (8/10/12/15% by tier): Rush (+50%, expires when the next van leaves, declining/expiring −2% followers), Bundle (2 stocked SKUs, +25%, T2+), Return (accept refunds 50% of a recent order from pending then cash; decline/ignore −1% followers; T2+)
+- [x] BulkOrder event → one big Normal order (×10 units, gold border)
+- [x] Staff role CustomerService ($2,000, $1/s, Desk, max 2, T1): auto-accepts up to 3 Normal orders per tick each; never special orders
+- [x] Phone tabs Orders | Inbox, badge on each; Orders show countdown bars ("Ships on next van" on Rush)
+- [x] Toasts for missed Rush / ignored Return; Studio dev buttons Rush / Bundle / Return order
+- [ ] Verify in Studio
 
-### Ops Computer (designed — awaiting confirmation, not built)
-- [ ] `OpsComputer` station (2×2, free in the starter kit, max 1) with ProximityPrompt "Manage Business"
-- [ ] Full-screen OpsUI: Staff, Ads, Inventory, Products, Analytics (revenue/min over last 10 min, top 3 SKUs, orders missed)
-- [ ] Move hire/fire, ad levels, restock and launch UI into OpsUI; HUD keeps cash, pending/next payout, followers, rating bar, Phone, Build
+### Ops Computer
+- [x] `OpsComputer` station (2×2, free, max 1): auto-placed in every facility (starter kit, rebirth, tier move); movable, not sellable or storable; ProximityPrompt "Manage Business" (only the owner's prompt is enabled)
+- [x] Full-screen OpsUI: Staff, Ads, Inventory, Products, Analytics (revenue/min over last 10 min, top 3 SKUs, orders missed, Top Brands)
+- [x] Hire/fire, ad levels, restock, launch and discontinue moved into OpsUI; old Products / Staff / Top Brands panels removed. HUD: Stats + Facility cards, Build (bottom centre), Phone (bottom right)
+- [x] Physical Top Brands board (top 10, SurfaceGui both sides) between the plot rows near spawn
+- [ ] Verify in Studio
+
+### Physical stock (Shelves)
+- [x] Placed Shelves have `assignedSku` and `level` (1 Wire 20 space, 2 Metal 45 for $500, 3 Pallet Rack 100 for $4,000 at T3+); `AssignShelf(uid, skuId)` (only while that shelf holds none of its product), `UpgradeShelf(uid)`
+- [x] unitSize: Tee 1, Phone Case 0.5, Candle 1, Hoodie 2, Sneakers 2, Fragrance 0.5, Smartwatch 0.25; max stock = Σ capacity ÷ unitSize (`Economy.MaxStock`); stock + reserved + incoming counts against it
+- [x] Restock rejected if it doesn't fit (`no_room`); the UI offers "Only room for X — restock X?" (cost scales per unit); no shelf → can't launch or restock
+- [x] Launching uses an empty Shelf (auto-assigned); product slots = Shelves; discontinue empties its Shelves; a Shelf holding stock can't be sold or reassigned
+- [x] Stored Shelves keep level and product; the starter Shelf is set to Basic Tee; old saves migrate
+- [x] Client fills your Shelves with `ReplicatedStorage/ProductModels/<skuId>` or coloured boxes sized by unitSize, label "Product · n/max · Level"; updates every snapshot
+- [x] Ops Computer Inventory tab: stock/max bar per product, Shelves list with product picker and upgrade button
+- [ ] Verify in Studio
 
 ### Staff
 - [x] `data.staff = { [role] = count }`; `shared/StaffCatalog.lua` (hireCost, wagePerTick, max, unlockTier):
@@ -154,7 +168,7 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] Hiring needs a free Desk seat, the tier, and cash above the restock reserve; `FireStaff` removes one, no refund
 - [x] Wages charged every tick in `AdSpendService.Tick` (pending first, then cash); dashboard income includes wages
 - [x] Staff resets on rebirth
-- [x] Staff panel (Staff button beside Build; only one bottom panel open at a time)
+- [x] Staff tab in the Ops Computer
 - [ ] Verify in Studio
 
 ### Phone: followers, creator offers, wholesale deals
@@ -167,7 +181,7 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] Accepted deals saved in `data.deals` and resolved after rejoining; rebirth clears deals and bad reputation
 - [x] Remotes `InboxUpdated` (feed) / `InboxRespond(id, accepted)`
 - [x] PhoneUI bottom-right: badge, buzz + slide-in on new offers, newest first, Accept / Ignore, time left, green/red outcome notes
-- [x] Followers shown on the Stats card; Products panel shows reserved units
+- [x] Followers shown on the Stats card; Ops Computer Inventory shows reserved units
 - [ ] Verify in Studio
 
 ## Phase 3 — Monetization

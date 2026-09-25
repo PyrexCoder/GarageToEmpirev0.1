@@ -67,12 +67,13 @@ local function push(data, order)
 end
 
 -- Turn a fresh Normal order into a special one when the roll hits (if allowed at this tier)
-local function makeSpecial(data, order, stocked, now)
+-- (forced = a kind picked by the Studio dev tools, skipping the tier check)
+local function makeSpecial(data, order, stocked, now, forced)
 	local tier = data.facilityTier
 	local options = { "Rush" }
 	if tier >= Constants.SPECIAL_ORDER_MIN_TIER.Bundle and #stocked > 1 then table.insert(options, "Bundle") end
 	if tier >= Constants.SPECIAL_ORDER_MIN_TIER.Return and #data.analytics.recentTotals > 0 then table.insert(options, "Return") end
-	local kind = options[rng:NextInteger(1, #options)]
+	local kind = forced or options[rng:NextInteger(1, #options)]
 
 	if kind == "Rush" then
 		order.type = "Rush"
@@ -97,8 +98,9 @@ local function makeSpecial(data, order, stocked, now)
 		order.total = (order.total + orderValue(data, second, units2)) * (1 + Constants.BUNDLE_BONUS)
 	else
 		local recent = data.analytics.recentTotals
+		local past = if #recent > 0 then recent[rng:NextInteger(1, #recent)] else order.total
 		order.type = "Return"
-		order.refund = math.floor(recent[rng:NextInteger(1, #recent)] * Constants.RETURN_REFUND_SHARE)
+		order.refund = math.floor(past * Constants.RETURN_REFUND_SHARE)
 		order.total = 0
 		order.units = 0
 	end
@@ -237,6 +239,28 @@ function OrderService.Tick(player, dt)
 			i += 1
 		end
 	end
+end
+
+-- Studio dev tools: queue a Rush / Bundle / Return order now (false if not possible)
+function OrderService.DevSpecial(player, kind)
+	local data = DataService.Get(player)
+	if not data then return false end
+	local stocked = {}
+	for skuId, inv in pairs(data.inventory) do
+		if inv.stock > 0 and ProductCatalog[skuId] then table.insert(stocked, skuId) end
+	end
+	table.sort(stocked)
+	if #stocked == 0 or (kind == "Bundle" and #stocked < 2) then return false end
+	local skuId = stocked[1]
+	local units = math.min(2, data.inventory[skuId].stock)
+	local now = os.time()
+	local order = {
+		type = "Normal", skuId = skuId, units = units, total = orderValue(data, skuId, units),
+		big = false, expiresAt = now + Constants.ORDER_EXPIRY_SECONDS,
+	}
+	makeSpecial(data, order, stocked, now, kind)
+	push(data, order)
+	return true
 end
 
 return OrderService

@@ -1,5 +1,5 @@
 -- Customer feedback (client only):
---   * OrderPlaced → "New order · Maya · Phone Case ×2 · +$36" cards, shown one at a
+--   * OrderPlaced (order accepted) → "Order packed · Maya · Phone Case ×2 · +$36" cards, shown one at a
 --     time under the top toast; queue capped at MAX_QUEUE (oldest dropped)
 --   * (disabled, CUSTOMERS_ENABLED) a customer that walks from the road to the facility's
 --     EntryPoint Attachment (ReplicatedStorage/Customers models, else a blocky placeholder)
@@ -190,7 +190,7 @@ end
 Remotes:WaitForChild("OrderPlaced").OnClientEvent:Connect(function(skuId, units, revenue)
 	local sku = ProductCatalog[skuId]
 	local name = NAMES[rng:NextInteger(1, #NAMES)]
-	enqueue(("<b>New order</b> · %s · %s ×%d · <font color=\"#16a34a\">+%s</font>"):format(
+	enqueue(("<b>Order packed</b> · %s · %s ×%d · <font color=\"#16a34a\">+%s</font>"):format(
 		name,
 		sku and sku.name or skuId,
 		units,
@@ -203,10 +203,14 @@ end)
 Remotes:WaitForChild("EventFired").OnClientEvent:Connect(function(eventId, payload)
 	if eventId == "BulkOrder" then
 		local sku = ProductCatalog[payload.skuId]
-		Toast.Show(("Bulk order! %s sells 10x on the next tick"):format(sku and sku.name or "A product"))
+		Toast.Show(("Bulk order! A big order for %s is in your Phone"):format(sku and sku.name or "a product"))
 	elseif eventId == "Viral" then
 		Toast.Show(("You went viral! +1 free ad level for %ds"):format(payload.seconds or 30))
 	elseif eventId == "SupplierDelay" then
 		Toast.Show("Supplier delay: your next restock takes twice as long")
+	elseif eventId == "RushMissed" then
+		Toast.Show("A Rush order missed the van: −2% followers")
+	elseif eventId == "ReturnIgnored" then
+		Toast.Show("You ignored a return request: −1% followers")
 	end
 end)
