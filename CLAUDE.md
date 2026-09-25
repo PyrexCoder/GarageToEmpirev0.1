@@ -117,6 +117,8 @@ The AutoRestock gamepass stays a separate always-on path; Buyer is its own check
 - *PhoneUI* (bottom-right): buzz + slide-in, newest first, cards with sender, followers, offer, Accept/Ignore. Outcomes arrive as follow-up messages. Dashboard shows followers via NumberFormat.
 
 ## Monetization
+**Credits** (Phase 3): second currency. Earned from moves (5), rebirths (25), daily login; bought with Robux. Spent on instant restock delivery (scales by tier), premium decor, brand sign styles, and loan unlocks. Never buys cash, multipliers or revenue boosts.
+**Loans** (Phase 3): unlocked once with Credits — Small 10 (5 min of income), Medium 40 (15 min, T2+), Large 120 (40 min, T3+). One open at a time, 15% fee, auto-repaid as 25% of each payout; plain cash; Sell the Brand blocked while open.
 Gamepasses: DoubleCash, AutoRestock, PremiumAdReach, VIPHQSkin. Dev products: InstantRestock, AdBoost24h, RebirthSkip. IDs are placeholders in `Constants.lua` — replace before publish.
 
 ## Style

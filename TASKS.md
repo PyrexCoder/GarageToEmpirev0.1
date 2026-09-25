@@ -106,7 +106,6 @@
 - [ ] Phase 4: small-screen / mobile scaling
 
 ## Later
-- [ ] Loans unlocked with a second (premium) currency — design proposed, awaiting decisions
 - [ ] Expand `ProductCatalog` to ~15 SKUs (2–4 per tier) so Tier 4 shelves stay useful
 
 ## Phase 2.5 — Economy Depth (after Progression, before Monetization)
@@ -165,6 +164,15 @@ Design only — not built yet. See CLAUDE.md → "Phase 2.5 design" for the rule
 - [ ] Dashboard shows followers with NumberFormat suffixes
 
 ## Phase 3 — Monetization
+### Credits (second currency)
+- [ ] `data.credits`; earned: 5 per facility move, 25 per Sell the Brand, small daily login reward; bought in Robux packs (dev products)
+- [ ] Credits buy: instant restock delivery (skip supplyDelay, cost scales by tier), premium decor, brand sign styles. **Never** cash, multipliers or revenue boosts
+### Loans (unlocked with Credits)
+- [ ] One-time unlocks: Small (10 Credits, up to 5 min of current income), Medium (40 Credits, 15 min, T2+), Large (120 Credits, 40 min, T3+)
+- [ ] One loan open at a time; flat 15% fee; auto-repaid as 25% of every payout until cleared
+- [ ] Loaned money is plain cash (the restock reserve already applies)
+- [ ] Sell the Brand blocked while a loan is open
+### Gamepasses / dev products
 - [ ] GamepassService: cache ownership on join, live-update on purchase
 - [ ] AutoRestock gamepass hooks into tick (restock when stock == 0 and incoming == 0)
 - [ ] PremiumAdReach gates ad level 3

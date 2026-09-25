@@ -2,7 +2,7 @@ return {
 	SELL_TICK_SECONDS = 5,
 	-- Products every new player (and every rebirth) starts with
 	STARTER_SKUS = { "basic_tshirt" },
-	STARTING_CASH = 100,
+	STARTING_CASH = 500,
 
 	-- This run's revenue required to move to each tier (index = tier)
 	TIER_THRESHOLDS = { 0, 5000, 50000, 500000 },
