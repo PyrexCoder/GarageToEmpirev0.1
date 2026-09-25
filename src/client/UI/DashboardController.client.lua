@@ -1,6 +1,7 @@
 -- Left column: Stats card (cash, pending payout, Ship Now, income, followers) and
 -- Facility card (tier, rating, next-tier requirements, Move, Sell the Brand).
--- Cash only moves on payouts: PayoutReceived animates it counting up with a "+$X" pop.
+-- Cash only moves on payouts. For a payout / Ship Now the number holds still while the
+-- parcels load and the van leaves (ShippingController), then counts up with a "+$X" pop.
 -- Sell the Brand opens a confirm modal listing what you keep and lose.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +15,7 @@ local ClientState = require(script.Parent.ClientState)
 local Format = require(script.Parent.Format)
 local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast) -- also shows failed-action messages from the server
+local ShippingSignals = require(script.Parent.ShippingSignals)
 
 local C = Theme.Colors
 local COUNT_UP_SECONDS = 1
@@ -201,10 +203,11 @@ end
 
 local shownCash = nil
 local countFrom, countStartedAt = 0, nil
+local holdUntil = 0 -- while > now, cash stays at shownCash (shipping animation playing)
 local lastTier = nil
 
 local function render(data)
-	if not countStartedAt then
+	if not countStartedAt and os.clock() >= holdUntil then
 		shownCash = data.cash
 		cashLabel.Text = Format.Money(data.cash)
 	end
@@ -265,7 +268,16 @@ end
 
 -- Payouts, Ship Now, and (Phase 2.5) wholesale/creator results all arrive here.
 -- This is the only place the money pop shows.
-Remotes:WaitForChild("PayoutReceived").OnClientEvent:Connect(function(amount, _source)
+-- Payout / Ship Now: hold the number until the van leaves (max 5s as a safety net)
+Remotes:WaitForChild("PayoutReceived").OnClientEvent:Connect(function(_amount, source)
+	if source == "payout" or source == "shipNow" then
+		holdUntil = os.clock() + 5
+	end
+end)
+
+-- Fired by ShippingController once the parcels are loaded (immediately for other sources)
+ShippingSignals.CashArrived.Event:Connect(function(amount)
+	holdUntil = 0
 	countFrom = shownCash or 0
 	countStartedAt = os.clock()
 	showPop(amount)
@@ -280,6 +292,13 @@ RunService.RenderStepped:Connect(function()
 	pendingLeft.Text = "Pending " .. Format.Money(data.pendingBalance)
 	pendingRight.Text = ("payout in %ds"):format(math.ceil(secondsLeft))
 	payoutFill.Size = UDim2.fromScale(math.clamp(1 - secondsLeft / cycle, 0, 1), 1)
+
+	if holdUntil > 0 and os.clock() >= holdUntil and not countStartedAt then
+		-- Safety net: animation never reported back
+		holdUntil = 0
+		shownCash = data.cash
+		cashLabel.Text = Format.Money(data.cash)
+	end
 
 	if countStartedAt then
 		local alpha = math.min(1, (os.clock() - countStartedAt) / COUNT_UP_SECONDS)

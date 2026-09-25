@@ -44,7 +44,8 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 - Ads are only charged while a SKU has stock.
 - **Payouts:** sales never add to cash directly. `ProductService.Tick` adds revenue to `data.pendingBalance` (and `stats.totalRevenue` at sale time). `PayoutService` pays pending into cash at `data.nextPayoutAt` (cycle by tier 30/25/20/15s, −2s per Packer, min 10s — `Economy.PayoutCycleSeconds`) and fires `PayoutReceived(amount, source)`. `ShipNow` pays now at 90%. Both fields persist; overdue payouts pay on load. Ad spend (and later wages) come out of pending first, then cash.
 - Anything else that gives cash (wholesale payouts, creator results) goes straight to cash via `PayoutService.Award` so the client shows the money pop. The pop shows only for `PayoutReceived`.
-- Delivery van is a client-only visual (`VanController`): needs `VanSpawn`/`VanDock` Attachments in the facility model and `ReplicatedStorage/Vehicles/DeliveryVan` (not ServerStorage — clients can't see it). Plots get an `OwnerUserId` attribute so the client can find its own.
+- **Shipping visuals** (`ShippingController`, client only): a parcel pile on the facility's `Dock` part sized from `pendingBalance` (log scale, max 40 boxes); a delivery van (`ReplicatedStorage/Vehicles/DeliveryVan`, or a built-in placeholder) drives from `VanSpawn` to `VanDock` 3s before a payout. On a payout or Ship Now the parcels fly into the van (~1s), the van drives off, then `ShippingSignals.CashArrived` fires and the dashboard counts cash up (it holds the old number until then). Other `PayoutReceived` sources count up immediately. Plots get an `OwnerUserId` attribute so the client can find its own.
+- **Walk-in customers are disabled** (`CUSTOMERS_ENABLED = false` in `OrdersController`; `ReplicatedStorage/Customers` support kept) — sales are online. Reserved for the Tier 4 Flagship Store idea.
 - New players and rebirths start with `Constants.STARTER_SKUS` (Basic Tee only), ads off, and the starter kit (1 Shelf = 1 product slot). A second Shelf ($800) opens a second product.
 - **Restocks** cost `RESTOCK_COST_SHARE` (40%) × restockUnits × sellPrice, derived in `ProductCatalog.lua`.
 - **Restock reserve:** investments (tiles, stations, decor, launching products, moving) can't take cash below the cheapest restock of an owned product (`Economy.CanInvest` / `RestockReserve` / `SpendableCash`; error `restock_reserve`). Restocks, ads and wages ignore it. The Stats card shows "Spendable $X · $Y kept for restocks".
@@ -83,7 +84,7 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 ## Phase 2.5 (built — see TASKS.md for test steps)
 **Numbers (built).** `shared/NumberFormat.lua`: 3 significant digits + K, M, B, T, Qa, Qi, then aa, ab … az, ba …, no cap. All client money text goes through it. Cash is a plain number; never save NaN/inf.
 
-**Customers (built).** `CustomerService` (server) receives sales from `ProductService.Tick` and fires `OrderPlaced(skuId, units, revenue)` (Server→Client), batched to one message per SKU per tick. Client queues "New order · [name] · +$X" toasts and shows them one at a time (queue max 5, oldest dropped) and, if the facility model has an `EntryPoint` Attachment, a client-only NPC that walks in and despawns.
+**Customers (built).** `CustomerService` (server) receives sales from `ProductService.Tick` and fires `OrderPlaced(skuId, units, revenue)` (Server→Client), batched to one message per SKU per tick. Client queues "New order · [name] · +$X" toasts and shows them one at a time (queue max 5, oldest dropped). Visual feedback is the Dock parcel pile (walk-ins disabled).
 
 **Random events (built)** (per player, every 60–180s, announced with `EventFired(eventId, payload)`; `data.events = { nextEventAt, bulkOrderSku, viralUntil, supplierDelay }`):
 | Event | Effect |
@@ -115,6 +116,11 @@ Event state is kept in `data.events` so `Economy.lua` and the UI can read it.
 - *Persistence:* accepted creator deals and wholesale deals are saved and resolve on return, like restocks; wholesale deadlines passed while offline resolve on load. Unanswered inbox messages are not saved.
 - *Rebirth:* keep 25% of followers (min 100) — you sold the brand and its audience, you keep your founder following. The rebirth confirm modal shows "You keep X followers."
 - *PhoneUI* (bottom-right): buzz + slide-in, newest first, cards with sender, followers, offer, Accept/Ignore. Outcomes arrive as follow-up messages. Dashboard shows followers via NumberFormat.
+
+## Phase 2.5 additions (designed, awaiting confirmation — not built)
+**Order queue** (replaces instant sales): `ProductService.Tick` generates orders at the sell rate into `data.orderQueue = { { id, skuId, units, total, type, expiresAt } }` (max 10; excess lost). Normal orders expire after 60s. `AcceptOrder(id)` checks and deducts stock, adds `total` to pending and parcels to the Dock pile; `DeclineOrder(id)`. Special types (~10%, rising with tier): **Rush** (+50%, must ship on the next van or −2% followers), **Bundle** (2 SKUs, needs both, +25%, T2+), **Return** (accept = refund 50% of a past order's value; decline = −1% followers; T2+). New staff role **CustomerService** (Desk, max 2, T1) auto-accepts Normal orders when stock exists; never Rush/Bundle/Return.
+**Phone tabs:** Orders | Inbox, badge on each; Orders shows countdown bars.
+**OpsComputer** station (2×2, free in the starter kit, max 1): ProximityPrompt "Manage Business" opens full-screen OpsUI — Staff, Ads, Inventory, Products, Analytics (revenue/min over 10 min, top 3 SKUs, orders missed). Hire/fire, ad levels, restock and launching move there; the HUD keeps cash, pending/next payout, followers, rating bar, Phone and Build.
 
 ## Monetization
 **Credits** (Phase 3): second currency. Earned from moves (5), rebirths (25), daily login; bought with Robux. Spent on instant restock delivery (scales by tier), premium decor, brand sign styles, and loan unlocks. Never buys cash, multipliers or revenue boosts.

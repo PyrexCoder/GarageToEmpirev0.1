@@ -1,8 +1,8 @@
 -- Customer feedback (client only):
 --   * OrderPlaced → "New order · Maya · Phone Case ×2 · +$36" cards, shown one at a
 --     time under the top toast; queue capped at MAX_QUEUE (oldest dropped)
---   * a customer that walks from the road to your facility's EntryPoint Attachment and fades
---     out (ReplicatedStorage/Customers models if present, otherwise a blocky placeholder)
+--   * (disabled, CUSTOMERS_ENABLED) a customer that walks from the road to the facility's
+--     EntryPoint Attachment (ReplicatedStorage/Customers models, else a blocky placeholder)
 --   * EventFired → announcement toast for random events
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +12,10 @@ local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
 local Format = require(script.Parent.Format)
 local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast)
+
+-- Walk-in customers are off: sales are online, so the Dock parcel pile
+-- (ShippingController) is the visual instead. Kept for the Tier 4 Flagship Store idea.
+local CUSTOMERS_ENABLED = false
 
 local MAX_QUEUE = 5
 local SHOW_SECONDS = 1.6
@@ -125,7 +129,7 @@ end
 
 local customersFolder = Instance.new("Folder")
 customersFolder.Name = "Customers"
-customersFolder.Parent = workspace
+if CUSTOMERS_ENABLED then customersFolder.Parent = workspace end
 
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -138,6 +142,7 @@ local function groundAt(position)
 end
 
 local function spawnCustomer()
+	if not CUSTOMERS_ENABLED then return end
 	local target = entryPoint()
 	if not target or walkers >= MAX_WALKERS then return end
 	walkers += 1

@@ -106,6 +106,7 @@
 - [ ] Phase 4: small-screen / mobile scaling
 
 ## Later
+- [ ] Tier 4 Flagship Store — retail storefront station where walk-in customers visit and buy directly, bonus revenue on top of online sales (reuse the disabled walk-in customer code / `ReplicatedStorage/Customers`)
 - [ ] Expand `ProductCatalog` to ~15 SKUs (2–4 per tier) so Tier 4 shelves stay useful
 
 ## Phase 2.5 — Economy Depth (after Progression, before Monetization)
@@ -120,12 +121,31 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] `CustomerService` (server); `ProductService.Tick` returns the tick's sales
 - [x] `OrderPlaced(skuId, units, revenue)` batched: one message per SKU per tick that sold
 - [x] Client order cards "New order · [name] · [product] ×N · +$X" under the top toast, one at a time, queue max 5 (oldest dropped)
-- [x] Client-only customer walks up to the facility's `EntryPoint` Attachment and fades out (max 4 at once; placeholders have one)
+- [x] ~~Walk-in customers~~ — disabled (sales are online); code kept behind `CUSTOMERS_ENABLED`
 - [x] Random events per player every 60–180s via `EventFired(eventId, payload)`, state in `data.events`:
   - [x] BulkOrder: one in-stock SKU sells 10x on the next tick (capped by stock)
   - [x] Viral: +1 free ad level on all SKUs for 30s
   - [x] SupplierDelay: next restock's delay ×2
 - [ ] Verify in Studio
+
+### Dock parcels & shipping (replaces walk-in customers)
+- [x] Client parcel pile on the Dock part: neat grid, sized from `pendingBalance` on a log scale (max 40 boxes)
+- [x] Payout: van (DeliveryVan model or built-in placeholder) arrives 3s early; parcels fly into the van (~1s); van drives off; then the cash count-up plays; pile clears
+- [x] Ship Now plays the same sequence immediately (van rushes in if it isn't there)
+- [x] Order cards kept
+- [ ] Verify in Studio
+
+### Order queue (designed — awaiting confirmation, not built)
+- [ ] `ProductService.Tick` generates orders at the sell rate into `data.orderQueue` `{ id, skuId, units, total, type, expiresAt }`, max 10 (excess lost)
+- [ ] Normal orders expire after 60s; `AcceptOrder(id)` / `DeclineOrder(id)`; accept checks + deducts stock, adds total to pending, adds parcels
+- [ ] Special types (~10%, rising with tier): Rush (+50%, next van or −2% followers), Bundle (2 SKUs, +25%, T2+), Return (accept refunds 50% of a past order; decline −1% followers; T2+)
+- [ ] Staff role CustomerService (Desk, max 2, T1): auto-accepts Normal orders with stock; never special types
+- [ ] Phone tabs Orders | Inbox with badges; Orders tab countdown bars
+
+### Ops Computer (designed — awaiting confirmation, not built)
+- [ ] `OpsComputer` station (2×2, free in the starter kit, max 1) with ProximityPrompt "Manage Business"
+- [ ] Full-screen OpsUI: Staff, Ads, Inventory, Products, Analytics (revenue/min over last 10 min, top 3 SKUs, orders missed)
+- [ ] Move hire/fire, ad levels, restock and launch UI into OpsUI; HUD keeps cash, pending/next payout, followers, rating bar, Phone, Build
 
 ### Staff
 - [x] `data.staff = { [role] = count }`; `shared/StaffCatalog.lua` (hireCost, wagePerTick, max, unlockTier):
