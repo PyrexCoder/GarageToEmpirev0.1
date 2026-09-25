@@ -190,7 +190,7 @@ local function netRate(data, now)
 		local sku = ProductCatalog[skuId]
 		if sku and inv.stock > 0 then
 			total += Economy.RevenuePerSecond(sku, Economy.EffectiveAdLevel(data, inv, now), data)
-			total -= Economy.ActiveAdCostPerSecond(sku, inv)
+			total -= Economy.ActiveAdCostPerSecond(sku, inv, data)
 		end
 	end
 	return total - Economy.WagesPerTick(data) / Constants.SELL_TICK_SECONDS

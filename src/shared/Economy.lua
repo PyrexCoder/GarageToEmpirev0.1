@@ -291,9 +291,8 @@ end
 
 -- Sales ---------------------------------------------------------------------
 
--- Units per second a SKU sells at the given ad level (with layout bonuses when data is given).
--- Customer demand: ads, followers, Facility Rating, linked Shelves, Marketers, bad reputation.
-function Economy.SellRate(sku, adLevel, data)
+-- Demand for one SKU before the customer ceiling
+local function rawSellRate(sku, adLevel, data)
 	local rate = sku.baseSellRate * Constants.DEMAND_SCALE * (1 + adLevel * sku.adSellBoost)
 	if data then
 		rate *= Constants.RATING_DEMAND_MIN + Constants.RATING_DEMAND_RANGE * Economy.FacilityRating(data)
@@ -329,6 +328,41 @@ function Economy.ReachPerSecond(data)
 		if sku then total += Economy.ActiveAdCostPerSecond(sku, inv) * Constants.REACH_PER_AD_DOLLAR end
 	end
 	return total
+end
+
+-- Customer ceiling for the whole business (orders/min): grows with tier and followers
+function Economy.MarketOrdersPerMinute(data)
+	local base = Constants.MARKET_ORDERS_PER_MIN[data.facilityTier] or Constants.MARKET_ORDERS_PER_MIN[1]
+	return base * Economy.FollowerMultiplier(data)
+end
+
+-- Share of raw demand that actually shows up. Total raw orders/min across products in
+-- stock (plus `skuId` at `adLevel`, e.g. a product being previewed) levels off toward the
+-- ceiling, so more products and ads always help, but less and less.
+local function saturation(data, skuId, adLevel)
+	local now = os.time()
+	local avg = Economy.AverageOrderUnits(data)
+	local raw = rawSellRate(ProductCatalog[skuId], adLevel, data) / avg * 60
+	for otherId, inv in pairs(data.inventory) do
+		local other = ProductCatalog[otherId]
+		if other and otherId ~= skuId and inv.stock > 0 then
+			raw += rawSellRate(other, Economy.EffectiveAdLevel(data, inv, now), data) / avg * 60
+		end
+	end
+	if raw <= 0 then return 1 end
+	local cap = Economy.MarketOrdersPerMinute(data)
+	return cap * (1 - math.exp(-raw / cap)) / raw
+end
+
+-- Units per second a SKU sells at the given ad level (with the player's bonuses when data
+-- is given). Customer demand: ads, followers, Facility Rating, linked Shelves, Marketers,
+-- bad reputation, then the business's customer ceiling.
+function Economy.SellRate(sku, adLevel, data)
+	local rate = rawSellRate(sku, adLevel, data)
+	if data then
+		rate *= saturation(data, sku.id, adLevel)
+	end
+	return rate
 end
 
 -- Followers → sell-rate multiplier: 1 + log10(followers/100) × 0.3, clamped 0.5–4.0
@@ -376,15 +410,21 @@ function Economy.DeliveryEta(data, arrivesAt)
 	return t
 end
 
--- Cash per second spent on ads at the player's chosen level (scaled with demand)
-function Economy.AdCostPerSecond(sku, adLevel)
-	return sku.adCostPerLevel * adLevel * Constants.DEMAND_SCALE
+-- Cash per second spent on ads at the player's chosen level (scaled with demand).
+-- With data: ads are pay-per-customer, so near the customer ceiling they cost less too.
+function Economy.AdCostPerSecond(sku, adLevel, data)
+	local cost = sku.adCostPerLevel * adLevel * Constants.DEMAND_SCALE
+	if data and cost > 0 then
+		cost *= saturation(data, sku.id, adLevel)
+	end
+	return cost
 end
 
--- What ads actually cost right now: paused (free) while the SKU is out of stock
-function Economy.ActiveAdCostPerSecond(sku, inv)
+-- What ads actually cost right now: paused (free) while the SKU is out of stock.
+-- Without data: the full price (used for reach — ads reach people either way)
+function Economy.ActiveAdCostPerSecond(sku, inv, data)
 	if inv.stock <= 0 then return 0 end
-	return Economy.AdCostPerSecond(sku, inv.adSpendLevel)
+	return Economy.AdCostPerSecond(sku, inv.adSpendLevel, data)
 end
 
 -- Seconds until the SKU sells out at its current rate (math.huge if not selling)

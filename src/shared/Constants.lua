@@ -76,6 +76,9 @@ return {
 	ORDER_UNITS_MAX = { 3, 4, 5, 6 }, -- by tier
 	RATING_DEMAND_MIN = 0.8, -- demand × (MIN + RANGE × Facility Rating): 0.8 at 0%, 1.2 at 100%
 	RATING_DEMAND_RANGE = 0.4,
+	-- Customer ceiling: total orders/min across all products levels off toward
+	-- MARKET_ORDERS_PER_MIN[tier] × follower multiplier (soft cap: cap × (1 − e^(−raw/cap)))
+	MARKET_ORDERS_PER_MIN = { 8, 16, 32, 64 },
 
 	-- Ad reach: every $1 of ad spend reaches this many people; a share of them follow you
 	REACH_PER_AD_DOLLAR = 40,

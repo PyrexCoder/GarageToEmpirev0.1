@@ -168,6 +168,7 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] Wholesale-held stock leaves the Shelves and sits on a pallet at the Dock; creator deals send 1–3 samples from stock
 - [x] Inbox locked until ads reach 10K people (bigger creators need more reach); Phone explains how to unlock; Ads tab shows reach
 - [x] Customer rate depends on ads, followers, Facility Rating, linked Shelves, Marketers and reputation; orders of 1–3 units at T1 (bigger per tier); ~5.5 orders/min for a new Basic Tee business; ad cost scaled with demand
+- [x] Customer ceiling per business: orders/min level off toward 8/16/32/64 by tier × follower multiplier; ads pay per customer (cheaper near the ceiling); Ops → Ads shows customers vs ceiling
 - [ ] Verify in Studio
 
 ### Staff

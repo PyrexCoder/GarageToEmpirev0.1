@@ -41,11 +41,11 @@ function AdSpendService.Tick(player, dt)
 	for skuId, inv in pairs(data.inventory) do
 		local sku = ProductCatalog[skuId]
 		if sku then
-			local cost = Economy.ActiveAdCostPerSecond(sku, inv) * dt
+			local cost = Economy.ActiveAdCostPerSecond(sku, inv, data) * dt
 			if cost > 0 then
 				charge(data, cost)
 				-- Ads reach people (unlocks the inbox); a few of them follow you
-				local reached = cost * Constants.REACH_PER_AD_DOLLAR
+				local reached = Economy.ActiveAdCostPerSecond(sku, inv) * dt * Constants.REACH_PER_AD_DOLLAR
 				data.adReach += reached
 				data.followers += reached * Constants.AD_FOLLOW_SHARE
 			end

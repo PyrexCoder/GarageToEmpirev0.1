@@ -219,7 +219,21 @@ local function renderAds(data)
 		reachText ..= ("  ·  creators notice you at %s"):format(Format.Count(unlockAt))
 	end
 	Theme.Label(reachCard, reachText, "Body", { Size = UDim2.fromScale(1, 1), TextWrapped = true })
-	local order = 3
+
+	-- Customer ceiling: total orders/min levels off toward it
+	local customers = 0
+	local now = workspace:GetServerTimeNow()
+	for skuId, inv in pairs(data.inventory) do
+		local sku = ProductCatalog[skuId]
+		if sku and inv.stock > 0 then
+			customers += Economy.OrderRate(sku, Economy.EffectiveAdLevel(data, inv, now), data) * 60
+		end
+	end
+	local ceilingCard = rowCard(3, 40)
+	Theme.Label(ceilingCard, ("Customers: %.1f orders/min  ·  ceiling %.0f/min (more followers or a bigger facility raise it; ads cost less near it)"):format(
+		customers, Economy.MarketOrdersPerMinute(data)
+	), "Caption", { Size = UDim2.fromScale(1, 1), TextWrapped = true })
+	local order = 4
 	for _, skuId in ipairs(SKU_ORDER) do
 		local inv = data.inventory[skuId]
 		if inv then
@@ -236,7 +250,7 @@ local function renderAds(data)
 			local minus = Theme.Button(card, "−", "Secondary", UDim2.new(0, 36, 0, 32))
 			minus.AnchorPoint = Vector2.new(1, 0.5)
 			minus.Position = UDim2.new(1, -196, 0.5, 0)
-			Theme.Label(card, if inv.adSpendLevel == 0 then "Ads off" else ("Lv%d · -%s"):format(inv.adSpendLevel, Format.Rate(Economy.AdCostPerSecond(sku, inv.adSpendLevel))), "Body", {
+			Theme.Label(card, if inv.adSpendLevel == 0 then "Ads off" else ("Lv%d · -%s"):format(inv.adSpendLevel, Format.Rate(Economy.AdCostPerSecond(sku, inv.adSpendLevel, data))), "Body", {
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, -44, 0.5, 0),
 				Size = UDim2.new(0, 148, 0, 32),
