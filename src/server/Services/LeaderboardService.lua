@@ -5,6 +5,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local NumberFormat = require(ReplicatedStorage.Shared.NumberFormat)
 local DataService = require(script.Parent.DataService)
 
 local ordered
@@ -18,6 +19,76 @@ do
 end
 
 local LeaderboardService = {}
+
+-- Physical "Top Brands" board in the world (between the plot rows), top 10
+local BOARD_CFRAME = CFrame.new(60, 10, 0) * CFrame.Angles(0, math.pi / 2, 0)
+local boardRows = {}
+
+local function buildBoard()
+	local board = Instance.new("Part")
+	board.Name = "TopBrandsBoard"
+	board.Anchored = true
+	board.Size = Vector3.new(18, 15, 0.6)
+	board.CFrame = BOARD_CFRAME
+	board.Color = Color3.fromRGB(15, 23, 42)
+	board.Material = Enum.Material.SmoothPlastic
+	for _, post in ipairs({ -7, 7 }) do
+		local leg = Instance.new("Part")
+		leg.Anchored = true
+		leg.Size = Vector3.new(0.8, 3, 0.8)
+		leg.CFrame = BOARD_CFRAME * CFrame.new(post, -9, 0)
+		leg.Color = Color3.fromRGB(51, 65, 85)
+		leg.Parent = board
+	end
+	-- Both faces, so it reads from either side of the road
+	for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 30
+		gui.Parent = board
+		local layout = Instance.new("UIListLayout")
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Padding = UDim.new(0, 4)
+		layout.Parent = gui
+		local padding = Instance.new("UIPadding")
+		padding.PaddingTop, padding.PaddingLeft, padding.PaddingRight = UDim.new(0, 16), UDim.new(0, 24), UDim.new(0, 24)
+		padding.Parent = gui
+		local title = Instance.new("TextLabel")
+		title.LayoutOrder = 0
+		title.Size = UDim2.new(1, 0, 0, 56)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.GothamBlack
+		title.TextScaled = true
+		title.TextColor3 = Color3.fromRGB(250, 204, 21)
+		title.Text = "TOP BRANDS"
+		title.Parent = gui
+		for i = 1, Constants.LEADERBOARD_BOARD_ROWS do
+			local row = Instance.new("TextLabel")
+			row.LayoutOrder = i
+			row.Size = UDim2.new(1, 0, 0, 34)
+			row.BackgroundTransparency = 1
+			row.Font = Enum.Font.GothamBold
+			row.TextScaled = true
+			row.TextXAlignment = Enum.TextXAlignment.Left
+			row.TextColor3 = Color3.new(1, 1, 1)
+			row.Text = ""
+			row.Parent = gui
+			boardRows[i] = boardRows[i] or {}
+			table.insert(boardRows[i], row)
+		end
+	end
+	board.Parent = workspace
+end
+
+local function updateBoard(top)
+	for i = 1, Constants.LEADERBOARD_BOARD_ROWS do
+		local entry = top[i]
+		for _, row in ipairs(boardRows[i] or {}) do
+			row.Text = if entry then ("#%d  %s  —  $%s"):format(entry.rank, entry.name, NumberFormat.Short(entry.revenue)) else ""
+		end
+	end
+end
 
 local lastPushed = {} -- [userId] = value last written, to skip unchanged writes
 local nameCache = {} -- [userId] = display name
@@ -70,6 +141,7 @@ function LeaderboardService.Refresh()
 		top[rank] = { rank = rank, userId = userId, name = nameFor(userId), revenue = entry.value }
 	end
 	lastTop = top
+	updateBoard(top)
 	ReplicatedStorage.Remotes.LeaderboardUpdated:FireAllClients(top)
 end
 
@@ -79,6 +151,7 @@ function LeaderboardService.SendTo(player)
 end
 
 function LeaderboardService.Start()
+	buildBoard()
 	Players.PlayerRemoving:Connect(function(player)
 		lastPushed[player.UserId] = nil
 	end)

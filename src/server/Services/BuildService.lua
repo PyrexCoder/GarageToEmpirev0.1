@@ -7,6 +7,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
 local DataService = require(script.Parent.DataService)
 local FacilityService = require(script.Parent.FacilityService)
 
@@ -35,6 +36,40 @@ local function findPlaced(data, uid)
 end
 
 -- Fresh tiles plus the free starter kit (Packing Table at the Dock, Shelf beside it)
+-- Stored copy of a placed entry (shelves keep their level and product)
+local function toStorage(entry)
+	return { uid = entry.uid, itemId = entry.itemId, paid = entry.paid, level = entry.level, assignedSku = entry.assignedSku }
+end
+
+-- The Ops Computer is always placed: first free 2×2 spot on bought tiles, front rows first
+local function ensureOpsComputer(data)
+	for i = #data.storage, 1, -1 do
+		if data.storage[i].itemId == "OpsComputer" then table.remove(data.storage, i) end
+	end
+	for _, entry in ipairs(data.placed) do
+		if entry.itemId == "OpsComputer" then return end
+	end
+	local cols, rows = Grid.Size(data.facilityTier)
+	for z = 0, rows - 2 do
+		for x = 0, cols - 2 do
+			local key = Grid.Key(x, z)
+			if BuildRules.CanPlace(data, "OpsComputer", key, 0) then
+				table.insert(data.placed, { uid = newUid(data), itemId = "OpsComputer", cell = key, rotation = 0, paid = 0 })
+				data.layoutVersion += 1
+				return
+			end
+		end
+	end
+	-- No free bought spot (shouldn't happen): buy the corner and put it there
+	for _, c in ipairs(Grid.Cells({ 2, 2 }, 0, 0, 0)) do
+		data.tiles[Grid.Key(c[1], c[2])] = math.max(data.tiles[Grid.Key(c[1], c[2])] or 0, 1)
+	end
+	table.insert(data.placed, { uid = newUid(data), itemId = "OpsComputer", cell = Grid.Key(0, 0), rotation = 0, paid = 0 })
+	data.layoutVersion += 1
+end
+
+-- Fresh tiles plus the free starter kit: Ops Computer, Packing Table at the Dock,
+-- and a Shelf beside it already holding the starter product
 local function starterLayout(data)
 	local tier = data.facilityTier
 	data.tiles = Grid.StartingTiles(tier)
@@ -43,7 +78,31 @@ local function starterLayout(data)
 	data.storage = {}
 	local _, dockStart = Grid.DockCells(tier)
 	table.insert(data.placed, { uid = newUid(data), itemId = "PackingTable", cell = Grid.Key(dockStart, 0), rotation = 0, paid = 0 })
-	table.insert(data.placed, { uid = newUid(data), itemId = "Shelf", cell = Grid.Key(dockStart + 2, 0), rotation = 0, paid = 0 })
+	table.insert(data.placed, {
+		uid = newUid(data), itemId = "Shelf", cell = Grid.Key(dockStart + 2, 0), rotation = 0, paid = 0,
+		level = 1, assignedSku = Constants.STARTER_SKUS[1],
+	})
+	ensureOpsComputer(data)
+	data.layoutVersion += 1
+end
+
+-- Saves from before shelves had levels/products: give every shelf a level, then
+-- put owned products that have no shelf onto empty ones
+local function migrateShelves(data)
+	for _, entry in ipairs(data.placed) do
+		if entry.itemId == "Shelf" then
+			entry.level = entry.level or 1
+			if entry.assignedSku == nil or (entry.assignedSku ~= "" and not data.inventory[entry.assignedSku]) then
+				entry.assignedSku = ""
+			end
+		end
+	end
+	for skuId in pairs(data.inventory) do
+		if #Economy.ShelvesFor(data, skuId) == 0 then
+			local empty = Economy.EmptyShelves(data)[1]
+			if empty then empty.assignedSku = skuId end
+		end
+	end
 	data.layoutVersion += 1
 end
 
@@ -56,13 +115,15 @@ function BuildService.OnLoaded(player)
 	elseif data.gridTier ~= data.facilityTier then
 		-- Tier changed without a move (e.g. old save): store everything, fresh tiles
 		for _, entry in ipairs(data.placed) do
-			table.insert(data.storage, { uid = entry.uid, itemId = entry.itemId, paid = entry.paid })
+			table.insert(data.storage, toStorage(entry))
 		end
 		data.placed = {}
 		data.tiles = Grid.StartingTiles(data.facilityTier)
 		data.gridTier = data.facilityTier
 		data.layoutVersion += 1
 	end
+	migrateShelves(data)
+	ensureOpsComputer(data)
 end
 
 -- Rebirth: tiles, placed items and storage back to the starter kit (tier already reset)
@@ -136,7 +197,11 @@ function BuildService.PlaceItem(player, itemId, cellKey, rotation)
 	local entry
 	if stored then
 		table.remove(data.storage, index)
-		entry = { uid = stored.uid, itemId = itemId, paid = stored.paid }
+		entry = { uid = stored.uid, itemId = itemId, paid = stored.paid, level = stored.level, assignedSku = stored.assignedSku }
+		-- A stored shelf keeps its level and product (if you still sell it)
+		if itemId == "Shelf" and entry.assignedSku and entry.assignedSku ~= "" and not data.inventory[entry.assignedSku] then
+			entry.assignedSku = ""
+		end
 	else
 		local def = BuildRules.Item(itemId)
 		if def.max and BuildRules.OwnedCount(data, itemId) >= def.max then return false, "max_owned" end
@@ -145,6 +210,10 @@ function BuildService.PlaceItem(player, itemId, cellKey, rotation)
 		if not canPay then return false, payErr end
 		data.cash -= cost
 		entry = { uid = newUid(data), itemId = itemId, paid = cost }
+	end
+	if itemId == "Shelf" then
+		entry.level = entry.level or 1
+		entry.assignedSku = entry.assignedSku or ""
 	end
 	entry.cell = cellKey
 	entry.rotation = rotation
@@ -172,6 +241,11 @@ function BuildService.SellItem(player, uid)
 	if not data then return false, "no_data" end
 	local entry, index = findPlaced(data, uid)
 	if not entry then return false, "invalid_item" end
+	local def = BuildRules.Item(entry.itemId)
+	if def and def.locked then return false, "cant_sell" end
+	if entry.itemId == "Shelf" and entry.assignedSku ~= "" and (Economy.ShelfShares(data, entry.assignedSku)[entry.uid] or 0) > 0 then
+		return false, "shelf_not_empty"
+	end
 	table.remove(data.placed, index)
 	local refund = math.floor((entry.paid or 0) * Constants.SELL_REFUND)
 	data.cash += refund
@@ -194,15 +268,55 @@ function BuildService.MoveFacility(player, skipRequirements)
 
 	data.facilityTier = req.nextTier
 	for _, entry in ipairs(data.placed) do
-		table.insert(data.storage, { uid = entry.uid, itemId = entry.itemId, paid = entry.paid })
+		if entry.itemId ~= "OpsComputer" then
+			table.insert(data.storage, toStorage(entry))
+		end
 	end
 	data.placed = {}
 	data.tiles = Grid.StartingTiles(req.nextTier)
 	data.gridTier = req.nextTier
+	ensureOpsComputer(data) -- auto-placed in every facility
 	data.layoutVersion += 1
 
 	FacilityService.SetTier(player, req.nextTier)
 	DataService.Sync(player)
+	return true
+end
+
+-- Put a product on a shelf ("" empties it). Only when that shelf holds none of its current product.
+function BuildService.AssignShelf(player, uid, skuId)
+	local data = DataService.Get(player)
+	if not data then return false, "no_data" end
+	local entry = findPlaced(data, uid)
+	if not entry or entry.itemId ~= "Shelf" then return false, "invalid_item" end
+	if skuId ~= "" then
+		local sku = ProductCatalog[skuId]
+		if not sku then return false, "invalid_sku" end
+		if data.facilityTier < sku.unlockTier then return false, "tier_locked" end
+	end
+	if entry.assignedSku == skuId then return true end
+	if entry.assignedSku ~= "" and (Economy.ShelfShares(data, entry.assignedSku)[entry.uid] or 0) > 0 then
+		return false, "shelf_not_empty"
+	end
+	entry.assignedSku = skuId
+	changed(player, data)
+	return true
+end
+
+function BuildService.UpgradeShelf(player, uid)
+	local data = DataService.Get(player)
+	if not data then return false, "no_data" end
+	local entry = findPlaced(data, uid)
+	if not entry or entry.itemId ~= "Shelf" then return false, "invalid_item" end
+	local nextLevel = (entry.level or 1) + 1
+	if not Constants.SHELF_CAPACITY[nextLevel] then return false, "max_level" end
+	if data.facilityTier < Constants.SHELF_LEVEL_TIER[nextLevel] then return false, "tier_locked" end
+	local cost = Constants.SHELF_UPGRADE_COST[nextLevel]
+	local canPay, payErr = Economy.CanInvest(data, cost)
+	if not canPay then return false, payErr end
+	data.cash -= cost
+	entry.level = nextLevel
+	changed(player, data)
 	return true
 end
 

@@ -5,7 +5,7 @@
 -- ServerStorage/StationModels (pivot at base centre).
 return {
 	Shelf = {
-		name = "Shelf", description = "+1 product slot. +5% sell rate when linked to a Packing Table",
+		name = "Shelf", description = "Holds one product (20 space; upgrade to Metal 45 / Pallet 100). +5% sell rate when linked to a Packing Table",
 		footprint = { 1, 2 }, tierUnlock = 1, baseCost = 800, costGrowth = 1.9,
 		height = 7, color = Color3.fromRGB(148, 113, 78),
 	},
@@ -13,6 +13,12 @@ return {
 		name = "Packing Table", description = "−1s payout cycle (+10% at the Dock). Boosts touching Shelves",
 		footprint = { 2, 2 }, tierUnlock = 1, baseCost = 300, costGrowth = 1.5,
 		height = 3.5, color = Color3.fromRGB(203, 213, 225),
+	},
+	-- Free, always placed (starter kit and every new facility); movable, not sellable or storable
+	OpsComputer = {
+		name = "Ops Computer", description = "Manage Business: staff, ads, inventory, products, analytics",
+		footprint = { 2, 2 }, tierUnlock = 1, baseCost = 0, costGrowth = 1, max = 1,
+		height = 4, color = Color3.fromRGB(51, 65, 85), locked = true, hidden = true,
 	},
 	Desk = {
 		name = "Desk", description = "+1 staff seat",

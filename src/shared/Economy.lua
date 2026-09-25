@@ -155,6 +155,67 @@ function Economy.MoveRequirements(data)
 	return req
 end
 
+-- Physical stock ---------------------------------------------------------------
+-- Each placed Shelf holds one product (entry.assignedSku, "" = empty) and has a
+-- level (1 Wire, 2 Metal, 3 Pallet Rack) with SHELF_CAPACITY space. A product's
+-- units take ProductCatalog unitSize space each. Stock + reserved + incoming
+-- must fit on the product's shelves.
+
+function Economy.ShelfCapacity(entry)
+	return Constants.SHELF_CAPACITY[entry.level or 1] or Constants.SHELF_CAPACITY[1]
+end
+
+-- Placed shelves holding skuId, in fill order (by uid)
+function Economy.ShelvesFor(data, skuId)
+	local list = {}
+	for _, entry in ipairs(data.placed) do
+		if entry.itemId == "Shelf" and entry.assignedSku == skuId then
+			table.insert(list, entry)
+		end
+	end
+	table.sort(list, function(a, b) return a.uid < b.uid end)
+	return list
+end
+
+function Economy.EmptyShelves(data)
+	return Economy.ShelvesFor(data, "")
+end
+
+-- Most units of skuId its shelves can hold
+function Economy.MaxStock(data, skuId)
+	local sku = ProductCatalog[skuId]
+	if not sku then return 0 end
+	local space = 0
+	for _, shelf in ipairs(Economy.ShelvesFor(data, skuId)) do
+		space += Economy.ShelfCapacity(shelf)
+	end
+	return math.floor(space / sku.unitSize + 1e-6)
+end
+
+-- Units that can still be ordered in (max − stock − reserved − incoming)
+function Economy.RoomFor(data, skuId)
+	local inv = data.inventory[skuId]
+	if not inv then return 0 end
+	local used = inv.stock + (inv.reserved or 0) + inv.incoming
+	return math.max(0, Economy.MaxStock(data, skuId) - used)
+end
+
+-- How many units sit on each shelf: fills shelves in uid order.
+-- Returns { [uid] = units }, plus units that don't fit (after shelves were removed)
+function Economy.ShelfShares(data, skuId)
+	local shares = {}
+	local sku = ProductCatalog[skuId]
+	local inv = data.inventory[skuId]
+	local remaining = if inv then inv.stock + (inv.reserved or 0) else 0
+	for _, shelf in ipairs(Economy.ShelvesFor(data, skuId)) do
+		local fits = if sku then math.floor(Economy.ShelfCapacity(shelf) / sku.unitSize + 1e-6) else 0
+		local take = math.min(remaining, fits)
+		shares[shelf.uid] = take
+		remaining -= take
+	end
+	return shares, remaining
+end
+
 -- Soft-lock safety net --------------------------------------------------------
 
 -- Cheapest restock among owned products (skuId, cost), or nil if none owned

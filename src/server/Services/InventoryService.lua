@@ -13,19 +13,27 @@ local function addDelivery(data, skuId, units, arrivesAt)
 	data.inventory[skuId].incoming += units
 end
 
-function InventoryService.Restock(player, skuId)
+-- Orders `units` (default: a full restock). It must fit on the product's shelves
+-- (stock + reserved + incoming ≤ max); a smaller partial restock costs proportionally.
+function InventoryService.Restock(player, skuId, units)
 	local sku = ProductCatalog[skuId]
 	if not sku then return false, "invalid_sku" end
 	local data = DataService.Get(player)
 	if not data then return false, "no_data" end
 	local inv = data.inventory[skuId]
 	if not inv then return false, "not_owned" end
+	units = if type(units) == "number" then math.floor(units) else sku.restockUnits
+	if units < 1 or units > sku.restockUnits then return false, "invalid_units" end
+	if #Economy.ShelvesFor(data, skuId) == 0 then return false, "no_shelf" end
+	if units > Economy.RoomFor(data, skuId) then return false, "no_room" end
+	local cost = math.ceil(sku.restockCost * units / sku.restockUnits)
+
 	-- Safety net: a player who can't earn anything gets their cheapest restock free
 	local emergency = Economy.EmergencyRestockSku(data) == skuId
-	if not emergency and data.cash < sku.restockCost then return false, "insufficient_funds" end
+	if not emergency and data.cash < cost then return false, "insufficient_funds" end
 
 	if not emergency then
-		data.cash -= sku.restockCost
+		data.cash -= cost
 	end
 	local delay = sku.supplyDelaySeconds * Economy.SupplyDelayMultiplier(data)
 	if data.events.supplierDelay then
@@ -33,7 +41,7 @@ function InventoryService.Restock(player, skuId)
 		delay *= Constants.SUPPLIER_DELAY_MULTIPLIER
 		data.events.supplierDelay = false
 	end
-	addDelivery(data, skuId, sku.restockUnits, os.time() + delay)
+	addDelivery(data, skuId, units, os.time() + delay)
 
 	DataService.Sync(player)
 	return true
@@ -89,10 +97,15 @@ function InventoryService.Reconcile(player)
 	end
 end
 
+-- Restocks empty products with as much as fits on their shelves (up to a full restock)
 local function restockEmpty(player, data)
 	for skuId, inv in pairs(data.inventory) do
-		if inv.stock == 0 and inv.incoming == 0 then
-			InventoryService.Restock(player, skuId)
+		local sku = ProductCatalog[skuId]
+		if sku and inv.stock == 0 and inv.incoming == 0 then
+			local units = math.min(sku.restockUnits, Economy.RoomFor(data, skuId))
+			if units > 0 then
+				InventoryService.Restock(player, skuId, units)
+			end
 		end
 	end
 end
@@ -113,8 +126,8 @@ end
 function InventoryService.InstantRestockAll(player, units)
 	local data = DataService.Get(player)
 	if not data then return false end
-	for _, inv in pairs(data.inventory) do
-		inv.stock += units
+	for skuId, inv in pairs(data.inventory) do
+		inv.stock += math.min(units, Economy.RoomFor(data, skuId)) -- only what fits on the shelves
 	end
 	DataService.Sync(player)
 	return true

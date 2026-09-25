@@ -198,12 +198,73 @@ end
 
 -- Placed items -------------------------------------------------------------
 
-local function itemModel(entry, def)
+local SHELF_LEVEL_COLORS = {
+	Color3.fromRGB(148, 163, 184), -- Wire
+	Color3.fromRGB(59, 130, 246), -- Metal
+	Color3.fromRGB(234, 88, 12), -- Pallet Rack
+}
+
+-- Open rack: two end frames and three boards (Board1–3) that ShelfStockController
+-- fills with product. Custom shelf models can include their own Board parts.
+local function shelfModel(entry, def)
+	local w, d = Grid.Dims(def.footprint, 0)
+	local width, depth, height = w * Grid.CELL - 0.4, d * Grid.CELL - 0.4, def.height
+	local color = SHELF_LEVEL_COLORS[entry.level or 1] or SHELF_LEVEL_COLORS[1]
+	local model = Instance.new("Model")
+	for _, z in ipairs({ -depth / 2 + 0.2, depth / 2 - 0.2 }) do
+		part(model, "Frame", Vector3.new(width, height, 0.3), CFrame.new(0, height / 2, z), color)
+	end
+	local base
+	for i = 1, 3 do
+		local y = 0.4 + (i - 1) * (height - 0.8) / 2.4
+		local board = part(model, "Board" .. i, Vector3.new(width, 0.25, depth - 0.6), CFrame.new(0, y, 0), color:Lerp(Color3.new(1, 1, 1), 0.35))
+		if i == 1 then base = board end
+	end
+	model.PrimaryPart = base
+	model.WorldPivot = CFrame.new(0, 0, 0)
+	return model
+end
+
+-- Desk + monitor with the "Manage Business" prompt (only the owner's client enables it)
+local function opsComputerModel(def, ownerUserId)
+	local model = Instance.new("Model")
+	local desk = part(model, "Desk", Vector3.new(7, 0.4, 4), CFrame.new(0, 2.8, 0), def.color)
+	for _, x in ipairs({ -3.2, 3.2 }) do
+		part(model, "Leg", Vector3.new(0.4, 2.6, 3.6), CFrame.new(x, 1.3, 0), def.color)
+	end
+	local screen = part(model, "Screen", Vector3.new(4, 2.4, 0.2), CFrame.new(0, 4.4, 1), Color3.fromRGB(15, 23, 42))
+	screen.Material = Enum.Material.Neon
+	screen.Color = Color3.fromRGB(56, 189, 248)
+	part(model, "Stand", Vector3.new(0.4, 1.2, 0.4), CFrame.new(0, 3.4, 1.2), Color3.fromRGB(30, 41, 59))
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "ManageBusiness"
+	prompt.ActionText = "Manage Business"
+	prompt.ObjectText = "Ops Computer"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("OwnerUserId", ownerUserId)
+	prompt.Parent = screen
+	model.PrimaryPart = desk
+	model.WorldPivot = CFrame.new(0, 0, 0)
+	return model
+end
+
+local function itemModel(entry, def, ownerUserId)
 	local folder = ServerStorage:FindFirstChild("StationModels")
 	local template = folder and folder:FindFirstChild(entry.itemId)
 	if template then
-		return template:Clone()
+		local clone = template:Clone()
+		if entry.itemId == "OpsComputer" and not clone:FindFirstChildWhichIsA("ProximityPrompt", true) then
+			local prompt = opsComputerModel(def, ownerUserId):FindFirstChildWhichIsA("ProximityPrompt", true)
+			if prompt then prompt.Parent = clone.PrimaryPart or clone:FindFirstChildWhichIsA("BasePart") end
+		end
+		local prompt = clone:FindFirstChildWhichIsA("ProximityPrompt", true)
+		if prompt then prompt:SetAttribute("OwnerUserId", ownerUserId) end
+		return clone
 	end
+	if entry.itemId == "Shelf" then return shelfModel(entry, def) end
+	if entry.itemId == "OpsComputer" then return opsComputerModel(def, ownerUserId) end
 	local w, d = Grid.Dims(def.footprint, 0)
 	local model = Instance.new("Model")
 	local block = part(model, "Body", Vector3.new(w * Grid.CELL - 0.4, def.height, d * Grid.CELL - 0.4), CFrame.new(0, def.height / 2, 0), def.color)
@@ -243,7 +304,7 @@ function FacilityService.RenderLayout(player)
 		local def = BuildRules.Item(entry.itemId)
 		local x, z = Grid.Parse(entry.cell)
 		if def and x then
-			local m = itemModel(entry, def)
+			local m = itemModel(entry, def, player.UserId)
 			m.Name = entry.itemId
 			m:SetAttribute("ItemUid", entry.uid)
 			m:SetAttribute("ItemId", entry.itemId)

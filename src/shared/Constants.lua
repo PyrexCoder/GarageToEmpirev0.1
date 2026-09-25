@@ -19,6 +19,7 @@ return {
 
 	LEADERBOARD_REFRESH_SECONDS = 60,
 	LEADERBOARD_SIZE = 20,
+	LEADERBOARD_BOARD_ROWS = 10, -- physical board near spawn
 	AUTOSAVE_SECONDS = 120,
 	LOW_STOCK_SECONDS = 20, -- UI warns when a product will sell out within this many seconds
 
@@ -56,6 +57,24 @@ return {
 	BULK_ORDER_MULTIPLIER = 10,
 	VIRAL_SECONDS = 30,
 	SUPPLIER_DELAY_MULTIPLIER = 2,
+
+	-- Order queue (sales arrive as orders you accept)
+	ORDER_QUEUE_MAX = 10, -- extra orders are lost (count as missed)
+	ORDER_EXPIRY_SECONDS = 60, -- Normal / Bundle / Return; Rush expires when the next van leaves
+	SPECIAL_ORDER_CHANCE = { 0.08, 0.10, 0.12, 0.15 }, -- by tier, per generated order
+	RUSH_BONUS = 0.5,
+	RUSH_FAIL_FOLLOWERS = 0.02, -- Rush expired or declined
+	BUNDLE_BONUS = 0.25,
+	RETURN_REFUND_SHARE = 0.5, -- of a recent order's value
+	RETURN_DECLINE_FOLLOWERS = 0.01, -- Return declined or ignored
+	SPECIAL_ORDER_MIN_TIER = { Rush = 1, Bundle = 2, Return = 2 },
+	CUSTOMER_SERVICE_ORDERS_PER_TICK = 3, -- per Customer Service staff member
+
+	-- Physical stock on shelves (space units)
+	SHELF_CAPACITY = { 20, 45, 100 }, -- by shelf level
+	SHELF_LEVEL_NAMES = { "Wire", "Metal", "Pallet Rack" },
+	SHELF_UPGRADE_COST = { 0, 500, 4000 }, -- cost to reach that level
+	SHELF_LEVEL_TIER = { 1, 1, 3 }, -- facility tier needed for that level
 
 	STARTING_FOLLOWERS = 100,
 	-- Followers → sell rate: 1 + log10(followers / 100) × FOLLOWER_SELL_SCALE, clamped

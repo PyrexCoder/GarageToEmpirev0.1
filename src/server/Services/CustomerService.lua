@@ -1,8 +1,7 @@
--- Customer feedback and random events.
---   * OrderPlaced(skuId, units, revenue): one message per SKU per tick that sold
+-- Random events (OrderPlaced for accepted orders is fired by OrderService).
 --   * Random events every EVENT_INTERVAL_MIN–MAX seconds per player, announced with
 --     EventFired(eventId, payload). State lives in data.events so Economy/UI see it:
---       BulkOrder     — one in-stock SKU sells 10x on the next tick (ProductService)
+--       BulkOrder     — one in-stock SKU's next order is 10x, a big Normal order (OrderService)
 --       Viral         — +1 free ad level on all SKUs for VIRAL_SECONDS (Economy.EffectiveAdLevel)
 --       SupplierDelay — the next restock's delay is doubled (InventoryService.Restock)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,14 +13,6 @@ local rng = Random.new()
 
 local function schedule(data)
 	data.events.nextEventAt = os.time() + rng:NextInteger(Constants.EVENT_INTERVAL_MIN, Constants.EVENT_INTERVAL_MAX)
-end
-
--- Sales from ProductService.Tick
-function CustomerService.OnSales(player, sales)
-	local remote = ReplicatedStorage.Remotes.OrderPlaced
-	for _, sale in ipairs(sales) do
-		remote:FireClient(player, sale.skuId, sale.units, sale.revenue)
-	end
 end
 
 local function inStockSkus(data)

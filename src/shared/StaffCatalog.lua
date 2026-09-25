@@ -2,6 +2,10 @@
 -- role's tier, and cash above the restock reserve. Wages are charged every
 -- sell tick (5s) from pending first, then cash. Effects are applied in Economy.
 return {
+	CustomerService = {
+		name = "Customer Service", order = 0, description = "Auto-accepts up to 3 Normal orders per tick (never Rush, Bundle or Return)",
+		hireCost = 2000, wagePerTick = 5, max = 2, unlockTier = 1,
+	},
 	Packer = {
 		name = "Packer", order = 1, description = "−20% delivery time and −2s payout cycle",
 		hireCost = 1000, wagePerTick = 2.5, max = 3, unlockTier = 1,

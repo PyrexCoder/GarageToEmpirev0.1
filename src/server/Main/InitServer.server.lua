@@ -11,7 +11,8 @@ Remotes.Parent = ReplicatedStorage
 for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRebirth", "DataUpdated", "LeaderboardUpdated", "ActionResult", "RequestSync", "PayoutReceived", "ShipNow", "DiscontinueProduct",
 	"BuyTile", "UpgradeTile", "SellTileUpgrade", "PlaceItem", "MoveItem", "SellItem", "MoveFacility", "SetPaint", "SetBrandName",
 	"HireStaff", "FireStaff", "OrderPlaced", "EventFired",
-	"InboxUpdated", "InboxRespond" }) do
+	"InboxUpdated", "InboxRespond",
+	"AcceptOrder", "DeclineOrder", "AssignShelf", "UpgradeShelf" }) do
 	if not Remotes:FindFirstChild(name) then
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
@@ -36,6 +37,7 @@ local BuildService = require(Services.BuildService)
 local StaffService = require(Services.StaffService)
 local CustomerService = require(Services.CustomerService)
 local InboxService = require(Services.InboxService)
+local OrderService = require(Services.OrderService)
 
 DataService.StartAutosave()
 GamepassService.Start()
@@ -87,9 +89,9 @@ Remotes.SetAdSpend.OnServerEvent:Connect(function(player, skuId, level)
 	reply(player, "SetAdSpend", AdSpendService.SetLevel(player, skuId, level))
 end)
 
-Remotes.RestockRequest.OnServerEvent:Connect(function(player, skuId)
-	if type(skuId) ~= "string" then return end
-	reply(player, "RestockRequest", InventoryService.Restock(player, skuId))
+Remotes.RestockRequest.OnServerEvent:Connect(function(player, skuId, units)
+	if type(skuId) ~= "string" or (units ~= nil and type(units) ~= "number") then return end
+	reply(player, "RestockRequest", InventoryService.Restock(player, skuId, units))
 end)
 
 Remotes.RequestRebirth.OnServerEvent:Connect(function(player)
@@ -150,6 +152,26 @@ Remotes.FireStaff.OnServerEvent:Connect(function(player, role)
 	reply(player, "FireStaff", StaffService.Fire(player, role))
 end)
 
+Remotes.AcceptOrder.OnServerEvent:Connect(function(player, id)
+	if type(id) ~= "number" then return end
+	reply(player, "AcceptOrder", OrderService.Accept(player, id))
+end)
+
+Remotes.DeclineOrder.OnServerEvent:Connect(function(player, id)
+	if type(id) ~= "number" then return end
+	reply(player, "DeclineOrder", OrderService.Decline(player, id))
+end)
+
+Remotes.AssignShelf.OnServerEvent:Connect(function(player, uid, skuId)
+	if type(uid) ~= "number" or type(skuId) ~= "string" then return end
+	reply(player, "AssignShelf", BuildService.AssignShelf(player, uid, skuId))
+end)
+
+Remotes.UpgradeShelf.OnServerEvent:Connect(function(player, uid)
+	if type(uid) ~= "number" then return end
+	reply(player, "UpgradeShelf", BuildService.UpgradeShelf(player, uid))
+end)
+
 Remotes.InboxRespond.OnServerEvent:Connect(function(player, id, accepted)
 	if type(id) ~= "number" or type(accepted) ~= "boolean" then return end
 	reply(player, "InboxRespond", InboxService.Respond(player, id, accepted))
@@ -174,7 +196,7 @@ RunService.Heartbeat:Connect(function(dt)
 			InventoryService.Tick(player)
 			InboxService.Tick(player) -- fills wholesale reservations from new stock before sales
 			AdSpendService.Tick(player, tick)
-			CustomerService.OnSales(player, ProductService.Tick(player, tick))
+			OrderService.Tick(player, tick) -- sales arrive as orders
 			InventoryService.AutoRestockTick(player)
 			BuildService.Tick(player, tick)
 			CustomerService.Tick(player)

@@ -36,7 +36,18 @@ return {
 
 	followers = Constants.STARTING_FOLLOWERS,
 
-	staff = { Packer = 0, Marketer = 0, Buyer = 0, Manager = 0 },
+	staff = { CustomerService = 0, Packer = 0, Marketer = 0, Buyer = 0, Manager = 0 },
+
+	-- Orders waiting for Accept / Decline: { id, type, skuId, units, skuId2, units2, total, refund, big, expiresAt }
+	orderQueue = {},
+	nextOrderId = 1,
+	-- Ops Computer analytics (this run)
+	analytics = {
+		minutes = {}, -- { t = os.time() // 60, revenue } for the last 10 minutes
+		skuRevenue = {}, -- [skuId] = revenue this run
+		recentTotals = {}, -- last 10 accepted order totals (Return orders refund one)
+		ordersMissed = 0,
+	},
 
 	-- Accepted Phone deals (resolve on return, like restocks)
 	deals = {

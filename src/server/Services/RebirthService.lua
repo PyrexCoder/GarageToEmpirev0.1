@@ -31,7 +31,9 @@ function RebirthService.Rebirth(player)
 		data.inventory[skuId] = { stock = 10, incoming = 0, adSpendLevel = 0, sellCarry = 0 }
 	end
 	data.deliveries = {}
-	data.staff = { Packer = 0, Marketer = 0, Buyer = 0, Manager = 0 }
+	data.staff = { CustomerService = 0, Packer = 0, Marketer = 0, Buyer = 0, Manager = 0 }
+	data.orderQueue = {}
+	data.analytics = { minutes = {}, skuRevenue = {}, recentTotals = {}, ordersMissed = 0 }
 	InboxService.OnRebirth(player, data)
 	data.facilityTier = 1
 	-- Grid back to the starter kit; decor unlocks, paint and brand name are kept
