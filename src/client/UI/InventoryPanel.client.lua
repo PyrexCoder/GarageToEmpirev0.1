@@ -341,7 +341,12 @@ local function render(data)
 			if lowStock and inv.stock > 0 then
 				row.Stock.TextColor3 = COLORS.LowStock
 			end
-			row.Restock.BackgroundColor3 = if data.cash < sku.restockCost then COLORS.Disabled
+			local emergency = Economy.EmergencyRestockSku(data) == skuId
+			row.Restock.Text = if emergency
+				then ("Emergency restock · Free")
+				else ("Restock +%d · %s"):format(sku.restockUnits, Format.Money(sku.restockCost))
+			row.Restock.BackgroundColor3 = if emergency then COLORS.Primary
+				elseif data.cash < sku.restockCost then COLORS.Disabled
 				elseif lowStock then COLORS.LowStock
 				else COLORS.Success
 		end

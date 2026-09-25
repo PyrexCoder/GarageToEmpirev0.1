@@ -15,6 +15,7 @@ local Grid = require(ReplicatedStorage.Shared.Grid)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local StationCatalog = require(ReplicatedStorage.Shared.StationCatalog)
 local DecorCatalog = require(ReplicatedStorage.Shared.DecorCatalog)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local ClientState = require(script.Parent.ClientState)
 local Format = require(script.Parent.Format)
 local Toast = require(script.Parent.Toast)
@@ -49,7 +50,7 @@ local DECOR_IDS = sortedIds(DecorCatalog)
 
 -- State ----------------------------------------------------------------------
 local active = false
-local tool = nil -- "place" | "move" | "tiles" | nil
+local tool = nil -- "place" | "move" | "tiles" | "sellTiles" | nil
 local selectedId = nil -- item being placed
 local movingUid = nil -- placed item being moved
 local rotation = 0
@@ -241,6 +242,7 @@ local function setTool(newTool, itemId, uid)
 	hint.Text = if newTool == "place" then "Click to place · R rotate · Q / right-click cancel"
 		elseif newTool == "move" then "Click to move here · R rotate · Q / right-click cancel"
 		elseif newTool == "tiles" then "Click a tile to buy or upgrade · Q / right-click cancel"
+		elseif newTool == "sellTiles" then "Click an epoxy/polished tile to sell its upgrade · Q / right-click cancel"
 		else "Click a placed item to move or sell it"
 end
 
@@ -332,6 +334,7 @@ local function itemCards(data, ids, catalog)
 		local price = if stored > 0 then ("Free · %d in storage"):format(stored) else Format.Money(BuildRules.ItemCost(data, itemId))
 		local lines = { lock or price }
 		if def.description then table.insert(lines, def.description) end
+		table.insert(lines, ("Sells back for %d%%"):format(Constants.SELL_REFUND * 100))
 		card(i, def.name, lines, selectedId == itemId and tool == "place", function()
 			if lock then
 				Toast.Show(def.name .. ": " .. lock)
@@ -353,6 +356,15 @@ local function floorCards(data)
 	table.insert(lines, "Rating: concrete 1 pt, epoxy 2, polished 3")
 	card(1, "Buy / upgrade tiles", lines, tool == "tiles", function()
 		setTool(if tool == "tiles" then nil else "tiles")
+		renderContent()
+	end)
+	local sellLines = { ("Refunds %d%% of an upgrade"):format(Constants.SELL_REFUND * 100) }
+	for level = 2, Constants.MAX_TILE_LEVEL do
+		table.insert(sellLines, ("%s → +%s"):format(TILE_NAMES[level], Format.Money(math.floor(BuildRules.TileCost(tier, level) * Constants.SELL_REFUND))))
+	end
+	table.insert(sellLines, "Concrete can't be sold")
+	card(2, "Sell upgrades", sellLines, tool == "sellTiles", function()
+		setTool(if tool == "sellTiles" then nil else "sellTiles")
 		renderContent()
 	end)
 end
@@ -505,7 +517,7 @@ local function openPopup(entry, screenPos)
 	local def = BuildRules.Item(entry.itemId)
 	popupUid = entry.uid
 	popupTitle.Text = def and def.name or entry.itemId
-	sellBtn.Text = ("Sell (+%s)"):format(Format.Money(math.floor((entry.paid or 0) * Constants.SELL_REFUND)))
+	sellBtn.Text = ("Sell for %s"):format(Format.Money(math.floor((entry.paid or 0) * Constants.SELL_REFUND)))
 	popup.Position = UDim2.new(0, screenPos.X + 12, 0, screenPos.Y - 20)
 	popup.Visible = true
 end
@@ -526,6 +538,13 @@ local function itemUnderMouse()
 		node = node.Parent
 	end
 	return nil
+end
+
+-- True if spending `cost` would leave less than the cheapest restock
+local function leavesTooLittle(data, cost)
+	if cost <= 0 then return false end
+	local _, cheapest = Economy.CheapestRestock(data)
+	return cheapest ~= math.huge and data.cash - cost < cheapest
 end
 
 -- Per-frame preview ------------------------------------------------------------
@@ -554,24 +573,33 @@ RunService.RenderStepped:Connect(function()
 	local mouse = UserInputService:GetMouseLocation()
 	cursorLabel.Position = UDim2.new(0, mouse.X + 16, 0, mouse.Y - 36)
 
-	if tool == "tiles" then
+	if tool == "tiles" or tool == "sellTiles" then
 		if not Grid.InBounds(tier, cx, cz) then
 			hideGhost()
 			return
 		end
 		local key = Grid.Key(cx, cz)
 		local level = data.tiles[key] or 0
-		local text, valid
-		if level >= Constants.MAX_TILE_LEVEL then
+		local text, valid, warn
+		if tool == "sellTiles" then
+			if level <= 1 then
+				text, valid = if level == 1 then "Concrete can't be sold" else "Not bought", false
+			else
+				local refund = math.floor(BuildRules.TileCost(tier, level) * Constants.SELL_REFUND)
+				text, valid = ("Sell %s → %s  +%s"):format(TILE_NAMES[level], TILE_NAMES[level - 1], Format.Money(refund)), true
+			end
+		elseif level >= Constants.MAX_TILE_LEVEL then
 			text, valid = "Polished (max)", false
 		else
 			local cost = BuildRules.TileCost(tier, level + 1)
 			valid = data.cash >= cost
+			warn = valid and leavesTooLittle(data, cost)
 			text = ("%s %s %s"):format(if level == 0 then "Buy" else "Upgrade to", TILE_NAMES[level + 1], Format.Money(cost))
+			if warn then text ..= " · leaves too little to restock" end
 		end
 		ghost.Size = Vector3.new(Grid.CELL - 0.1, 0.5, Grid.CELL - 0.1)
 		ghost.CFrame = Grid.FootprintCFrame(buildArea, tier, { 1, 1 }, cx, cz, 0) * CFrame.new(0, 0.3, 0)
-		ghost.Color = if valid then COLORS.Valid else COLORS.Invalid
+		ghost.Color = if not valid then COLORS.Invalid elseif warn then Theme.Colors.Warning else COLORS.Valid
 		ghost.Parent = workspace
 		cursorLabel.Text = text
 		cursorLabel.Visible = true
@@ -590,11 +618,14 @@ RunService.RenderStepped:Connect(function()
 	local key = Grid.Key(ax, az)
 	local ok, err = BuildRules.CanPlace(data, selectedId, key, rotation, movingUid)
 	local text
+	local warn = false
 	if tool == "place" then
 		local stored = BuildRules.StoredEntry(data, selectedId)
 		local cost = if stored then 0 else BuildRules.ItemCost(data, selectedId)
 		if ok and cost > data.cash then ok, err = false, "insufficient_funds" end
+		warn = ok and leavesTooLittle(data, cost)
 		text = def.name .. " · " .. (if stored then "Free (storage)" else Format.Money(cost))
+		if warn then text ..= " · leaves too little to restock" end
 	else
 		text = "Move " .. def.name
 	end
@@ -611,7 +642,7 @@ RunService.RenderStepped:Connect(function()
 	local height = math.max(def.height, 0.5)
 	ghost.Size = Vector3.new(def.footprint[1] * Grid.CELL - 0.3, height, def.footprint[2] * Grid.CELL - 0.3)
 	ghost.CFrame = cf * CFrame.new(0, height / 2, 0)
-	ghost.Color = if ok then COLORS.Valid else COLORS.Invalid
+	ghost.Color = if not ok then COLORS.Invalid elseif warn then Theme.Colors.Warning else COLORS.Valid
 	ghost.Parent = workspace
 	cursorLabel.Text = text
 	cursorLabel.Visible = true
@@ -644,7 +675,11 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	elseif input.KeyCode == Enum.KeyCode.R and (tool == "place" or tool == "move") then
 		rotation = (rotation + 1) % 4
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
-		if tool == "tiles" then
+		if tool == "sellTiles" then
+			if hoverCell and hoverCell.valid then
+				Remotes.SellTileUpgrade:FireServer(hoverCell.key)
+			end
+		elseif tool == "tiles" then
 			if hoverCell then
 				local level = (ClientState.data.tiles[hoverCell.key] or 0)
 				if level == 0 then
@@ -675,7 +710,7 @@ end)
 
 -- Feedback for sells
 Remotes.ActionResult.OnClientEvent:Connect(function(action, ok, value)
-	if action == "SellItem" and ok then
+	if (action == "SellItem" or action == "SellTileUpgrade") and ok then
 		Toast.Show(("Sold for %s"):format(Format.Money(value or 0)))
 	elseif action == "SetBrandName" and ok then
 		Toast.Show(("Brand renamed to %s"):format(tostring(value)))

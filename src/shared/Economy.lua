@@ -3,6 +3,7 @@
 local Constants = require(script.Parent.Constants)
 local Grid = require(script.Parent.Grid)
 local StationCatalog = require(script.Parent.StationCatalog)
+local ProductCatalog = require(script.Parent.ProductCatalog)
 
 local Economy = {}
 
@@ -151,6 +152,33 @@ function Economy.MoveRequirements(data)
 	}
 	req.ready = req.revenueOk and req.ratingOk and req.cashOk
 	return req
+end
+
+-- Soft-lock safety net --------------------------------------------------------
+
+-- Cheapest restock among owned products (skuId, cost), or nil if none owned
+function Economy.CheapestRestock(data)
+	local bestId, bestCost = nil, math.huge
+	for skuId in pairs(data.inventory) do
+		local sku = ProductCatalog[skuId]
+		if sku and sku.restockCost < bestCost then
+			bestId, bestCost = skuId, sku.restockCost
+		end
+	end
+	return bestId, bestCost
+end
+
+-- Returns the skuId that gets a free emergency restock when the player can't
+-- earn anything: every product out of stock, nothing on the way, no pending
+-- sales, and not enough cash for the cheapest restock. Otherwise nil.
+function Economy.EmergencyRestockSku(data)
+	if data.pendingBalance >= 1 then return nil end
+	for _, inv in pairs(data.inventory) do
+		if inv.stock > 0 or inv.incoming > 0 then return nil end
+	end
+	local skuId, cost = Economy.CheapestRestock(data)
+	if skuId and data.cash < cost then return skuId end
+	return nil
 end
 
 -- Sales ---------------------------------------------------------------------

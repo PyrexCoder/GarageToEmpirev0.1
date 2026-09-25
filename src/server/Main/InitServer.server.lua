@@ -9,7 +9,7 @@ local Remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Fol
 Remotes.Name = "Remotes"
 Remotes.Parent = ReplicatedStorage
 for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRebirth", "DataUpdated", "LeaderboardUpdated", "ActionResult", "RequestSync", "PayoutReceived", "ShipNow", "DiscontinueProduct",
-	"BuyTile", "UpgradeTile", "PlaceItem", "MoveItem", "SellItem", "MoveFacility", "SetPaint", "SetBrandName" }) do
+	"BuyTile", "UpgradeTile", "SellTileUpgrade", "PlaceItem", "MoveItem", "SellItem", "MoveFacility", "SetPaint", "SetBrandName" }) do
 	if not Remotes:FindFirstChild(name) then
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
@@ -102,6 +102,10 @@ end)
 
 Remotes.UpgradeTile.OnServerEvent:Connect(function(player, cellKey)
 	reply(player, "UpgradeTile", BuildService.UpgradeTile(player, cellKey))
+end)
+
+Remotes.SellTileUpgrade.OnServerEvent:Connect(function(player, cellKey)
+	reply(player, "SellTileUpgrade", BuildService.SellTileUpgrade(player, cellKey))
 end)
 
 Remotes.PlaceItem.OnServerEvent:Connect(function(player, itemId, cellKey, rotation)

@@ -95,7 +95,14 @@
 - [x] Shared `Theme.lua` (colours, fonts, cards, buttons, bars); every panel uses it
 - [x] Dashboard rebuilt as Stats + Facility cards (no text floating over the world); payout progress bar
 - [x] Products panel pinned top-right above the toolbar; Top Brands bottom-left, collapsed; DEV tools collapsed
+- [x] Top Brands is a button that opens a centred panel above all other UI (was hidden behind the Stats card)
+- [x] Sell prices shown up front: popup "Sell for $X", cards "Sells back for 50%", Floor tab lists upgrade refunds
 - [ ] Verify layout in Studio at 1280×720 and 1920×1080; send screenshots of anything still messy
+
+### Soft-lock fixes (playtest feedback)
+- [x] `SellTileUpgrade`: refund 50% of an epoxy/polished upgrade ("Sell upgrades" tool in the Floor tab); concrete can't be sold
+- [x] Emergency restock: fully stuck players get their cheapest restock free
+- [x] Build preview warns (orange) when a purchase would leave too little cash to restock
 - [ ] Phase 4: small-screen / mobile scaling
 
 ## Later

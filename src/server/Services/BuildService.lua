@@ -104,6 +104,25 @@ function BuildService.UpgradeTile(player, cellKey)
 	return true
 end
 
+-- Sells back the tile's top upgrade (polished → epoxy, epoxy → concrete) for
+-- SELL_REFUND of that upgrade's cost. Concrete can't be sold (fresh facilities
+-- start with free concrete, so refunding it would be free money).
+function BuildService.SellTileUpgrade(player, cellKey)
+	local data = DataService.Get(player)
+	if not data then return false, "no_data" end
+	local x, z = Grid.Parse(cellKey)
+	if not x or not Grid.InBounds(data.facilityTier, x, z) then return false, "invalid_cell" end
+	local level = data.tiles[cellKey] or 0
+	if level <= 1 then return false, "cannot_sell_concrete" end
+	local refund = math.floor(BuildRules.TileCost(data.facilityTier, level) * Constants.SELL_REFUND)
+	data.tiles[cellKey] = level - 1
+	data.cash += refund
+	data.layoutVersion += 1
+	FacilityService.UpdateTile(player, cellKey)
+	DataService.Sync(player)
+	return true, refund
+end
+
 -- Places from storage if one is stored (free), otherwise buys a new one
 function BuildService.PlaceItem(player, itemId, cellKey, rotation)
 	local data = DataService.Get(player)

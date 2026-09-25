@@ -17,6 +17,7 @@ local ERROR_TEXT = {
 	max_owned = "You already own the maximum of this item",
 	already_bought = "That tile is already bought",
 	max_level = "That tile is already fully upgraded",
+	cannot_sell_concrete = "Concrete can't be sold — only epoxy and polished upgrades",
 	revenue_too_low = "Not enough revenue this run to move yet",
 	rating_too_low = "Raise your Facility Rating to 80% first",
 	max_tier = "You're already at the top facility",

@@ -46,6 +46,7 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 - Delivery van is a client-only visual (`VanController`): needs `VanSpawn`/`VanDock` Attachments in the facility model and `ReplicatedStorage/Vehicles/DeliveryVan` (not ServerStorage — clients can't see it). Plots get an `OwnerUserId` attribute so the client can find its own.
 - New players and rebirths start with `Constants.STARTER_SKUS` (Basic Tee only), ads off, and the starter kit (1 Shelf = 1 product slot). A second Shelf ($800) opens a second product.
 - **Restocks** cost `RESTOCK_COST_SHARE` (40%) × restockUnits × sellPrice, derived in `ProductCatalog.lua`.
+- **Soft-lock safety net:** if every product is out of stock, nothing is on the way, pending < $1 and cash < the cheapest restock, that cheapest restock is free (`Economy.EmergencyRestockSku`; Products panel shows "Emergency restock · Free"). Build previews turn orange with "leaves too little to restock" when a purchase would drop cash below the cheapest restock.
 - **Discontinue:** `DiscontinueProduct(skuId)` frees a slot; leftover stock clears at `CLEARANCE_RATE` (50%) into pending. Not allowed with a delivery on the way or for the last product. `data.launchedSKUs` tracks launches this run: only the first launch gets `startingStock`, relaunches start at 0 (stops discontinue/relaunch farming). Rebirth resets it to the starters.
 - **Revenue stats:** `stats.totalRevenue` = this run (tier move, rebirth gate; reset on rebirth). `stats.lifetimeRevenue` = all runs, never reset (leaderboard). Both increase at sale time.
 - **Facilities:** `FacilityService` generates 6 placeholder plots (100×100) if `Workspace/Plots` is empty and a placeholder building if a tier model is missing (or lacks BuildArea/Dock). Models go on the plot's top surface (pivot at base centre, front = plot LookVector). Players spawn at their plot.
@@ -54,7 +55,7 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 
 ## Build grid (Phase 2)
 - Facility models (per tier) contain a `BuildArea` part (columns × 4 by rows × 4 studs, `Constants.GRID_SIZES`) and a `Dock` part centred on its front edge. Cells are 4 studs; keys are `"x,z"` (x = column, z = row, z = 0 at the Dock). Shared grid maths: `shared/Grid.lua`.
-- **Tiles:** `data.tiles[key]` = 1 concrete, 2 epoxy, 3 polished (missing = unbought). Fresh facilities start with 40% concrete, filled from the front. Buy $20/$60/$250/$1,000 per cell by tier; epoxy 3×, polished 8× that.
+- **Tiles:** `data.tiles[key]` = 1 concrete, 2 epoxy, 3 polished (missing = unbought). Fresh facilities start with 40% concrete, filled from the front. Buy $20/$60/$250/$1,000 per cell by tier; epoxy 3×, polished 8× that. `SellTileUpgrade` refunds 50% of the top upgrade (polished → epoxy → concrete); concrete can't be sold (starting tiles are free).
 - **Facility Rating** = (concrete 1 + epoxy 2 + polished 3 points) ÷ (cells × 2), capped at 100%.
 - **Stations** (`shared/StationCatalog.lua`; next one costs `baseCost × costGrowth^(owned − 1)`):
 
@@ -120,7 +121,7 @@ Gamepasses: DoubleCash, AutoRestock, PremiumAdReach, VIPHQSkin. Dev products: In
 ## Style
 Clean, bright, modern startup/e-commerce dashboard. Not cartoonish.
 - All panels use `src/client/UI/Theme.lua` (colours, fonts, `Card`, `Label`, `Button`, `Bar`, `Stack`/`Row`). Don't hard-code colours or fonts in panels.
-- Screen layout: left column = Stats card (cash, pending + payout bar, Ship Now, income, followers) and Facility card (tier, rating, move requirements, Move, Sell the Brand). Right = Products panel. Bottom centre = Build button/panel. Bottom left = Top Brands (collapsed). Top centre = toasts. Studio DEV tools collapsed next to the Products panel.
+- Screen layout: left column = Stats card (cash, pending + payout bar, Ship Now, income, followers) and Facility card (tier, rating, move requirements, Move, Sell the Brand). Right = Products panel. Bottom centre = Build button/panel. Bottom left = "Top Brands" button (opens a centred panel above everything). Top centre = toasts. Studio DEV tools collapsed next to the Products panel.
 
 ## Workflow
 Work through TASKS.md phase by phase. Do not skip Phase 0 (boot + data) — everything depends on it. After each phase: `rojo build -o build.rbxl` must succeed and Studio must boot with no output errors.

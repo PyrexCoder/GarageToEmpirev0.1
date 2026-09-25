@@ -2,6 +2,7 @@
 -- os.time() arrival stamp, so stock that's on the way survives leaving/rejoining.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local DataService = require(script.Parent.DataService)
 
 local InventoryService = {}
@@ -18,9 +19,13 @@ function InventoryService.Restock(player, skuId)
 	if not data then return false, "no_data" end
 	local inv = data.inventory[skuId]
 	if not inv then return false, "not_owned" end
-	if data.cash < sku.restockCost then return false, "insufficient_funds" end
+	-- Safety net: a player who can't earn anything gets their cheapest restock free
+	local emergency = Economy.EmergencyRestockSku(data) == skuId
+	if not emergency and data.cash < sku.restockCost then return false, "insufficient_funds" end
 
-	data.cash -= sku.restockCost
+	if not emergency then
+		data.cash -= sku.restockCost
+	end
 	addDelivery(data, skuId, sku.restockUnits, os.time() + sku.supplyDelaySeconds)
 
 	DataService.Sync(player)
