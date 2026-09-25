@@ -153,7 +153,11 @@ function DataService.StartAutosave()
 
 	game:BindToClose(function()
 		for userId, data in pairs(cache) do
-			task.spawn(write, userId, data)
+			task.spawn(function()
+				if write(userId, data) then
+					print(("[DataService] Saved %d on shutdown (cash=%s)"):format(userId, tostring(data.cash)))
+				end
+			end)
 		end
 		-- Also waits on saves started by PlayerRemoving -> Release during shutdown.
 		local deadline = os.clock() + SHUTDOWN_TIMEOUT

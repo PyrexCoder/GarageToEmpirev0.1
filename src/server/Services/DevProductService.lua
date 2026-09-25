@@ -7,7 +7,16 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
 
-local receiptStore = DataStoreService:GetDataStore("ProcessedReceipts_v1")
+local receiptStore
+do
+	local ok, result = pcall(function() return DataStoreService:GetDataStore("ProcessedReceipts_v1") end)
+	if ok then
+		receiptStore = result
+	else
+		warn("[DevProductService] Receipt store unavailable, purchases will be deferred:", result)
+	end
+end
+
 local DevProductService = {}
 
 local function grant(player, productId)
@@ -28,6 +37,8 @@ end
 
 function DevProductService.Start()
 	MarketplaceService.ProcessReceipt = function(receiptInfo)
+		-- Without the receipt store we can't guarantee a grant happens only once
+		if not receiptStore then return Enum.ProductPurchaseDecision.NotProcessedYet end
 		local key = receiptInfo.PlayerId .. "_" .. receiptInfo.PurchaseId
 		local okCheck, already = pcall(function() return receiptStore:GetAsync(key) end)
 		if okCheck and already then

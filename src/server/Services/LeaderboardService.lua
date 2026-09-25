@@ -4,18 +4,28 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local DataService = require(script.Parent.DataService)
 
-local ordered = DataStoreService:GetOrderedDataStore("LifetimeRevenue_v1")
+local ordered
+do
+	local ok, result = pcall(function() return DataStoreService:GetOrderedDataStore("LifetimeRevenue_v1") end)
+	if ok then
+		ordered = result
+	else
+		warn("[LeaderboardService] OrderedDataStore unavailable, leaderboard disabled:", result)
+	end
+end
+
 local LeaderboardService = {}
 
 local function push(player)
 	local data = DataService.Get(player)
-	if not data then return end
+	if not data or not ordered then return end
 	local prev = player:GetAttribute("LeaderboardLifetime") or 0
 	local lifetime = prev + data.stats.sessionRevenue
 	pcall(function() ordered:SetAsync(tostring(player.UserId), math.floor(lifetime)) end)
 end
 
 function LeaderboardService.Refresh()
+	if not ordered then return end
 	for _, p in ipairs(Players:GetPlayers()) do push(p) end
 	local ok, pages = pcall(function()
 		return ordered:GetSortedAsync(false, Constants.LEADERBOARD_SIZE)

@@ -5,9 +5,9 @@
 - [x] DataService: Load on join, Save on leave, autosave 120s, BindToClose
 - [x] Schema merge so new fields don't break old saves
 - [ ] Verify: join → leave → rejoin keeps cash  *(needs Studio run — see steps below)*
-- [ ] `rojo build -o build.rbxl` succeeds (Rojo not installed on this machine yet)
+- [x] `rojo build -o build.rbxl` succeeds
 
-**Verify steps:** publish the place, enable Game Settings → Security → "Enable Studio Access to API Services", Play → note `[DataService] Loaded <name> (cash=…)` → let it run ~30s so starter sales/ad spend change cash → Stop (look for `Saved <name> on leave (cash=X)`) → Play again → `Loaded` shows the same X and `new=false`.
+**Verify steps:** publish the place, enable Game Settings → Security → "Enable Studio Access to API Services", Play → note `[DataService] Loaded <name> (cash=…)` → let it run ~30s so starter sales/ad spend change cash → Stop (look for `Saved <name> on leave (cash=X)` or `Saved <userId> on shutdown (cash=X)`) → Play again → `Loaded` shows the same X and `new=false`.
 
 ## Phase 1 — Core Loop
 - [ ] ProductService.BuySKU with tier + slot-count gating
