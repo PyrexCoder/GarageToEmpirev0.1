@@ -66,7 +66,13 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 - **Placement:** `data.placed = { { itemId, cell, rotation } }`. `PlaceItem` / `MoveItem` / `SellItem` (50% refund). The server checks every cell is bought, the footprint fits the BuildArea, and nothing overlaps.
 - **Bonuses** (all in `Economy.lua`): tile level under a station +2% per level to its effect; PackingTable touching the Dock +10%; Shelf touching a PackingTable +5% sell rate.
 - **Slots and seats:** SKU slots = Shelf count (replaces `TIER_SLOTS`). Staff cap = Desk count.
-- **Open questions:** what now triggers a tier-up; what happens to tiles/stations when moving to a bigger facility; starter Shelf so the Tee has a slot; Conveyor/ServerRack effects and the RingLight rate; the rest of the client build-mode spec.
+- **Conveyor (T3):** a Shelf connected to a PackingTable through a chain of Conveyors counts as adjacent. **ServerRack (T4):** +1 max inbox messages and −15% inbox interval each, max 3. **RingLight:** +followers/min — T1 5, T2 20, T3 80, T4 300 — written to `data.followers` (used from Phase 2.5).
+- **Starter kit:** new players and every rebirth get 1 free Shelf + 1 free PackingTable next to the Dock.
+- **Build mode (client):** toggle button; click to place; click a placed item to Move or Sell; Esc exits; only works inside your own plot.
+- **Tier move** (replaces auto tier-up): a "Move to <next>" button appears when this run's revenue ≥ threshold AND Facility Rating ≥ 80% AND cash ≥ `MOVE_COST[tier]` (~40% of threshold). Moving spends the cash, puts all stations and decor in `data.storage` (re-place free), and the new facility starts at 40% concrete. Paint and brand name carry over.
+- **Customization (cosmetic, no stats):** `shared/DecorCatalog.lua` (plants, posters, couches, neon signs, rugs; `cosmetic = true`, same Place/Move/Sell remotes). `data.paint = { walls, floor }` via `SetPaint`. `data.brandName` (≤20 chars, `TextService:FilterStringAsync`, reject on filter failure) via `SetBrandName`, shown on the facility sign and van. `data.unlockedDecor[itemId]`; premium sets via gamepass/dev product (placeholder IDs).
+- **Rebirth:** tiles, placed items and storage reset to the starter kit; decor unlocks, paint and brand name are kept.
+- **Open questions:** Facility Rating formula; price table approval.
 
 ## Phase 2.5 design (not built yet — see TASKS.md)
 **Numbers.** `shared/NumberFormat.lua`: 3 significant digits + K, M, B, T, Qa, Qi, then aa, ab … az, ba …, no cap. All client money text goes through it. Cash is a plain number; never save NaN/inf.
