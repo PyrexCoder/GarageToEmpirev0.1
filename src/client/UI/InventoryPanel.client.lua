@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local ClientState = require(script.Parent.ClientState)
 local AdSpendSlider = require(script.Parent.AdSpendSlider)
 local Format = require(script.Parent.Format)
@@ -216,8 +217,7 @@ for index, skuId in ipairs(SKU_ORDER) do
 		Position = UDim2.new(0, 12, 0, 10),
 		Size = UDim2.new(1, -150, 0, 20),
 	})
-	label(shopRow, {
-		Text = ("Sells for %s each"):format(Format.Money(sku.sellPrice)),
+	local shopInfo = label(shopRow, {
 		TextColor3 = COLORS.SubText,
 		TextSize = 13,
 		Position = UDim2.new(0, 12, 0, 32),
@@ -233,7 +233,7 @@ for index, skuId in ipairs(SKU_ORDER) do
 		Remotes.BuyProduct:FireServer(skuId)
 	end)
 
-	shopRows[skuId] = { Frame = shopRow, Button = launch }
+	shopRows[skuId] = { Frame = shopRow, Button = launch, Info = shopInfo }
 end
 
 local function countOwned(data)
@@ -276,16 +276,22 @@ local function render(data)
 	slotsLabel.Text = if slots == math.huge then ("%d products"):format(owned) else ("Slots %d/%d"):format(owned, slots)
 
 	local anyForSale = false
+	local now = workspace:GetServerTimeNow()
 	for skuId, sku in pairs(ProductCatalog) do
 		local inv = data.inventory[skuId]
 		local row = ownedRows[skuId]
 		row.Frame.Visible = inv ~= nil
 		if inv then
-			row.Stock.Text = ("Stock: %d"):format(inv.stock)
+			local earning = if inv.stock > 0
+				then Economy.RevenuePerSecond(sku, Economy.EffectiveAdLevel(data, inv, now), data)
+				else 0
+			row.Stock.Text = if inv.stock > 0
+				then ("Stock: %d  ·  Earning %s"):format(inv.stock, Format.Rate(earning))
+				else "Out of stock  ·  Earning $0/s"
 			row.Stock.TextColor3 = if inv.stock == 0 then COLORS.Warning else COLORS.Text
 			row.Ad.Text = if inv.adSpendLevel == 0
 				then "Ads off"
-				else ("Ads Lv%d · %s/s"):format(inv.adSpendLevel, Format.Money(sku.adCostPerLevel * inv.adSpendLevel))
+				else ("Ads Lv%d · -%s"):format(inv.adSpendLevel, Format.Rate(Economy.AdCostPerSecond(sku, inv.adSpendLevel)))
 			row.Restock.BackgroundColor3 = if data.cash >= sku.restockCost then COLORS.Success else COLORS.Disabled
 		end
 
@@ -294,6 +300,10 @@ local function render(data)
 		shop.Frame.Visible = not isOwned
 		if not isOwned then
 			anyForSale = true
+			shop.Info.Text = ("Earns ~%s  ·  %s each"):format(
+				Format.Rate(Economy.RevenuePerSecond(sku, 0, data)),
+				Format.Money(sku.sellPrice)
+			)
 			local canBuy = false
 			if data.facilityTier < sku.unlockTier then
 				shop.Button.Text = ("Needs %s"):format(Constants.TIER_NAMES[sku.unlockTier])

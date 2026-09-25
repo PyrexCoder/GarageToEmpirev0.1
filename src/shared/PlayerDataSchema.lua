@@ -1,4 +1,12 @@
 local Constants = require(script.Parent.Constants)
+local ProductCatalog = require(script.Parent.ProductCatalog)
+
+local ownedSKUs, inventory = {}, {}
+for _, skuId in ipairs(Constants.STARTER_SKUS) do
+	ownedSKUs[skuId] = true
+	inventory[skuId] = { stock = ProductCatalog[skuId].startingStock, incoming = 0, adSpendLevel = 0, sellCarry = 0 }
+end
+
 return {
 	cash = Constants.STARTING_CASH,
 	facilityTier = 1,
@@ -6,10 +14,8 @@ return {
 	rebirthMultiplier = 1.0,
 	adBoostExpiresAt = 0,
 
-	ownedSKUs = { [Constants.STARTER_SKU] = true },
-	inventory = {
-		[Constants.STARTER_SKU] = { stock = 20, incoming = 0, adSpendLevel = 1, sellCarry = 0 },
-	},
+	ownedSKUs = ownedSKUs,
+	inventory = inventory,
 	-- Pending restocks: { skuId, units, arrivesAt (os.time) }
 	deliveries = {},
 

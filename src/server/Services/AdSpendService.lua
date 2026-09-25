@@ -1,6 +1,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local DataService = require(script.Parent.DataService)
 
 local AdSpendService = {}
@@ -28,7 +29,7 @@ function AdSpendService.Tick(player, dt)
 		if inv.adSpendLevel > 0 then
 			local sku = ProductCatalog[skuId]
 			if sku then
-				local cost = sku.adCostPerLevel * inv.adSpendLevel * dt
+				local cost = Economy.AdCostPerSecond(sku, inv.adSpendLevel) * dt
 				data.cash = math.max(0, data.cash - cost)
 			end
 		end

@@ -1,11 +1,12 @@
 return {
 	SELL_TICK_SECONDS = 5,
-	STARTER_SKU = "basic_tshirt",
+	-- Products every new player (and every rebirth) starts with
+	STARTER_SKUS = { "basic_tshirt", "phone_case" },
 	STARTING_CASH = 100,
 
 	-- lifetime revenue required to reach each tier (index = tier)
 	TIER_THRESHOLDS = { 0, 5000, 50000, 500000 },
-	TIER_SLOTS = { 1, 3, 6, math.huge },
+	TIER_SLOTS = { 2, 3, 6, math.huge },
 	TIER_NAMES = { "Garage", "Storage Unit", "Warehouse", "HQ" },
 
 	REBIRTH_REVENUE_THRESHOLD = 1000000,

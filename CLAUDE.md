@@ -15,7 +15,7 @@ Roblox business tycoon. Player starts in a garage, launches products (SKUs), set
 
 ## Layout
 ```
-src/shared   -> ReplicatedStorage/Shared   (Constants, ProductCatalog, PlayerDataSchema)
+src/shared   -> ReplicatedStorage/Shared   (Constants, ProductCatalog, PlayerDataSchema, Economy)
 src/server   -> ServerScriptService        (Main/InitServer, Services/*)
 src/client   -> StarterPlayerScripts/UI    (dashboard controllers)
 ```
@@ -24,7 +24,7 @@ Remotes live in `ReplicatedStorage/Remotes` and are created by `InitServer` at b
 ## Tiers
 | Tier | Facility | Slots | Unlock (lifetime revenue) |
 |---|---|---|---|
-| 1 | Garage | 1 | 0 |
+| 1 | Garage | 2 | 0 |
 | 2 | Storage Unit | 3 | 5,000 |
 | 3 | Warehouse | 6 | 50,000 |
 | 4 | HQ | unlimited | 500,000 |

@@ -1,6 +1,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local DataService = require(script.Parent.DataService)
 
 local ProductService = {}
@@ -31,12 +32,10 @@ end
 function ProductService.Tick(player, dt)
 	local data = DataService.Get(player)
 	if not data then return end
-	local adBoost = os.time() < (data.adBoostExpiresAt or 0)
 	for skuId, inv in pairs(data.inventory) do
 		local sku = ProductCatalog[skuId]
 		if sku then
-			local level = inv.adSpendLevel + (adBoost and 1 or 0)
-			local sellRate = sku.baseSellRate * (1 + level * sku.adSellBoost)
+			local sellRate = Economy.SellRate(sku, Economy.EffectiveAdLevel(data, inv, os.time()))
 			-- Carry fractional units between ticks so slow sell rates aren't rounded away
 			local exact = sellRate * dt + inv.sellCarry
 			local wanted = math.floor(exact)
@@ -44,8 +43,7 @@ function ProductService.Tick(player, dt)
 			inv.sellCarry = if unitsSold == wanted then exact - wanted else 0
 			if unitsSold > 0 then
 				inv.stock -= unitsSold
-				local revenue = unitsSold * sku.sellPrice * data.rebirthMultiplier
-				if data.gamepasses.DoubleCash then revenue *= 2 end
+				local revenue = unitsSold * sku.sellPrice * Economy.RevenueMultiplier(data)
 				data.cash += revenue
 				data.stats.totalRevenue += revenue
 				data.stats.sessionRevenue += revenue

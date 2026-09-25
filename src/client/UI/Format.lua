@@ -11,6 +11,15 @@ function Format.Money(n)
 	return sign .. "$" .. digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
 end
 
+-- Per-second amounts: 7.68 -> "$7.68/s", 1234.5 -> "$1,234/s"
+function Format.Rate(n)
+	if math.abs(n) < 100 then
+		local text = string.format("%.2f", math.abs(n)):gsub("%.?0+$", "")
+		return (n < 0 and "-$" or "$") .. text .. "/s"
+	end
+	return Format.Money(n) .. "/s"
+end
+
 -- 83 -> "1:23"
 function Format.Duration(seconds)
 	seconds = math.max(0, math.ceil(seconds))
