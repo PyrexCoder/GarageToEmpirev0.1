@@ -55,9 +55,12 @@ function ProductService.Discontinue(player, skuId)
 	return true, clearance
 end
 
+-- Sells stock for this tick. Returns { { skuId, units, revenue } } for CustomerService.
 function ProductService.Tick(player, dt)
 	local data = DataService.Get(player)
-	if not data then return end
+	if not data then return {} end
+	local sales = {}
+	local bulkSku = data.events.bulkOrderSku
 	for skuId, inv in pairs(data.inventory) do
 		local sku = ProductCatalog[skuId]
 		if sku then
@@ -65,8 +68,13 @@ function ProductService.Tick(player, dt)
 			-- Carry fractional units between ticks so slow sell rates aren't rounded away
 			local exact = sellRate * dt + inv.sellCarry
 			local wanted = math.floor(exact)
+			local bulk = skuId == bulkSku
+			if bulk then
+				-- BulkOrder event: this SKU sells 10x once (still capped by stock)
+				wanted = math.max(wanted, 1) * Constants.BULK_ORDER_MULTIPLIER
+			end
 			local unitsSold = math.min(inv.stock, wanted)
-			inv.sellCarry = if unitsSold == wanted then exact - wanted else 0
+			inv.sellCarry = if unitsSold == wanted and not bulk then exact - math.floor(exact) else 0
 			if unitsSold > 0 then
 				inv.stock -= unitsSold
 				local revenue = unitsSold * sku.sellPrice * Economy.RevenueMultiplier(data)
@@ -76,9 +84,12 @@ function ProductService.Tick(player, dt)
 				data.stats.totalRevenue += revenue
 				data.stats.lifetimeRevenue += revenue
 				data.stats.sessionRevenue += revenue
+				table.insert(sales, { skuId = skuId, units = unitsSold, revenue = revenue })
 			end
 		end
 	end
+	data.events.bulkOrderSku = "" -- a bulk order only applies to one tick
+	return sales
 end
 
 return ProductService

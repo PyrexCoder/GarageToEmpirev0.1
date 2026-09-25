@@ -10,7 +10,7 @@ Remotes.Name = "Remotes"
 Remotes.Parent = ReplicatedStorage
 for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRebirth", "DataUpdated", "LeaderboardUpdated", "ActionResult", "RequestSync", "PayoutReceived", "ShipNow", "DiscontinueProduct",
 	"BuyTile", "UpgradeTile", "SellTileUpgrade", "PlaceItem", "MoveItem", "SellItem", "MoveFacility", "SetPaint", "SetBrandName",
-	"HireStaff", "FireStaff" }) do
+	"HireStaff", "FireStaff", "OrderPlaced", "EventFired" }) do
 	if not Remotes:FindFirstChild(name) then
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
@@ -33,6 +33,7 @@ local DevService = require(Services.DevService)
 local PayoutService = require(Services.PayoutService)
 local BuildService = require(Services.BuildService)
 local StaffService = require(Services.StaffService)
+local CustomerService = require(Services.CustomerService)
 
 DataService.StartAutosave()
 GamepassService.Start()
@@ -164,9 +165,10 @@ RunService.Heartbeat:Connect(function(dt)
 		if DataService.Get(player) then
 			InventoryService.Tick(player)
 			AdSpendService.Tick(player, tick)
-			ProductService.Tick(player, tick)
+			CustomerService.OnSales(player, ProductService.Tick(player, tick))
 			InventoryService.AutoRestockTick(player)
 			BuildService.Tick(player, tick)
+			CustomerService.Tick(player)
 			DataService.Sync(player)
 		end
 	end

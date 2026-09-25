@@ -117,15 +117,15 @@ Design only — not built yet. See CLAUDE.md → "Phase 2.5 design" for the rule
 - [x] Cash stays a plain number, no cap; NaN/inf replaced with 0 (and warned) before saving; leaderboard values capped at 2^53
 
 ### Customer & order feedback
-- [ ] `CustomerService` (server). `ProductService.Tick` reports sales to it
-- [ ] Server→Client `OrderPlaced(skuId, units, revenue)` batched: one message per SKU per tick that sold
-- [ ] Client toast "New order · [customer name] · +$X" (random display-only names); toasts queue and show one at a time, queue capped at 5 (drop oldest)
-- [ ] If the player's facility model has an `EntryPoint` Attachment: client spawns a simple NPC that walks in and despawns (client-only visual, capped count)
-- [ ] Random events per player every 60–180s, broadcast via Server→Client `EventFired(eventId, payload)`:
-  - [ ] BulkOrder: one random in-stock SKU sells 10x on the next tick, once (still capped by stock)
-  - [ ] Viral: 30s of +1 free ad level on all SKUs (no ad cost)
-  - [ ] SupplierDelay: the next restock's supply delay is doubled
-- [ ] Event state lives in `data.events` so `Economy.lua` and the UI see it
+- [x] `CustomerService` (server); `ProductService.Tick` returns the tick's sales
+- [x] `OrderPlaced(skuId, units, revenue)` batched: one message per SKU per tick that sold
+- [x] Client order cards "New order · [name] · [product] ×N · +$X" under the top toast, one at a time, queue max 5 (oldest dropped)
+- [x] Client-only customer walks up to the facility's `EntryPoint` Attachment and fades out (max 4 at once; placeholders have one)
+- [x] Random events per player every 60–180s via `EventFired(eventId, payload)`, state in `data.events`:
+  - [x] BulkOrder: one in-stock SKU sells 10x on the next tick (capped by stock)
+  - [x] Viral: +1 free ad level on all SKUs for 30s
+  - [x] SupplierDelay: next restock's delay ×2
+- [ ] Verify in Studio
 
 ### Staff
 - [x] `data.staff = { [role] = count }`; `shared/StaffCatalog.lua` (hireCost, wagePerTick, max, unlockTier):

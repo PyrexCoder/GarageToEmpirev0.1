@@ -38,6 +38,9 @@ return {
 
 	staff = { Packer = 0, Marketer = 0, Buyer = 0, Manager = 0 },
 
+	-- Random event state (CustomerService); "" / 0 / false = inactive
+	events = { nextEventAt = 0, bulkOrderSku = "", viralUntil = 0, supplierDelay = false },
+
 	-- Customization (cosmetic)
 	paint = { walls = 1, floor = 1 }, -- indexes into Constants.PAINT_COLORS
 	brandName = "",

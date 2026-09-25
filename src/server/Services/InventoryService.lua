@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Constants = require(ReplicatedStorage.Shared.Constants)
 local DataService = require(script.Parent.DataService)
 
 local InventoryService = {}
@@ -26,7 +27,13 @@ function InventoryService.Restock(player, skuId)
 	if not emergency then
 		data.cash -= sku.restockCost
 	end
-	addDelivery(data, skuId, sku.restockUnits, os.time() + sku.supplyDelaySeconds * Economy.SupplyDelayMultiplier(data))
+	local delay = sku.supplyDelaySeconds * Economy.SupplyDelayMultiplier(data)
+	if data.events.supplierDelay then
+		-- SupplierDelay event: this restock takes twice as long, then the event is used up
+		delay *= Constants.SUPPLIER_DELAY_MULTIPLIER
+		data.events.supplierDelay = false
+	end
+	addDelivery(data, skuId, sku.restockUnits, os.time() + delay)
 
 	DataService.Sync(player)
 	return true

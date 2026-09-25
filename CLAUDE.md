@@ -34,7 +34,7 @@ Remotes live in `ReplicatedStorage/Remotes` and are created by `InitServer` at b
 Moving also needs Facility Rating ≥ 80%. Product slots come from Shelves, not the tier.
 
 ## Tick loop
-Every `SELL_TICK_SECONDS` (5s) per player, in this order: `InventoryService.Tick` (deliver arrived restocks) → `AdSpendService.Tick` → `ProductService.Tick` → `InventoryService.AutoRestockTick` → `BuildService.Tick` (Ring Light followers) → `DataService.Sync`.
+Every `SELL_TICK_SECONDS` (5s) per player, in this order: `InventoryService.Tick` (deliver arrived restocks) → `AdSpendService.Tick` (ads + staff wages) → `ProductService.Tick` (returns sales → `CustomerService.OnSales`) → `InventoryService.AutoRestockTick` (gamepass, Buyer) → `BuildService.Tick` (Ring Light followers) → `CustomerService.Tick` (random events) → `DataService.Sync`.
 
 Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not `task.delay`), so they survive leaving. `InventoryService.Reconcile` runs once after load.
 
@@ -82,9 +82,9 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 ## Phase 2.5 design (not built yet — see TASKS.md)
 **Numbers (built).** `shared/NumberFormat.lua`: 3 significant digits + K, M, B, T, Qa, Qi, then aa, ab … az, ba …, no cap. All client money text goes through it. Cash is a plain number; never save NaN/inf.
 
-**Customers.** `CustomerService` (server) receives sales from `ProductService.Tick` and fires `OrderPlaced(skuId, units, revenue)` (Server→Client), batched to one message per SKU per tick. Client queues "New order · [name] · +$X" toasts and shows them one at a time (queue max 5, oldest dropped) and, if the facility model has an `EntryPoint` Attachment, a client-only NPC that walks in and despawns.
+**Customers (built).** `CustomerService` (server) receives sales from `ProductService.Tick` and fires `OrderPlaced(skuId, units, revenue)` (Server→Client), batched to one message per SKU per tick. Client queues "New order · [name] · +$X" toasts and shows them one at a time (queue max 5, oldest dropped) and, if the facility model has an `EntryPoint` Attachment, a client-only NPC that walks in and despawns.
 
-**Random events** (per player, every 60–180s, announced with `EventFired(eventId, payload)`):
+**Random events (built)** (per player, every 60–180s, announced with `EventFired(eventId, payload)`; `data.events = { nextEventAt, bulkOrderSku, viralUntil, supplierDelay }`):
 | Event | Effect |
 |---|---|
 | BulkOrder | One random in-stock SKU sells 10x on the next tick, once (capped by stock) |

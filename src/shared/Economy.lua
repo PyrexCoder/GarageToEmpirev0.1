@@ -239,10 +239,12 @@ function Economy.SellRate(sku, adLevel, data)
 	return rate
 end
 
--- Ad level actually applied, including the AdBoost dev product while active
+-- Ad level actually applied: the player's level, +1 while the AdBoost dev product
+-- is active, +1 during a Viral event (both free — ad cost uses inv.adSpendLevel)
 function Economy.EffectiveAdLevel(data, inv, now)
 	local boosted = now < (data.adBoostExpiresAt or 0)
-	return inv.adSpendLevel + (boosted and 1 or 0)
+	local viral = data.events ~= nil and now < (data.events.viralUntil or 0)
+	return inv.adSpendLevel + (boosted and 1 or 0) + (viral and 1 or 0)
 end
 
 -- Rebirth and DoubleCash multipliers applied to all revenue

@@ -50,6 +50,13 @@ return {
 	RINGLIGHT_FOLLOWERS_PER_MIN = { 5, 20, 80, 300 }, -- by tier
 	SELL_REFUND = 0.5, -- selling a placed item refunds this share of what was paid
 
+	-- Random events (per player)
+	EVENT_INTERVAL_MIN = 60,
+	EVENT_INTERVAL_MAX = 180,
+	BULK_ORDER_MULTIPLIER = 10,
+	VIRAL_SECONDS = 30,
+	SUPPLIER_DELAY_MULTIPLIER = 2,
+
 	STARTING_FOLLOWERS = 100,
 	REBIRTH_FOLLOWER_KEEP = 0.25, -- share of followers kept on rebirth (min STARTING_FOLLOWERS)
 
