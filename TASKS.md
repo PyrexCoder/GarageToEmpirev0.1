@@ -4,7 +4,7 @@
 - [x] InitServer creates all Remotes in ReplicatedStorage/Remotes at boot
 - [x] DataService: Load on join, Save on leave, autosave 120s, BindToClose
 - [x] Schema merge so new fields don't break old saves
-- [ ] Verify: join → leave → rejoin keeps cash  *(needs Studio run — see steps below)*
+- [x] Verify: join → leave → rejoin keeps cash (passed in Studio)
 - [x] `rojo build -o build.rbxl` succeeds
 
 **Verify steps:** publish the place, enable Game Settings → Security → "Enable Studio Access to API Services", Play → note `[DataService] Loaded <name> (cash=…)` → let it run ~30s so starter sales/ad spend change cash → Stop (look for `Saved <name> on leave (cash=X)` or `Saved <userId> on shutdown (cash=X)`) → Play again → `Loaded` shows the same X and `new=false`.
