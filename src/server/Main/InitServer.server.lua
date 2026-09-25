@@ -12,7 +12,8 @@ for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRe
 	"BuyTile", "UpgradeTile", "SellTileUpgrade", "PlaceItem", "MoveItem", "SellItem", "MoveFacility", "SetPaint", "SetBrandName",
 	"HireStaff", "FireStaff", "OrderPlaced", "EventFired", "VanVisit",
 	"InboxUpdated", "InboxRespond",
-	"AcceptOrder", "DeclineOrder", "AssignShelf", "UpgradeShelf" }) do
+	"AcceptOrder", "DeclineOrder", "AssignShelf", "UpgradeShelf",
+	"InstantDelivery", "UnlockDecor", "SetSignStyle", "UnlockLoan", "TakeLoan", "RepayLoan" }) do
 	if not Remotes:FindFirstChild(name) then
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
@@ -38,6 +39,8 @@ local StaffService = require(Services.StaffService)
 local CustomerService = require(Services.CustomerService)
 local InboxService = require(Services.InboxService)
 local OrderService = require(Services.OrderService)
+local CreditService = require(Services.CreditService)
+local LoanService = require(Services.LoanService)
 
 DataService.StartAutosave()
 GamepassService.Start()
@@ -54,6 +57,7 @@ local function onPlayerAdded(player)
 	PayoutService.OnLoaded(player)
 	BuildService.OnLoaded(player)
 	GamepassService.LoadOwnership(player)
+	CreditService.OnLoaded(player) -- daily login Credits
 	FacilityService.Assign(player)
 	FacilityService.SetTier(player, data.facilityTier)
 	DataService.Sync(player)
@@ -178,6 +182,36 @@ Remotes.InboxRespond.OnServerEvent:Connect(function(player, id, accepted)
 end)
 
 -- Client UI asks for a snapshot once it's listening (the join-time Sync can arrive before that)
+-- Credits and loans
+Remotes.InstantDelivery.OnServerEvent:Connect(function(player, skuId)
+	if type(skuId) ~= "string" then return end
+	reply(player, "InstantDelivery", CreditService.InstantDelivery(player, skuId))
+end)
+
+Remotes.UnlockDecor.OnServerEvent:Connect(function(player, itemId)
+	if type(itemId) ~= "string" then return end
+	reply(player, "UnlockDecor", CreditService.UnlockDecor(player, itemId))
+end)
+
+Remotes.SetSignStyle.OnServerEvent:Connect(function(player, index)
+	if type(index) ~= "number" then return end
+	reply(player, "SetSignStyle", CreditService.SetSignStyle(player, index))
+end)
+
+Remotes.UnlockLoan.OnServerEvent:Connect(function(player, size)
+	if type(size) ~= "string" then return end
+	reply(player, "UnlockLoan", LoanService.Unlock(player, size))
+end)
+
+Remotes.TakeLoan.OnServerEvent:Connect(function(player, size)
+	if type(size) ~= "string" then return end
+	reply(player, "TakeLoan", LoanService.Take(player, size))
+end)
+
+Remotes.RepayLoan.OnServerEvent:Connect(function(player)
+	reply(player, "RepayLoan", LoanService.RepayNow(player))
+end)
+
 Remotes.RequestSync.OnServerEvent:Connect(function(player)
 	DataService.Sync(player)
 	LeaderboardService.SendTo(player)

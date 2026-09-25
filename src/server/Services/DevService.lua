@@ -18,6 +18,27 @@ local COMMANDS = {
 		data.cash += 10000
 	end,
 
+	AddCredits = function(player, data)
+		data.credits += 100
+	end,
+
+	-- Turns every gamepass on (or all off if they're all on) to test their effects
+	TogglePasses = function(player, data)
+		local allOn = true
+		for _, owned in pairs(data.gamepasses) do
+			if not owned then allOn = false end
+		end
+		for key in pairs(data.gamepasses) do
+			data.gamepasses[key] = not allOn
+		end
+		print("[DevService] Gamepasses", if allOn then "off" else "on")
+	end,
+
+	-- Next join counts as a new day (tests the daily Credits streak)
+	NextDay = function(player, data)
+		data.daily.lastDay -= 1
+	end,
+
 	-- Jumps to the next tier and sets lifetime revenue to match, like earning it
 	-- Moves to the next facility for free, skipping the revenue/rating/cash checks
 	NextTier = function(player, data)

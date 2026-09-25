@@ -65,6 +65,15 @@ return {
 	paint = { walls = 1, floor = 1 }, -- indexes into Constants.PAINT_COLORS
 	brandName = "",
 	unlockedDecor = {}, -- [itemId] = true
+	signStyle = 1, -- index into Constants.SIGN_STYLES
+	unlockedSignStyles = {}, -- [tostring(index)] = true (1 is always free)
+
+	-- Credits and loans (kept on rebirth)
+	credits = 0,
+	daily = { lastDay = 0, streak = 0 }, -- lastDay = os.time() // 86400 of the last claim
+	loanUnlocks = {}, -- [size] = true
+	loan = { size = "", owed = 0, borrowed = 0 }, -- size "" = no loan open
+	receipts = {}, -- recent dev product PurchaseIds already granted (idempotency)
 
 	gamepasses = {
 		DoubleCash = false,

@@ -145,6 +145,36 @@ return {
 	},
 
 	-- PLACEHOLDER IDS — replace before publishing
+	-- Credits (second currency). Never buys cash, multipliers or revenue boosts.
+	CREDITS_PER_MOVE = 5,
+	CREDITS_PER_REBIRTH = 25,
+	DAILY_CREDITS = { 2, 3, 4, 5, 6, 8, 10 }, -- login streak day 1..7 (day 8+ repeats day 7)
+	INSTANT_DELIVERY_CREDITS = { 2, 4, 8, 16 }, -- per delivery skipped to the shelf now, by tier
+	-- Robux credit packs (dev products). Replace ids before publish.
+	CREDIT_PACKS = {
+		{ id = 0, credits = 50, name = "Handful of Credits" },
+		{ id = 0, credits = 150, name = "Stack of Credits" },
+		{ id = 0, credits = 500, name = "Vault of Credits" },
+	},
+	-- Brand sign styles (facility Sign + van). Index 1 is free. font = Enum.Font name.
+	SIGN_STYLES = {
+		{ name = "Classic", credits = 0, font = "GothamBlack", text = Color3.fromRGB(255, 255, 255), back = Color3.fromRGB(15, 23, 42) },
+		{ name = "Minimal", credits = 15, font = "Gotham", text = Color3.fromRGB(15, 23, 42), back = Color3.fromRGB(248, 250, 252) },
+		{ name = "Retro", credits = 20, font = "Arcade", text = Color3.fromRGB(250, 204, 21), back = Color3.fromRGB(127, 29, 29) },
+		{ name = "Neon Blue", credits = 25, font = "FredokaOne", text = Color3.fromRGB(56, 189, 248), back = Color3.fromRGB(2, 6, 23), neon = true },
+		{ name = "Gold", credits = 40, font = "Garamond", text = Color3.fromRGB(234, 179, 8), back = Color3.fromRGB(28, 25, 23) },
+	},
+
+	-- Loans (unlocked once with Credits). Amount = minutes of current income, at least LOAN_MIN_AMOUNT.
+	LOANS = {
+		{ size = "Small", unlockCredits = 10, minutes = 5, tier = 1 },
+		{ size = "Medium", unlockCredits = 40, minutes = 15, tier = 2 },
+		{ size = "Large", unlockCredits = 120, minutes = 40, tier = 3 },
+	},
+	LOAN_FEE = 0.15, -- owed = amount × (1 + fee)
+	LOAN_REPAY_SHARE = 0.25, -- of every van payout until repaid
+	LOAN_MIN_AMOUNT = 500,
+
 	GAMEPASS_DOUBLE_CASH_ID = 0,
 	GAMEPASS_AUTO_RESTOCK_ID = 0,
 	GAMEPASS_AD_REACH_ID = 0,

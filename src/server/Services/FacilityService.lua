@@ -344,10 +344,13 @@ function FacilityService.ApplyCustomization(player)
 		text.Name = "Text"
 		text.Size = UDim2.new(1, 0, 1, 0)
 		text.BackgroundTransparency = 1
-		text.Font = Enum.Font.GothamBlack
+		local style = Constants.SIGN_STYLES[data.signStyle] or Constants.SIGN_STYLES[1]
+		text.Font = Enum.Font[style.font]
 		text.TextScaled = true
-		text.TextColor3 = Color3.new(1, 1, 1)
+		text.TextColor3 = style.text
 		text.Text = if data.brandName ~= "" then data.brandName else Constants.TIER_NAMES[data.facilityTier]
+		sign.Color = style.back
+		sign.Material = if style.neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		text.Parent = gui
 	end
 end

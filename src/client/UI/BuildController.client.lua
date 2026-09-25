@@ -327,7 +327,7 @@ end
 -- Why an item can't be bought right now, or nil
 local function lockReason(data, itemId, def)
 	if data.facilityTier < def.tierUnlock then return "Needs " .. Constants.TIER_NAMES[def.tierUnlock] end
-	if not BuildRules.DecorUnlocked(data, itemId) then return "Premium Decor pack" end
+	if not BuildRules.DecorUnlocked(data, itemId) then return ("Unlock in Ops Computer → Store (%d Credits)"):format(def.credits or 0) end
 	if def.max and BuildRules.OwnedCount(data, itemId) >= def.max and not BuildRules.StoredEntry(data, itemId) then
 		return ("Max %d owned"):format(def.max)
 	end

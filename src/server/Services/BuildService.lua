@@ -10,6 +10,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
 local DataService = require(script.Parent.DataService)
 local FacilityService = require(script.Parent.FacilityService)
+local CreditService = require(script.Parent.CreditService)
 
 local BRAND_NAME_COOLDOWN = 5
 
@@ -318,6 +319,7 @@ function BuildService.MoveFacility(player, skipRequirements)
 	data.gridTier = req.nextTier
 	ensureOpsComputer(data, true) -- back wall of the new facility
 	data.layoutVersion += 1
+	CreditService.Award(player, Constants.CREDITS_PER_MOVE, "Moved to a bigger facility")
 
 	FacilityService.SetTier(player, req.nextTier)
 	DataService.Sync(player)

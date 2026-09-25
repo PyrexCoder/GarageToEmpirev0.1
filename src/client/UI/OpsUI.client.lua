@@ -1,7 +1,8 @@
 -- Ops Computer "Manage Business" screen (full-screen). Opens from the Ops Computer's
 -- ProximityPrompt on your own plot. Tabs: Staff, Ads, Inventory (stock, restock,
--- shelves), Products (launch / discontinue), Analytics (revenue chart, top products,
--- orders missed, Top Brands). Close with ✕, Q or Esc.
+-- instant delivery, shelves), Products (launch / discontinue), Analytics (revenue chart,
+-- top products, orders missed, Top Brands), Store (Credits, loans, sign styles, premium
+-- decor, Robux passes and boosts). Close with ✕, Q or Esc.
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,10 +17,12 @@ local Format = require(script.Parent.Format)
 local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast)
 local AdSpendSlider = require(script.Parent.AdSpendSlider)
+local Purchases = require(script.Parent.Purchases)
+local DecorCatalog = require(ReplicatedStorage.Shared.DecorCatalog)
 
 local C = Theme.Colors
 local player = Players.LocalPlayer
-local TABS = { "Staff", "Ads", "Inventory", "Products", "Analytics" }
+local TABS = { "Staff", "Ads", "Inventory", "Products", "Analytics", "Store" }
 local CONFIRM_SECONDS = 4
 
 -- Catalog in display order: by tier, then price
@@ -354,6 +357,22 @@ local function renderInventory(data)
 			restock.AnchorPoint = Vector2.new(1, 0.5)
 			restock.Position = UDim2.new(1, 0, 0.5, 0)
 			restock.TextSize = 13
+
+			-- Skip the van with Credits
+			if inv.incoming > 0 then
+				local deliveries = 0
+				for _, delivery in ipairs(data.deliveries) do
+					if delivery.skuId == skuId then deliveries += 1 end
+				end
+				local credits = deliveries * (Constants.INSTANT_DELIVERY_CREDITS[data.facilityTier] or Constants.INSTANT_DELIVERY_CREDITS[1])
+				local instant = Theme.Button(card, ("⚡ Now · %d Credits"):format(credits), if (data.credits or 0) >= credits then "Primary" else "Disabled", UDim2.new(0, 150, 0, 34))
+				instant.AnchorPoint = Vector2.new(1, 0.5)
+				instant.Position = UDim2.new(1, -228, 0.5, 0)
+				instant.TextSize = 12
+				instant.Activated:Connect(function()
+					Remotes.InstantDelivery:FireServer(skuId)
+				end)
+			end
 		end
 	end
 
@@ -550,6 +569,141 @@ local function renderAnalytics(data)
 	end
 end
 
+-- Store: Credits, Robux packs, loans, sign styles, premium decor, gamepasses
+local function storeRow(order, title, detail, buttonText, variant, onClick, height)
+	local card = rowCard(order, height or 52)
+	Theme.Label(card, title, "Title", { Size = UDim2.new(0.62, 0, 0, 20), TextSize = 15 })
+	Theme.Label(card, detail, "Caption", {
+		Position = UDim2.new(0, 0, 0, 20),
+		Size = UDim2.new(0.62, 0, 0, 16),
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	if buttonText then
+		local b = Theme.Button(card, buttonText, variant, UDim2.new(0, 190, 0, 32))
+		b.AnchorPoint = Vector2.new(1, 0.5)
+		b.Position = UDim2.new(1, 0, 0.5, 0)
+		b.TextSize = 13
+		if onClick then b.Activated:Connect(onClick) end
+		return card, b
+	end
+	return card
+end
+
+local function renderStore(data)
+	local credits = data.credits or 0
+	local order = 1
+	local function nextOrder()
+		order += 1
+		return order
+	end
+
+	-- Credits
+	local rewards = Constants.DAILY_CREDITS
+	local streak = data.daily and data.daily.streak or 0
+	section(nextOrder(), "CREDITS")
+	storeRow(nextOrder(), ("%s Credits"):format(Format.Count(credits)),
+		("Daily login: day %d streak · tomorrow +%d · +%d per move · +%d per Sell the Brand"):format(
+			streak, rewards[math.min(streak + 1, #rewards)], Constants.CREDITS_PER_MOVE, Constants.CREDITS_PER_REBIRTH))
+	for _, pack in ipairs(Constants.CREDIT_PACKS) do
+		storeRow(nextOrder(), pack.name, ("+%d Credits"):format(pack.credits), "Buy with Robux", "Success", function()
+			Purchases.PromptProduct(pack.id)
+		end)
+	end
+
+	-- Loans
+	local loan = data.loan or { size = "", owed = 0, borrowed = 0 }
+	section(nextOrder(), ("LOANS  ·  %d%% FEE  ·  REPAID FROM %d%% OF EACH VAN PAYOUT  ·  ONE AT A TIME"):format(Constants.LOAN_FEE * 100, Constants.LOAN_REPAY_SHARE * 100))
+	if loan.owed > 0 then
+		storeRow(nextOrder(), ("%s loan open"):format(loan.size),
+			("Borrowed %s · %s left to repay · Sell the Brand is blocked until it's paid"):format(Format.Money(loan.borrowed), Format.Money(loan.owed)),
+			("Repay now · %s"):format(Format.Money(math.min(data.cash, loan.owed))), if data.cash > 0 then "Primary" else "Disabled", function()
+				Remotes.RepayLoan:FireServer()
+			end)
+	end
+	for _, def in ipairs(Constants.LOANS) do
+		local amount = Economy.LoanAmount(data, def)
+		local detail = ("%d min of income: %s now · repay %s"):format(def.minutes, Format.Money(amount), Format.Money(amount * (1 + Constants.LOAN_FEE)))
+		if data.facilityTier < def.tier then
+			storeRow(nextOrder(), def.size .. " loan", detail, ("Needs %s"):format(Constants.TIER_NAMES[def.tier]), "Disabled")
+		elseif not (data.loanUnlocks and data.loanUnlocks[def.size]) then
+			storeRow(nextOrder(), def.size .. " loan", detail, ("Unlock · %d Credits"):format(def.unlockCredits), if credits >= def.unlockCredits then "Primary" else "Disabled", function()
+				Remotes.UnlockLoan:FireServer(def.size)
+			end)
+		elseif loan.owed > 0 then
+			storeRow(nextOrder(), def.size .. " loan", detail, "Repay current loan first", "Disabled")
+		else
+			-- Two clicks: borrowing is a commitment
+			local card = storeRow(nextOrder(), def.size .. " loan", detail)
+			local b = confirmButton(card, "Borrow " .. Format.Money(amount), ("Confirm? Repay %s"):format(Format.Money(amount * (1 + Constants.LOAN_FEE))),
+				"Success", UDim2.new(0, 190, 0, 32), function()
+					Remotes.TakeLoan:FireServer(def.size)
+				end)
+			b.AnchorPoint = Vector2.new(1, 0.5)
+			b.Position = UDim2.new(1, 0, 0.5, 0)
+			b.TextSize = 13
+		end
+	end
+
+	-- Brand sign styles
+	section(nextOrder(), "BRAND SIGN STYLES  ·  FACILITY SIGN AND VAN")
+	for i, style in ipairs(Constants.SIGN_STYLES) do
+		local owned = i == 1 or (data.unlockedSignStyles and data.unlockedSignStyles[tostring(i)])
+		local inUse = (data.signStyle or 1) == i
+		local card = storeRow(nextOrder(), style.name, if owned then "Owned" else ("%d Credits"):format(style.credits),
+			if inUse then "In use" elseif owned then "Use" else ("Buy · %d Credits"):format(style.credits),
+			if inUse then "Disabled" elseif owned or credits >= style.credits then "Primary" else "Disabled",
+			function()
+				if not inUse then Remotes.SetSignStyle:FireServer(i) end
+			end)
+		-- Preview swatch
+		local swatch = Theme.Label(card, data.brandName ~= "" and data.brandName or "Your Brand", "Title", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -200, 0.5, 0),
+			Size = UDim2.new(0, 140, 0, 30),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = style.back,
+			TextColor3 = style.text,
+			Font = Enum.Font[style.font],
+			TextScaled = true,
+			TextXAlignment = Enum.TextXAlignment.Center,
+		})
+		Theme.Corner(swatch, 6)
+	end
+
+	-- Premium decor
+	section(nextOrder(), "PREMIUM DECOR  ·  UNLOCK ONCE, PLACE IN BUILD MODE")
+	local decorIds = {}
+	for itemId, def in pairs(DecorCatalog) do
+		if def.premium and def.credits then table.insert(decorIds, itemId) end
+	end
+	table.sort(decorIds, function(a, b) return DecorCatalog[a].credits < DecorCatalog[b].credits end)
+	for _, itemId in ipairs(decorIds) do
+		local def = DecorCatalog[itemId]
+		local owned = data.gamepasses.PremiumDecor or (data.unlockedDecor and data.unlockedDecor[itemId])
+		storeRow(nextOrder(), def.name, ("+%d appeal"):format(def.appeal or 0),
+			if owned then "Unlocked" else ("Unlock · %d Credits"):format(def.credits),
+			if owned then "Disabled" elseif credits >= def.credits then "Primary" else "Disabled",
+			function()
+				if not owned then Remotes.UnlockDecor:FireServer(itemId) end
+			end)
+	end
+
+	-- Robux: gamepasses and boosts
+	section(nextOrder(), "GAMEPASSES")
+	for _, pass in ipairs(Purchases.GAMEPASSES) do
+		local owned = data.gamepasses[pass.key]
+		storeRow(nextOrder(), pass.name, pass.text, if owned then "Owned" else "Buy with Robux", if owned then "Disabled" else "Success", function()
+			if not owned then Purchases.PromptPass(pass.id) end
+		end)
+	end
+	section(nextOrder(), "BOOSTS")
+	for _, product in ipairs(Purchases.PRODUCTS) do
+		storeRow(nextOrder(), product.name, product.text, "Buy with Robux", "Success", function()
+			Purchases.PromptProduct(product.id)
+		end)
+	end
+end
+
 function render()
 	local data = ClientState.data
 	if not gui.Enabled or not data then return end
@@ -562,6 +716,7 @@ function render()
 	elseif tab == "Ads" then renderAds(data)
 	elseif tab == "Inventory" then renderInventory(data)
 	elseif tab == "Products" then renderProducts(data)
+	elseif tab == "Store" then renderStore(data)
 	else renderAnalytics(data) end
 	content.CanvasPosition = scroll
 end
@@ -583,5 +738,17 @@ Remotes.ActionResult.OnClientEvent:Connect(function(action, ok, value)
 		Toast.Show(("Discontinued · %s clearance added to Pending"):format(Format.Money(value or 0)))
 	elseif action == "UpgradeShelf" then
 		Toast.Show("Shelf upgraded")
+	elseif action == "TakeLoan" then
+		Toast.Show(("Loan taken · +%s cash"):format(Format.Money(value or 0)))
+	elseif action == "RepayLoan" then
+		Toast.Show("Loan repayment made")
+	elseif action == "UnlockLoan" then
+		Toast.Show("Loan unlocked")
+	elseif action == "UnlockDecor" then
+		Toast.Show("Unlocked — place it from Build → Decor")
+	elseif action == "SetSignStyle" then
+		Toast.Show("Sign style updated")
+	elseif action == "InstantDelivery" then
+		Toast.Show("Delivered straight to your Shelves")
 	end
 end)

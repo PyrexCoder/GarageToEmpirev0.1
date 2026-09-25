@@ -208,6 +208,10 @@ Remotes:WaitForChild("EventFired").OnClientEvent:Connect(function(eventId, paylo
 		Toast.Show(("You went viral! +1 free ad level for %ds"):format(payload.seconds or 30))
 	elseif eventId == "SupplierDelay" then
 		Toast.Show("Supplier delay: your next restock takes twice as long")
+	elseif eventId == "CreditsEarned" then
+		Toast.Show(("+%d Credits · %s"):format(payload.amount or 0, payload.reason or ""))
+	elseif eventId == "DailyCredits" then
+		Toast.Show(("Daily reward: +%d Credits (day %d streak)"):format(payload.amount or 0, payload.streak or 1))
 	elseif eventId == "RushMissed" then
 		Toast.Show("A Rush order missed the van: −2% followers")
 	elseif eventId == "ReturnIgnored" then

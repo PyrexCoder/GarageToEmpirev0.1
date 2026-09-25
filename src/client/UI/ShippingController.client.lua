@@ -316,10 +316,12 @@ local function arrive(payoutAt, seconds, onParked)
 		gui.Face = if template then Enum.NormalId.Front else Enum.NormalId.Right
 		local text = Instance.new("TextLabel")
 		text.Size = UDim2.fromScale(1, 1)
-		text.BackgroundTransparency = 1
-		text.Font = Enum.Font.GothamBlack
+		-- Same sign style as the facility sign
+		local style = Constants.SIGN_STYLES[data.signStyle or 1] or Constants.SIGN_STYLES[1]
+		text.BackgroundColor3 = style.back
+		text.Font = Enum.Font[style.font]
 		text.TextScaled = true
-		text.TextColor3 = Color3.fromRGB(37, 99, 235)
+		text.TextColor3 = style.text
 		text.Text = data.brandName
 		text.Parent = gui
 		gui.Parent = sign

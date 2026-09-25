@@ -4,6 +4,7 @@ local DataService = require(script.Parent.DataService)
 local FacilityService = require(script.Parent.FacilityService)
 local BuildService = require(script.Parent.BuildService)
 local InboxService = require(script.Parent.InboxService)
+local CreditService = require(script.Parent.CreditService)
 
 local RebirthService = {}
 
@@ -15,6 +16,8 @@ end
 function RebirthService.Rebirth(player)
 	if not RebirthService.CanRebirth(player) then return false, "threshold_not_met" end
 	local data = DataService.Get(player)
+	if data.loan.owed > 0 then return false, "loan_open" end
+	CreditService.Award(player, Constants.CREDITS_PER_REBIRTH, "Sold the brand")
 
 	data.rebirths += 1
 	-- Selling the brand is a fresh start: cash back to the starting amount, pending cleared

@@ -459,6 +459,26 @@ function Economy.ActiveAdCostPerSecond(sku, inv, data)
 	return Economy.AdCostPerSecond(sku, inv.adSpendLevel, data)
 end
 
+-- Loans ---------------------------------------------------------------------
+
+-- Current income per minute (sales of products in stock, before running costs)
+function Economy.IncomePerMinute(data)
+	local now = os.time()
+	local total = 0
+	for skuId, inv in pairs(data.inventory) do
+		local sku = ProductCatalog[skuId]
+		if sku and inv.stock > 0 then
+			total += Economy.RevenuePerSecond(sku, Economy.EffectiveAdLevel(data, inv, now), data) * 60
+		end
+	end
+	return total
+end
+
+-- Cash a loan option (Constants.LOANS entry) pays out right now
+function Economy.LoanAmount(data, def)
+	return math.max(Constants.LOAN_MIN_AMOUNT, math.floor(Economy.IncomePerMinute(data) * def.minutes))
+end
+
 -- Seconds until the SKU sells out at its current rate (math.huge if not selling)
 function Economy.SecondsOfStock(sku, inv, data, now)
 	local rate = Economy.SellRate(sku, Economy.EffectiveAdLevel(data, inv, now), data)

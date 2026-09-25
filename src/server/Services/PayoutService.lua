@@ -8,6 +8,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
+local LoanService = require(script.Parent.LoanService)
 
 local CHECK_INTERVAL = 0.25
 
@@ -25,21 +26,21 @@ local function pay(player, data, amount, source)
 end
 
 -- Drop off ready restocks, pick up parcels, tell the client what happened
-local function vanVisit(player, data, amount, source)
+local function vanVisit(player, data, amount, source, repaid)
 	local delivered = InventoryService.DeliverReady(player)
 	local parcels = data.parcels
 	data.parcels = 0
 	ReplicatedStorage.Remotes.VanVisit:FireClient(player, {
-		amount = amount, parcels = parcels, delivered = delivered, source = source,
+		amount = amount, parcels = parcels, delivered = delivered, source = source, repaid = repaid,
 	})
 end
 
 -- Scheduled van: pays out whatever is pending and starts the next cycle
 local function payout(player, data)
-	local amount = data.pendingBalance
+	local amount, repaid = LoanService.TakeRepayment(data, data.pendingBalance)
 	data.pendingBalance = 0
 	pay(player, data, amount, "payout")
-	vanVisit(player, data, amount, "payout")
+	vanVisit(player, data, amount, "payout", repaid)
 	scheduleNext(data)
 	DataService.Sync(player)
 end
@@ -61,10 +62,10 @@ function PayoutService.ShipNow(player)
 	if not data then return false, "no_data" end
 	if data.pendingBalance <= 0 then return false, "nothing_pending" end
 
-	local amount = data.pendingBalance * (1 - Constants.SHIP_NOW_FEE)
+	local amount, repaid = LoanService.TakeRepayment(data, data.pendingBalance * (1 - Constants.SHIP_NOW_FEE))
 	data.pendingBalance = 0
 	pay(player, data, amount, "shipNow")
-	vanVisit(player, data, amount, "shipNow")
+	vanVisit(player, data, amount, "shipNow", repaid)
 	scheduleNext(data)
 	DataService.Sync(player)
 	return true

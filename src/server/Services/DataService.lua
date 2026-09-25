@@ -14,7 +14,7 @@ local SHUTDOWN_TIMEOUT = 25
 local DYNAMIC_KEYS = {
 	inventory = true, ownedSKUs = true, deliveries = true, launchedSKUs = true,
 	tiles = true, placed = true, storage = true, unlockedDecor = true, deals = true, badRep = true,
-	orderQueue = true,
+	orderQueue = true, unlockedSignStyles = true, loanUnlocks = true, receipts = true,
 }
 -- Defaults applied to every saved inventory entry so new per-SKU fields reach old saves.
 local INVENTORY_ENTRY_DEFAULTS = { stock = 0, incoming = 0, adSpendLevel = 0, sellCarry = 0, reserved = 0 }

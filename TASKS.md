@@ -125,14 +125,14 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
   - [x] BulkOrder: one in-stock SKU's next order is a big ×10 order (capped by stock)
   - [x] Viral: +1 free ad level on all SKUs for 30s
   - [x] SupplierDelay: next restock's delay ×2
-- [ ] Verify in Studio
+- [x] Verify in Studio
 
 ### Dock parcels & shipping (replaces walk-in customers)
 - [x] Client parcel pile on the Dock part: neat grid, sized from `pendingBalance` on a log scale (max 40 boxes)
 - [x] Payout: van (DeliveryVan model or built-in placeholder) arrives 3s early; parcels fly into the van (~1s); van drives off; then the cash count-up plays; pile clears
 - [x] Ship Now plays the same sequence immediately (van rushes in if it isn't there)
 - [x] Order cards kept
-- [ ] Verify in Studio
+- [x] Verify in Studio
 
 ### Order queue
 - [x] `OrderService.Tick` (replaces `ProductService.Tick`): one order per stocked SKU per tick holding that tick's units (sell-rate carry kept) into `data.orderQueue` `{ id, skuId, units, total, type, expiresAt }`, max 10 (excess counts as missed)
@@ -142,14 +142,14 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] Staff role CustomerService ($2,000, $1/s, Desk, max 2, T1): auto-accepts up to 3 Normal orders per tick each; never special orders
 - [x] Phone tabs Orders | Inbox, badge on each; Orders show countdown bars ("Ships on next van" on Rush)
 - [x] Toasts for missed Rush / ignored Return; Studio dev buttons Rush / Bundle / Return order
-- [ ] Verify in Studio
+- [x] Verify in Studio
 
 ### Ops Computer
 - [x] `OpsComputer` station (2×2, free, max 1): auto-placed in every facility (starter kit, rebirth, tier move); movable, not sellable or storable; ProximityPrompt "Manage Business" (only the owner's prompt is enabled)
 - [x] Full-screen OpsUI: Staff, Ads, Inventory, Products, Analytics (revenue/min over last 10 min, top 3 SKUs, orders missed, Top Brands)
 - [x] Hire/fire, ad levels, restock, launch and discontinue moved into OpsUI; old Products / Staff / Top Brands panels removed. HUD: Stats + Facility cards, Build (bottom centre), Phone (bottom right)
 - [x] Physical Top Brands board (top 10, SurfaceGui both sides) between the plot rows near spawn
-- [ ] Verify in Studio
+- [x] Verify in Studio
 
 ### Physical stock (Shelves)
 - [x] Placed Shelves have `assignedSku` and `level` (1 Wire 20 space, 2 Metal 45 for $500, 3 Pallet Rack 100 for $4,000 at T3+); `AssignShelf(uid, skuId)` (only while that shelf holds none of its product), `UpgradeShelf(uid)`
@@ -159,7 +159,7 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] Stored Shelves keep level and product; the starter Shelf is set to Basic Tee; old saves migrate
 - [x] Client fills your Shelves with `ReplicatedStorage/ProductModels/<skuId>` or coloured boxes sized by unitSize, label "Product · n/max · Level"; updates every snapshot
 - [x] Ops Computer Inventory tab: stock/max bar per product, Shelves list with product picker and upgrade button
-- [ ] Verify in Studio
+- [x] Verify in Studio
 
 ### Playtest fixes (orders, van, inbox)
 - [x] Orders only use stock not already promised to queued orders (Rush/Bundle/Bulk can't show stock you don't have); cards whose stock ran out show "Not enough stock"
@@ -169,18 +169,18 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] Inbox locked until ads reach 10K people (bigger creators need more reach); Phone explains how to unlock; Ads tab shows reach
 - [x] Customer rate depends on ads, followers, Facility Rating, linked Shelves, Marketers and reputation; orders of 1–3 units at T1 (bigger per tier); ~5.5 orders/min for a new Basic Tee business; ad cost scaled with demand
 - [x] Customer ceiling per business: orders/min level off toward 8/16/32/64 by tier × follower multiplier; ads pay per customer (cheaper near the ceiling); Ops → Ads shows customers vs ceiling
-- [ ] Verify in Studio
+- [x] Verify in Studio
 
 ### Facility Rating sources
 - [x] Rating = Floors 50% + Decor 25% (appeal per item vs a tier target) + Operations 25% (stocked Shelves, Shelves linked to a Packing Table)
 - [x] Facility card shows "Floors x/50 · Decor x/25 · Operations x/25"; Build shop decor cards show "+N appeal"
-- [ ] Verify in Studio
+- [x] Verify in Studio
 
 ### Base expansion (playtest)
 - [x] Tier move keeps tiles and placed items and expands the grid around them
 - [x] Ops Computer placed at the middle of the back wall, or as far back as the floor allows; starter floor's partial row fills from the centre
 - [x] Parcel pile / pallet / parked van rebuilt on the new Dock after a move (parcels no longer stuck in the middle of a bigger base)
-- [ ] Verify in Studio
+- [x] Verify in Studio
 
 ### Staff
 - [x] `data.staff = { [role] = count }`; `shared/StaffCatalog.lua` (hireCost, wagePerTick, max, unlockTier):
@@ -190,7 +190,7 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] Wages charged every tick in `AdSpendService.Tick` (pending first, then cash); dashboard income includes wages
 - [x] Staff resets on rebirth
 - [x] Staff tab in the Ops Computer
-- [ ] Verify in Studio
+- [x] Verify in Studio
 
 ### Phone: followers, creator offers, wholesale deals
 - [x] `data.followers` (start 100, min 1) → sell rate × `1 + log10(followers/100) × 0.3`, clamped 0.5–4.0 (`Economy.FollowerMultiplier`)
@@ -203,27 +203,34 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] Remotes `InboxUpdated` (feed) / `InboxRespond(id, accepted)`
 - [x] PhoneUI bottom-right: badge, buzz + slide-in on new offers, newest first, Accept / Ignore, time left, green/red outcome notes
 - [x] Followers shown on the Stats card; Ops Computer Inventory shows reserved units
-- [ ] Verify in Studio
+- [x] Verify in Studio
 
 ## Phase 3 — Monetization
 ### Credits (second currency)
-- [ ] `data.credits`; earned: 5 per facility move, 25 per Sell the Brand, small daily login reward; bought in Robux packs (dev products)
-- [ ] Credits buy: instant restock delivery (skip supplyDelay, cost scales by tier), premium decor, brand sign styles. **Never** cash, multipliers or revenue boosts
+- [x] `data.credits`; earned: 5 per facility move, 25 per Sell the Brand, daily login streak 2/3/4/5/6/8/10 (UTC day, missing a day resets); bought in Robux packs 50/150/500 (dev products, `CREDIT_PACKS`)
+- [x] Credits buy: instant delivery of restocks on the way (2/4/8/16 per delivery by tier, skips the van), premium decor per item (Neon Sign 30, Neon Strip 30, Gold Plant 60), brand sign styles (Minimal 15, Retro 20, Neon Blue 25, Gold 40; facility sign + van). **Never** cash, multipliers or revenue boosts
+- [x] Ops Computer → Store tab; Credits on the Stats card; toasts for earned/daily Credits
+- [ ] Verify in Studio
 ### Loans (unlocked with Credits)
-- [ ] One-time unlocks: Small (10 Credits, up to 5 min of current income), Medium (40 Credits, 15 min, T2+), Large (120 Credits, 40 min, T3+)
-- [ ] One loan open at a time; flat 15% fee; auto-repaid as 25% of every payout until cleared
-- [ ] Loaned money is plain cash (the restock reserve already applies)
-- [ ] Sell the Brand blocked while a loan is open
+- [x] One-time unlocks: Small (10 Credits, 5 min of current income), Medium (40, 15 min, T2+), Large (120, 40 min, T3+); at least $500
+- [x] One loan open at a time; flat 15% fee; auto-repaid as 25% of every van payout (and Ship Now) until cleared; "Repay now" from cash
+- [x] Loaned money is plain cash (the restock reserve already applies)
+- [x] Sell the Brand blocked while a loan is open (`loan_open`); loan shown on the Stats card
+- [ ] Verify in Studio
 ### Gamepasses / dev products
-- [ ] GamepassService: cache ownership on join, live-update on purchase
-- [ ] AutoRestock gamepass hooks into tick (restock when stock == 0 and incoming == 0)
-- [ ] PremiumAdReach gates ad level 3
-- [ ] DevProductService.ProcessReceipt — idempotent via receipt-id memo
+- [x] GamepassService: cache ownership on join, live-update on purchase
+- [x] AutoRestock gamepass hooks into tick (restock when stock == 0 and incoming == 0)
+- [x] PremiumAdReach gates ad level 3 (pressing + past level 2 opens the purchase prompt)
+- [x] DevProductService.ProcessReceipt — idempotent via PurchaseIds saved in the player's data; PurchaseGranted only after the save succeeds
+- [x] Store tab lists passes and boosts (placeholder ids show "isn't set up yet")
+- [x] Studio dev tools: +100 Credits, Toggle passes, Next day
+- [ ] VIPHQSkin: decide what it changes (listed, no effect yet)
+- [ ] Verify in Studio
 
 ## Phase 4 — UI Polish
-- [ ] AdSpendSlider (0–3, level 3 locked without gamepass)
+- [x] Ad levels (0–3, level 3 locked without gamepass) — Ops Computer → Ads
 - [x] InventoryPanel with restock buttons + incoming timer (done in Phase 1)
-- [ ] LeaderboardPanel
+- [x] Leaderboard — Ops Computer → Analytics + world Top Brands board
 - [x] Rebirth confirm modal (shows "You keep X followers")
 
 ## Phase 5 — Launch Prep

@@ -74,6 +74,7 @@ shipBtn.Activated:Connect(function()
 end)
 
 local incomeLeft, followersRight = splitRow(stats, 7, "Body", "Caption")
+local creditsLeft, loanRight = splitRow(stats, 8, "Body", "Caption")
 
 -- Facility card ----------------------------------------------------------------
 local facility = Theme.Card(column, UDim.new(1, 0))
@@ -157,7 +158,7 @@ local function openModal()
 	modalBody.Text = table.concat({
 		("<b>Income multiplier:</b> x%.1f → <b>x%.1f</b>"):format(data.rebirthMultiplier, nextMultiplier),
 		"",
-		("<b>You keep:</b> %s followers, your brand name, paint and decor unlocks"):format(Format.Count(keptFollowers)),
+		("<b>You keep:</b> %s followers, Credits, your brand name, paint, sign style and decor unlocks. <b>+%d Credits</b>"):format(Format.Count(keptFollowers), Constants.CREDITS_PER_REBIRTH),
 		"",
 		("<b>You lose:</b> cash (%s → %s), products, stations, floor tiles and your facility tier"):format(
 			Format.Money(data.cash + data.pendingBalance),
@@ -222,6 +223,10 @@ local function render(data)
 	incomeLeft.Text = (net >= 0 and "+" or "") .. Format.Rate(net)
 	incomeLeft.TextColor3 = if net >= 0 then C.Success else C.Danger
 	followersRight.Text = Format.Count(data.followers) .. " followers"
+	creditsLeft.Text = ("%s Credits"):format(Format.Count(data.credits or 0))
+	local owed = data.loan and data.loan.owed or 0
+	loanRight.Text = if owed > 0 then ("Loan: %s left"):format(Format.Money(owed)) else ""
+	loanRight.TextColor3 = C.Danger
 
 	shipBtn.Text = ("Ship now  ·  −%d%% fee"):format(Constants.SHIP_NOW_FEE * 100)
 	Theme.SetVariant(shipBtn, if data.pendingBalance > 0 then "Secondary" else "Disabled")

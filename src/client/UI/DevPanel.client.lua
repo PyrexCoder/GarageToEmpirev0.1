@@ -10,6 +10,9 @@ if not remote then return end
 
 local BUTTONS = {
 	{ "AddCash", "+$10,000" },
+	{ "AddCredits", "+100 Credits" },
+	{ "TogglePasses", "Toggle passes" },
+	{ "NextDay", "Next day (rejoin)" },
 	{ "NextTier", "Next tier" },
 	{ "BuyAllTiles", "Buy all tiles" },
 	{ "RebirthReady", "Rebirth ready" },
