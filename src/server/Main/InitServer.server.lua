@@ -8,7 +8,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local Remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 Remotes.Name = "Remotes"
 Remotes.Parent = ReplicatedStorage
-for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRebirth", "DataUpdated", "LeaderboardUpdated", "ActionResult", "RequestSync" }) do
+for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRebirth", "DataUpdated", "LeaderboardUpdated", "ActionResult", "RequestSync", "PayoutReceived", "ShipNow" }) do
 	if not Remotes:FindFirstChild(name) then
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
@@ -28,11 +28,13 @@ local LeaderboardService = require(Services.LeaderboardService)
 local GamepassService = require(Services.GamepassService)
 local DevProductService = require(Services.DevProductService)
 local DevService = require(Services.DevService)
+local PayoutService = require(Services.PayoutService)
 
 DataService.StartAutosave()
 GamepassService.Start()
 DevProductService.Start()
 LeaderboardService.Start()
+PayoutService.Start()
 DevService.Start() -- Studio only
 
 -- 3. Player lifecycle
@@ -40,6 +42,7 @@ local function onPlayerAdded(player)
 	local data = DataService.Load(player)
 	if not data then return end -- load failed (kicked) or player left mid-load
 	InventoryService.Reconcile(player)
+	PayoutService.OnLoaded(player)
 	GamepassService.LoadOwnership(player)
 	FacilityService.Assign(player)
 	FacilityService.SetTier(player, data.facilityTier)
@@ -76,6 +79,10 @@ end)
 
 Remotes.RequestRebirth.OnServerEvent:Connect(function(player)
 	reply(player, "RequestRebirth", RebirthService.Rebirth(player))
+end)
+
+Remotes.ShipNow.OnServerEvent:Connect(function(player)
+	PayoutService.ShipNow(player) -- ignored when nothing is pending
 end)
 
 -- Client UI asks for a snapshot once it's listening (the join-time Sync can arrive before that)

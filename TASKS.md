@@ -21,9 +21,20 @@
 - [x] Tier-up toast ("Upgraded to Storage Unit! 3 product slots")
 - [x] Smooth cash ticker between 5s server updates (display only, snaps to server value)
 - [x] Low-stock warning: stock text + Restock button turn orange when < `LOW_STOCK_SECONDS` of sales left and nothing incoming
-- [ ] Verify the adjustments above in Studio (Reset save first)
+- [x] Verify the adjustments above in Studio (all 14 checks passed)
 
-**Verify steps:** Play → Reset save → both products show "Ads off" and an Earning $/s → cash counts up smoothly → turn ads on, let a product sell out → its ad label says "paused" and the green total drops by only that product's sales → near sell-out, stock text and Restock go orange → dev "Next tier" → toast "Upgraded to Storage Unit! 3 product slots".
+### Payouts (sales → pending → cash)
+- [x] `ProductService.Tick` adds revenue to `data.pendingBalance` (not cash); `stats.totalRevenue` still counts it at sale time
+- [x] `PayoutService`: `data.nextPayoutAt`; cycle T1 30s / T2 25s / T3 20s / T4 15s, −2s per Packer, floor 10s (`Economy.PayoutCycleSeconds`)
+- [x] At `nextPayoutAt`: cash += pending, pending = 0, `PayoutReceived(amount, source)` to client, timer reset
+- [x] `ShipNow` (C→S): pays pending now at 90% (10% fee), resets timer; ignored when pending is 0
+- [x] `pendingBalance`/`nextPayoutAt` saved; a payout that came due while offline is paid on load
+- [x] Ad spend is charged from pending first, then cash (so cash only moves on payouts)
+- [x] Van: if the plot's facility model has `VanSpawn` + `VanDock` Attachments and `ReplicatedStorage/Vehicles/DeliveryVan` exists, a client-only van drives in `VAN_LEAD_SECONDS` (3s) before payout and leaves on payout
+- [x] Dashboard: cash still between payouts; "Pending $X · next payout in Ns"; Ship Now button; on `PayoutReceived` cash counts up over 1s with a "+$X" pop (only on payouts; later also wholesale/creator results)
+- [ ] Verify payouts in Studio (steps below)
+
+**Payout verify steps:** Play → Reset save → cash stays $100 while "Pending" grows and "next payout in 30s" counts down → at 0, cash counts up with a green "+$X" pop and Pending resets to $0 → Ship Now with some pending: cash rises by 90% of it, timer restarts at 30s → Ship Now with $0 pending does nothing → turn ads on: Pending grows slower, cash doesn't drop → let Pending build, Stop, wait 30s+, Play: the pending amount is added to cash on join → (optional) add `VanSpawn`/`VanDock` Attachments to a facility model + a `DeliveryVan` model in ReplicatedStorage/Vehicles: van arrives 3s before payout and leaves on payout.
 
 ## Phase 2 — Progression
 - [ ] FacilityService: plot assignment, clone facility model on tier-up
@@ -53,7 +64,7 @@ Design only — not built yet. See CLAUDE.md → "Phase 2.5 design" for the rule
 ### Staff
 - [ ] `data.staff = { [role] = count }` in `PlayerDataSchema`
 - [ ] `src/shared/StaffCatalog.lua`: role → name, hireCost, wagePerTick, max, unlockTier, effect
-  - [ ] Packer: −20% supply delay each, max 3
+  - [ ] Packer: −20% supply delay and −2s payout cycle each, max 3
   - [ ] Marketer: +0.15 sell-rate multiplier each, max 3
   - [ ] Buyer: auto-restock (same rule as the gamepass), max 1, Tier 3+
   - [ ] Manager: +25% all revenue, max 1, Tier 4
@@ -70,6 +81,7 @@ Design only — not built yet. See CLAUDE.md → "Phase 2.5 design" for the rule
 - [ ] `InboxService` (server): new message every 40–120s, max 4 pending, unanswered messages expire after 45s
 - [ ] `src/shared/CreatorPool.lua`: generated creator names + follower counts. Buckets: Small 1K–50K (T1+), Mid 50K–1M (T2+), Big 1M+ (T3+)
 - [ ] CreatorOffer fields: creatorName, creatorFollowers, skuId, askType (FreeStock units | CashFee | None), isScam (server only), tells
+- [ ] Wholesale payouts and creator results pay straight to cash via `PayoutService.Award` (money pop), not pending
 - [ ] Scam rate at generation: Small 12.5%, Mid 10%, Big 10%. Scams always resolve as a dud with the follower loss (Big: bad outcome)
 - [ ] Accept pays the ask (stock or cash) up front, then resolves after 20–60s:
   - [ ] Small: 60% modest (+2–5% of creator followers), 15% viral (+15–25%), 25% dud (0; scam: −5% your followers)

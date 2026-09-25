@@ -21,6 +21,7 @@ function FacilityService.Assign(player)
 		if not owner then
 			plots[plot] = player
 			playerPlot[player.UserId] = plot
+			plot:SetAttribute("OwnerUserId", player.UserId) -- lets the client find its own facility
 			return plot
 		end
 	end
@@ -30,7 +31,10 @@ end
 
 function FacilityService.Release(player)
 	local plot = playerPlot[player.UserId]
-	if plot then plots[plot] = false end
+	if plot then
+		plots[plot] = false
+		plot:SetAttribute("OwnerUserId", nil)
+	end
 	playerPlot[player.UserId] = nil
 	if playerModel[player.UserId] then
 		playerModel[player.UserId]:Destroy()

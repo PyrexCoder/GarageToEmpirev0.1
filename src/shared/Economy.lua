@@ -1,5 +1,7 @@
 -- Sales/ad math shared by server (the real numbers) and client (display only),
 -- so the $/sec the UI shows always matches what the server pays out.
+local Constants = require(script.Parent.Constants)
+
 local Economy = {}
 
 -- Units per second a SKU sells at the given ad level
@@ -21,6 +23,13 @@ end
 -- Cash per second from sales while the SKU is in stock
 function Economy.RevenuePerSecond(sku, adLevel, data)
 	return Economy.SellRate(sku, adLevel) * sku.sellPrice * Economy.RevenueMultiplier(data)
+end
+
+-- Seconds between payouts: shorter at higher tiers and with Packers, never below the minimum
+function Economy.PayoutCycleSeconds(data)
+	local base = Constants.PAYOUT_CYCLE_SECONDS[data.facilityTier] or Constants.PAYOUT_CYCLE_SECONDS[1]
+	local packers = (data.staff and data.staff.Packer) or 0
+	return math.max(Constants.PAYOUT_MIN_CYCLE_SECONDS, base - packers * Constants.PACKER_PAYOUT_REDUCTION_SECONDS)
 end
 
 -- Cash per second spent on ads at the player's chosen level

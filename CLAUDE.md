@@ -16,6 +16,8 @@ Roblox business tycoon. Player starts in a garage, launches products (SKUs), set
 ## Layout
 ```
 src/shared   -> ReplicatedStorage/Shared   (Constants, ProductCatalog, PlayerDataSchema, Economy)
+(Studio)     -> ReplicatedStorage/Vehicles (DeliveryVan model, client-visible)
+(Studio)     -> ServerStorage/PlayerFacilityModels (Garage, Storage Unit, Warehouse, HQ)
 src/server   -> ServerScriptService        (Main/InitServer, Services/*)
 src/client   -> StarterPlayerScripts/UI    (dashboard controllers)
 ```
@@ -37,6 +39,9 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 ## Economy rules
 - All rate math (sell rate, revenue/sec, ad cost, multipliers) lives in `src/shared/Economy.lua`. Server uses it for payouts, client for display, so shown $/sec always matches.
 - Ads are only charged while a SKU has stock.
+- **Payouts:** sales never add to cash directly. `ProductService.Tick` adds revenue to `data.pendingBalance` (and `stats.totalRevenue` at sale time). `PayoutService` pays pending into cash at `data.nextPayoutAt` (cycle by tier 30/25/20/15s, −2s per Packer, min 10s — `Economy.PayoutCycleSeconds`) and fires `PayoutReceived(amount, source)`. `ShipNow` pays now at 90%. Both fields persist; overdue payouts pay on load. Ad spend (and later wages) come out of pending first, then cash.
+- Anything else that gives cash (wholesale payouts, creator results) goes straight to cash via `PayoutService.Award` so the client shows the money pop. The pop shows only for `PayoutReceived`.
+- Delivery van is a client-only visual (`VanController`): needs `VanSpawn`/`VanDock` Attachments in the facility model and `ReplicatedStorage/Vehicles/DeliveryVan` (not ServerStorage — clients can't see it). Plots get an `OwnerUserId` attribute so the client can find its own.
 - New players and rebirths start with `Constants.STARTER_SKUS` (Basic Tee, Phone Case), ads off.
 - Studio-only dev tools: `DevService` + `DevPanel` (AddCash, NextTier, DeliverNow, ResetSave), gated by `RunService:IsStudio()`.
 
@@ -56,7 +61,7 @@ Event state is kept in `data.events` so `Economy.lua` and the UI can read it.
 **Staff.** `data.staff = { [role] = count }`; definitions in `shared/StaffCatalog.lua` (hireCost, wagePerTick, max, unlockTier). Hire via `HireStaff(role)` (Client→Server) → `StaffService.Hire` (tier, max, cash checks). `FireStaff(role)` removes one, no refund; wages stop from the next tick. Wages come out in `AdSpendService.Tick`. Staff resets on rebirth.
 | Role | Effect | Max | Unlock |
 |---|---|---|---|
-| Packer | −20% supply delay each | 3 | Tier 1 |
+| Packer | −20% supply delay and −2s payout cycle each | 3 | Tier 1 |
 | Marketer | +0.15 sell-rate multiplier each | 3 | Tier 1 |
 | Buyer | Auto-restock (like AutoRestock gamepass) | 1 | Tier 3 |
 | Manager | +25% all revenue | 1 | Tier 4 |
@@ -72,7 +77,7 @@ The AutoRestock gamepass stays a separate always-on path; Buyer is its own check
 | Big | 75% | 5% | 20%: −15% followers + SKU `badRepUntil = now+300` (sell rate ×0.5) |
 
   Scam rate: Small 12.5%, Mid/Big 10%, rolled when the message is generated; scams always resolve as dud/bad with the follower loss. `isScam` never reaches the client. Scams show 1–2 tells as normal message text (asks cash upfront, round follower numbers, "guaranteed results", no product mentioned); non-scams never use them.
-- *WholesaleDeal* (T3+): buyerName, skuId, units, pricePerUnit 1.3–2.0x, deadlineAt. Accept reserves stock (`inventory[skuId].reserved`, unsellable); new deliveries keep filling the reservation until the deadline. At deadline: reserved ≥ units → payout, followers +3%; else stock released, followers −6%.
+- *WholesaleDeal* (T3+): buyerName, skuId, units, pricePerUnit 1.3–2.0x, deadlineAt. Accept reserves stock (`inventory[skuId].reserved`, unsellable); new deliveries keep filling the reservation until the deadline. At deadline: reserved ≥ units → payout straight to cash (`PayoutService.Award`), followers +3%; else stock released, followers −6%.
 - *Persistence:* accepted creator deals and wholesale deals are saved and resolve on return, like restocks; wholesale deadlines passed while offline resolve on load. Unanswered inbox messages are not saved.
 - *Rebirth:* keep 25% of followers (min 100) — you sold the brand and its audience, you keep your founder following. The rebirth confirm modal shows "You keep X followers."
 - *PhoneUI* (bottom-right): buzz + slide-in, newest first, cards with sender, followers, offer, Accept/Ignore. Outcomes arrive as follow-up messages. Dashboard shows followers via NumberFormat.

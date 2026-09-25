@@ -1,8 +1,11 @@
--- Builds the main dashboard: revenue ticker, tier label, rebirth button.
--- TODO (Phase 1/4): replace placeholder Frames with final styled UI.
+-- Builds the main dashboard: cash, pending payout + Ship Now, income rate,
+-- tier label, rebirth button. Cash only moves on payouts: PayoutReceived
+-- animates it counting up with a "+$X" pop.
+-- TODO (Phase 4): replace placeholder Frames with final styled UI.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
@@ -10,6 +13,10 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local ClientState = require(script.Parent.ClientState)
 local Format = require(script.Parent.Format)
 local Toast = require(script.Parent.Toast) -- also shows failed-action messages from the server
+
+local COUNT_UP_SECONDS = 1
+local GREEN = Color3.fromRGB(22, 163, 74)
+local RED = Color3.fromRGB(220, 38, 38)
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "Dashboard"
@@ -26,18 +33,46 @@ cashLabel.BackgroundTransparency = 1
 cashLabel.TextColor3 = Color3.fromRGB(20, 20, 20)
 cashLabel.Parent = gui
 
+local pendingLabel = cashLabel:Clone()
+pendingLabel.Position = UDim2.new(0, 16, 0, 50)
+pendingLabel.Size = UDim2.new(0, 300, 0, 20)
+pendingLabel.TextSize = 15
+pendingLabel.Font = Enum.Font.GothamMedium
+pendingLabel.TextColor3 = Color3.fromRGB(80, 86, 98)
+pendingLabel.Parent = gui
+
+local shipBtn = Instance.new("TextButton")
+shipBtn.Size = UDim2.new(0, 150, 0, 26)
+shipBtn.Position = UDim2.new(0, 16, 0, 74)
+shipBtn.Font = Enum.Font.GothamBold
+shipBtn.TextSize = 13
+shipBtn.TextColor3 = Color3.new(1, 1, 1)
+shipBtn.Text = ("Ship now (−%d%% fee)"):format(Constants.SHIP_NOW_FEE * 100)
+shipBtn.Parent = gui
+Instance.new("UICorner", shipBtn).CornerRadius = UDim.new(0, 8)
+shipBtn.Activated:Connect(function()
+	Remotes.ShipNow:FireServer()
+end)
+
 local incomeLabel = cashLabel:Clone()
-incomeLabel.Position = UDim2.new(0, 16, 0, 50)
+incomeLabel.Position = UDim2.new(0, 16, 0, 104)
 incomeLabel.Size = UDim2.new(0, 260, 0, 22)
 incomeLabel.TextSize = 16
 incomeLabel.Parent = gui
 
 local tierLabel = cashLabel:Clone()
-tierLabel.Position = UDim2.new(0, 16, 0, 74)
+tierLabel.Position = UDim2.new(0, 16, 0, 128)
 tierLabel.Size = UDim2.new(0, 260, 0, 22)
 tierLabel.TextSize = 16
 tierLabel.Font = Enum.Font.Gotham
 tierLabel.Parent = gui
+
+-- "+$X" that floats up next to the cash label on payouts
+local popLabel = cashLabel:Clone()
+popLabel.TextColor3 = GREEN
+popLabel.TextTransparency = 1
+popLabel.ZIndex = 2
+popLabel.Parent = gui
 
 local rebirthBtn = Instance.new("TextButton")
 rebirthBtn.Size = UDim2.new(0, 180, 0, 36)
@@ -51,34 +86,36 @@ rebirthBtn.MouseButton1Click:Connect(function()
 	Remotes.RequestRebirth:FireServer()
 end)
 
--- Cash expected after `seconds` more of selling: sales (capped by stock) minus active ad spend
-local function projectedGain(data, seconds, now)
+-- Net rate into pending: sales from in-stock products minus active ad spend
+local function netRate(data, now)
 	local total = 0
 	for skuId, inv in pairs(data.inventory) do
 		local sku = ProductCatalog[skuId]
 		if sku and inv.stock > 0 then
-			local units = math.min(inv.stock, Economy.SellRate(sku, Economy.EffectiveAdLevel(data, inv, now)) * seconds)
-			total += units * sku.sellPrice * Economy.RevenueMultiplier(data)
-			total -= Economy.ActiveAdCostPerSecond(sku, inv) * seconds
+			total += Economy.RevenuePerSecond(sku, Economy.EffectiveAdLevel(data, inv, now), data)
+			total -= Economy.ActiveAdCostPerSecond(sku, inv)
 		end
 	end
 	return total
 end
 
+-- Cash display: still between payouts, counts up over COUNT_UP_SECONDS after one
+local shownCash = nil
+local countFrom, countStartedAt = 0, nil
 local lastTier = nil
-local snapshotCash = 0
-local snapshotAt = os.clock()
 
 local function render(data)
-	snapshotCash = data.cash
-	snapshotAt = os.clock()
-	cashLabel.Text = Format.Money(data.cash)
+	if not countStartedAt then
+		shownCash = data.cash
+		cashLabel.Text = Format.Money(data.cash)
+	end
 
-	local net = projectedGain(data, 1, workspace:GetServerTimeNow())
+	local net = netRate(data, workspace:GetServerTimeNow())
 	incomeLabel.Text = (net >= 0 and "+" or "") .. Format.Rate(net)
-	incomeLabel.TextColor3 = if net >= 0 then Color3.fromRGB(22, 163, 74) else Color3.fromRGB(220, 38, 38)
+	incomeLabel.TextColor3 = if net >= 0 then GREEN else RED
 	tierLabel.Text = string.format("Tier %d · %s · x%.1f", data.facilityTier, Constants.TIER_NAMES[data.facilityTier], data.rebirthMultiplier)
 	rebirthBtn.Visible = data.stats.totalRevenue >= Constants.REBIRTH_REVENUE_THRESHOLD
+	shipBtn.BackgroundColor3 = if data.pendingBalance > 0 then Color3.fromRGB(37, 99, 235) else Color3.fromRGB(200, 204, 212)
 
 	if lastTier and data.facilityTier > lastTier then
 		local slots = Constants.TIER_SLOTS[data.facilityTier]
@@ -93,12 +130,41 @@ if ClientState.data then
 	render(ClientState.data)
 end
 
--- Smooth cash ticker: counts up between server updates using the current rate.
--- Display only; every server snapshot snaps it back to the real value.
+local function showPop(amount)
+	local start = UDim2.new(0, 16 + cashLabel.TextBounds.X + 12, 0, 16)
+	popLabel.Text = "+" .. Format.Money(amount)
+	popLabel.Position = start
+	popLabel.TextTransparency = 0
+	TweenService:Create(popLabel, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Position = start - UDim2.new(0, 0, 0, 24),
+		TextTransparency = 1,
+	}):Play()
+end
+
+-- Payouts, Ship Now, and (Phase 2.5) wholesale/creator results all arrive here.
+-- This is the only place the money pop shows.
+Remotes:WaitForChild("PayoutReceived").OnClientEvent:Connect(function(amount, _source)
+	countFrom = shownCash or 0
+	countStartedAt = os.clock()
+	showPop(amount)
+end)
+
 RunService.RenderStepped:Connect(function()
 	local data = ClientState.data
 	if not data then return end
-	local elapsed = math.min(os.clock() - snapshotAt, Constants.SELL_TICK_SECONDS)
-	local shown = math.max(0, snapshotCash + projectedGain(data, elapsed, workspace:GetServerTimeNow()))
-	cashLabel.Text = Format.Money(shown)
+
+	local secondsLeft = math.max(0, math.ceil(data.nextPayoutAt - workspace:GetServerTimeNow()))
+	pendingLabel.Text = ("Pending %s · next payout in %ds"):format(Format.Money(data.pendingBalance), secondsLeft)
+
+	-- Count cash up toward the real value after a payout
+	if countStartedAt then
+		local alpha = math.min(1, (os.clock() - countStartedAt) / COUNT_UP_SECONDS)
+		local eased = 1 - (1 - alpha) ^ 3
+		shownCash = countFrom + (data.cash - countFrom) * eased
+		cashLabel.Text = Format.Money(shownCash)
+		if alpha >= 1 then
+			countStartedAt = nil
+			shownCash = data.cash
+		end
+	end
 end)

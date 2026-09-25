@@ -6,6 +6,14 @@ local DataService = require(script.Parent.DataService)
 
 local AdSpendService = {}
 
+-- Running costs come out of pending sales first, then cash, so cash only
+-- moves on payouts unless pending runs dry. Neither goes below 0.
+local function charge(data, amount)
+	local fromPending = math.min(data.pendingBalance, amount)
+	data.pendingBalance -= fromPending
+	data.cash = math.max(0, data.cash - (amount - fromPending))
+end
+
 function AdSpendService.SetLevel(player, skuId, level)
 	if type(level) ~= "number" or level < 0 or level > Constants.MAX_AD_LEVEL then
 		return false, "invalid_level"
@@ -30,7 +38,7 @@ function AdSpendService.Tick(player, dt)
 		if sku then
 			local cost = Economy.ActiveAdCostPerSecond(sku, inv) * dt
 			if cost > 0 then
-				data.cash = math.max(0, data.cash - cost)
+				charge(data, cost)
 			end
 		end
 	end

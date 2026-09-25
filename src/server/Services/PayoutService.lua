@@ -1,0 +1,86 @@
+-- Pays pendingBalance (sales revenue) into cash on a timer, or immediately
+-- with Ship Now for a fee. Payout timing is saved, so a payout that came due
+-- while the player was offline is paid when they return.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Constants = require(ReplicatedStorage.Shared.Constants)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local DataService = require(script.Parent.DataService)
+
+local CHECK_INTERVAL = 0.25
+
+local PayoutService = {}
+
+local function scheduleNext(data)
+	data.nextPayoutAt = os.time() + Economy.PayoutCycleSeconds(data)
+end
+
+local function pay(player, data, amount, source)
+	if amount > 0 then
+		data.cash += amount
+		ReplicatedStorage.Remotes.PayoutReceived:FireClient(player, amount, source)
+	end
+end
+
+-- Pays out whatever is pending and starts the next cycle
+local function payout(player, data)
+	local amount = data.pendingBalance
+	data.pendingBalance = 0
+	pay(player, data, amount, "payout")
+	scheduleNext(data)
+	DataService.Sync(player)
+end
+
+-- Call once after load: pays out a cycle that finished while offline, or schedules the first one
+function PayoutService.OnLoaded(player)
+	local data = DataService.Get(player)
+	if not data then return end
+	if data.nextPayoutAt == 0 then
+		scheduleNext(data)
+	elseif os.time() >= data.nextPayoutAt then
+		payout(player, data)
+	end
+end
+
+-- Ship Now: pay pending immediately minus SHIP_NOW_FEE, and restart the cycle
+function PayoutService.ShipNow(player)
+	local data = DataService.Get(player)
+	if not data then return false, "no_data" end
+	if data.pendingBalance <= 0 then return false, "nothing_pending" end
+
+	local amount = data.pendingBalance * (1 - Constants.SHIP_NOW_FEE)
+	data.pendingBalance = 0
+	pay(player, data, amount, "shipNow")
+	scheduleNext(data)
+	DataService.Sync(player)
+	return true
+end
+
+-- For wholesale payouts and creator results (Phase 2.5): straight to cash, with the client money pop
+function PayoutService.Award(player, amount, source)
+	local data = DataService.Get(player)
+	if not data then return end
+	pay(player, data, amount, source)
+	DataService.Sync(player)
+end
+
+function PayoutService.Start()
+	task.spawn(function()
+		while true do
+			task.wait(CHECK_INTERVAL)
+			local now = os.time()
+			for _, player in ipairs(Players:GetPlayers()) do
+				local data = DataService.Get(player)
+				if data then
+					if data.nextPayoutAt == 0 then
+						scheduleNext(data) -- e.g. after a dev Reset save
+					elseif now >= data.nextPayoutAt then
+						payout(player, data)
+					end
+				end
+			end
+		end
+	end)
+end
+
+return PayoutService

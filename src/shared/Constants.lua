@@ -18,7 +18,15 @@ return {
 	LEADERBOARD_REFRESH_SECONDS = 60,
 	LEADERBOARD_SIZE = 20,
 	AUTOSAVE_SECONDS = 120,
-	LOW_STOCK_SECONDS = 20, -- UI warns when a product will sell out within this many seconds
+	LOW_STOCK_SECONDS = 20,
+
+	-- Payouts: sales collect in pendingBalance and are paid to cash every cycle
+	PAYOUT_CYCLE_SECONDS = { 30, 25, 20, 15 }, -- by facility tier
+	PAYOUT_MIN_CYCLE_SECONDS = 10,
+	PACKER_PAYOUT_REDUCTION_SECONDS = 2, -- per Packer (Phase 2.5 staff)
+	SHIP_NOW_FEE = 0.10, -- Ship Now pays out immediately at 90%
+	VAN_LEAD_SECONDS = 3, -- delivery van arrives this long before a payout (client visual)
+ -- UI warns when a product will sell out within this many seconds
 
 	-- PLACEHOLDER IDS — replace before publishing
 	GAMEPASS_DOUBLE_CASH_ID = 0,

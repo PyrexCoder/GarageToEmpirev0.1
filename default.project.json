@@ -3,20 +3,35 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" },
-      "Remotes": { "$className": "Folder" }
+      "Shared": {
+        "$path": "src/shared"
+      },
+      "Remotes": {
+        "$className": "Folder"
+      },
+      "Vehicles": {
+        "$className": "Folder"
+      }
     },
-    "ServerScriptService": { "$path": "src/server" },
+    "ServerScriptService": {
+      "$path": "src/server"
+    },
     "ServerStorage": {
-      "PlayerFacilityModels": { "$className": "Folder" }
+      "PlayerFacilityModels": {
+        "$className": "Folder"
+      }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "UI": { "$path": "src/client/UI" }
+        "UI": {
+          "$path": "src/client/UI"
+        }
       }
     },
     "Workspace": {
-      "Plots": { "$className": "Folder" }
+      "Plots": {
+        "$className": "Folder"
+      }
     }
   }
 }

@@ -44,7 +44,9 @@ function ProductService.Tick(player, dt)
 			if unitsSold > 0 then
 				inv.stock -= unitsSold
 				local revenue = unitsSold * sku.sellPrice * Economy.RevenueMultiplier(data)
-				data.cash += revenue
+				-- Sales wait in pendingBalance until the next payout (PayoutService);
+				-- totalRevenue counts them now for tiers and the leaderboard
+				data.pendingBalance += revenue
 				data.stats.totalRevenue += revenue
 				data.stats.sessionRevenue += revenue
 			end

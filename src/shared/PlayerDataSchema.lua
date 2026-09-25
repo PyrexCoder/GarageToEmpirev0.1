@@ -14,6 +14,10 @@ return {
 	rebirthMultiplier = 1.0,
 	adBoostExpiresAt = 0,
 
+	-- Sales revenue waiting for the next payout, and when that payout happens (os.time; 0 = not scheduled)
+	pendingBalance = 0,
+	nextPayoutAt = 0,
+
 	ownedSKUs = ownedSKUs,
 	inventory = inventory,
 	-- Pending restocks: { skuId, units, arrivesAt (os.time) }
