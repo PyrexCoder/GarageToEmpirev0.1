@@ -36,6 +36,8 @@ return {
 
 	followers = Constants.STARTING_FOLLOWERS,
 
+	staff = { Packer = 0, Marketer = 0, Buyer = 0, Manager = 0 },
+
 	-- Customization (cosmetic)
 	paint = { walls = 1, floor = 1 }, -- indexes into Constants.PAINT_COLORS
 	brandName = "",

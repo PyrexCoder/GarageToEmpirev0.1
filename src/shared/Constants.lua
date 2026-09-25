@@ -25,7 +25,10 @@ return {
 	-- Payouts: sales collect in pendingBalance and are paid to cash every cycle
 	PAYOUT_CYCLE_SECONDS = { 30, 25, 20, 15 }, -- by facility tier
 	PAYOUT_MIN_CYCLE_SECONDS = 10,
-	PACKER_PAYOUT_REDUCTION_SECONDS = 2, -- per Packer (Phase 2.5 staff)
+	PACKER_PAYOUT_REDUCTION_SECONDS = 2, -- per Packer
+	PACKER_SUPPLY_DELAY_REDUCTION = 0.2, -- per Packer, share of supply delay removed
+	MARKETER_SELL_BONUS = 0.15, -- per Marketer, sell-rate multiplier
+	MANAGER_REVENUE_BONUS = 0.25, -- Manager, all revenue
 	SHIP_NOW_FEE = 0.10, -- Ship Now pays out immediately at 90%
 	VAN_LEAD_SECONDS = 3, -- delivery van arrives this long before a payout (client visual)
 

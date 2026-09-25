@@ -128,19 +128,14 @@ Design only — not built yet. See CLAUDE.md → "Phase 2.5 design" for the rule
 - [ ] Event state lives in `data.events` so `Economy.lua` and the UI see it
 
 ### Staff
-- [ ] `data.staff = { [role] = count }` in `PlayerDataSchema`
-- [ ] `src/shared/StaffCatalog.lua`: role → name, hireCost, wagePerTick, max, unlockTier, effect
-  - [ ] Packer: −20% supply delay and −2s payout cycle each, max 3
-  - [ ] Marketer: +0.15 sell-rate multiplier each, max 3
-  - [ ] Buyer: auto-restock (same rule as the gamepass), max 1, Tier 3+
-  - [ ] Manager: +25% all revenue, max 1, Tier 4
-- [ ] Wages deducted every tick in `AdSpendService.Tick` (cash floors at 0, like ads)
-- [ ] Client→Server `HireStaff(role)` → `StaffService.Hire` validates tier, max count, cash
-- [ ] Client→Server `FireStaff(role)` → removes one, no refund, wages stop from the next tick
-- [ ] Staff resets on rebirth
-- [ ] Staff effects go through `Economy.lua` so shown $/sec stays correct
-- [ ] AutoRestock gamepass stays its own always-on path; Buyer is a separate check (both skip SKUs with incoming stock, so no double restock)
-- [ ] Staff UI: hire/fire buttons with cost, wage/s, count/max, locked-tier label
+- [x] `data.staff = { [role] = count }`; `shared/StaffCatalog.lua` (hireCost, wagePerTick, max, unlockTier):
+  Packer $1,000 / $0.50/s / max 3 / T1 · Marketer $1,500 / $1/s / max 3 / T1 · Buyer $20,000 / $10/s / max 1 / T3 · Manager $150,000 / $25/s / max 1 / T4
+- [x] Effects via `Economy`: Packer −20% supply delay and −2s payout each; Marketer +15% sell rate each; Manager +25% revenue; Buyer auto-restocks empty products (separate from the AutoRestock gamepass)
+- [x] Hiring needs a free Desk seat, the tier, and cash above the restock reserve; `FireStaff` removes one, no refund
+- [x] Wages charged every tick in `AdSpendService.Tick` (pending first, then cash); dashboard income includes wages
+- [x] Staff resets on rebirth
+- [x] Staff panel (Staff button beside Build; only one bottom panel open at a time)
+- [ ] Verify in Studio
 
 ### Phone: followers, creator offers, wholesale deals
 - [ ] `data.followers` (start 100). Sell-rate multiplier `1 + log10(followers/100) * 0.3`, clamped 0.5–4.0, in `Economy.lua` (applied by `ProductService.Tick`); followers never below 1

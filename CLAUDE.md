@@ -15,7 +15,7 @@ Roblox business tycoon. Player starts in a garage, launches products (SKUs), set
 
 ## Layout
 ```
-src/shared   -> ReplicatedStorage/Shared   (Constants, ProductCatalog, PlayerDataSchema, Economy, Grid, BuildRules, StationCatalog, DecorCatalog)
+src/shared   -> ReplicatedStorage/Shared   (Constants, ProductCatalog, PlayerDataSchema, Economy, Grid, BuildRules, StationCatalog, DecorCatalog, StaffCatalog, NumberFormat)
 (Studio)     -> ReplicatedStorage/Vehicles (DeliveryVan model, client-visible)
 (Studio)     -> ServerStorage/PlayerFacilityModels (Garage, Storage Unit, Warehouse, HQ — need BuildArea + Dock)
 (Studio)     -> ServerStorage/StationModels (optional real models per station/decor id)
@@ -80,7 +80,7 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 - **Client:** `BuildController` (Build button; Stations/Decor/Floor/Style tabs; ghost preview; Move/Sell popup; Q/right-click/Esc cancel; own plot only). Dashboard shows Facility Rating, next-tier requirements and the Move button.
 
 ## Phase 2.5 design (not built yet — see TASKS.md)
-**Numbers.** `shared/NumberFormat.lua`: 3 significant digits + K, M, B, T, Qa, Qi, then aa, ab … az, ba …, no cap. All client money text goes through it. Cash is a plain number; never save NaN/inf.
+**Numbers (built).** `shared/NumberFormat.lua`: 3 significant digits + K, M, B, T, Qa, Qi, then aa, ab … az, ba …, no cap. All client money text goes through it. Cash is a plain number; never save NaN/inf.
 
 **Customers.** `CustomerService` (server) receives sales from `ProductService.Tick` and fires `OrderPlaced(skuId, units, revenue)` (Server→Client), batched to one message per SKU per tick. Client queues "New order · [name] · +$X" toasts and shows them one at a time (queue max 5, oldest dropped) and, if the facility model has an `EntryPoint` Attachment, a client-only NPC that walks in and despawns.
 
@@ -92,14 +92,13 @@ Restocks are stored in `data.deliveries` with an `os.time()` arrival stamp (not 
 | SupplierDelay | Next restock's supply delay ×2 |
 Event state is kept in `data.events` so `Economy.lua` and the UI can read it.
 
-**Staff.** `data.staff = { [role] = count }`; definitions in `shared/StaffCatalog.lua` (hireCost, wagePerTick, max, unlockTier). Hire via `HireStaff(role)` (Client→Server) → `StaffService.Hire` (tier, max, cash checks). `FireStaff(role)` removes one, no refund; wages stop from the next tick. Wages come out in `AdSpendService.Tick`. Staff resets on rebirth.
-| Role | Effect | Max | Unlock |
-|---|---|---|---|
-| Packer | −20% supply delay and −2s payout cycle each | 3 | Tier 1 |
-| Marketer | +0.15 sell-rate multiplier each | 3 | Tier 1 |
-| Buyer | Auto-restock (like AutoRestock gamepass) | 1 | Tier 3 |
-| Manager | +25% all revenue | 1 | Tier 4 |
-The AutoRestock gamepass stays a separate always-on path; Buyer is its own check.
+**Staff (built).** `data.staff = { [role] = count }`; `shared/StaffCatalog.lua`. `HireStaff(role)` → `StaffService.Hire` (tier, max, free Desk seat, `CanInvest`); `FireStaff(role)` removes one, no refund. Wages (`wagePerTick`) are charged in `AdSpendService.Tick` from pending first. Staff resets on rebirth. Effects in `Economy`: `SellRate` (Marketer), `RevenueMultiplier` (Manager), `PayoutCycleSeconds` (Packer), `SupplyDelayMultiplier` (Packer); Buyer auto-restock in `InventoryService.AutoRestockTick`, separate from the AutoRestock gamepass.
+| Role | Hire | Wage | Effect | Max | Unlock |
+|---|---|---|---|---|---|
+| Packer | $1,000 | $0.50/s | −20% supply delay and −2s payout cycle each | 3 | Tier 1 |
+| Marketer | $1,500 | $1/s | +15% sell rate each | 3 | Tier 1 |
+| Buyer | $20,000 | $10/s | Auto-restock empty products | 1 | Tier 3 |
+| Manager | $150,000 | $25/s | +25% all revenue | 1 | Tier 4 |
 
 **Phone (followers, creator offers, wholesale).** `data.followers` starts at 100 (min 1). Sell-rate multiplier `1 + log10(followers/100) * 0.3`, clamped 0.5–4.0, computed in `Economy.lua`. `InboxService` (server) posts a message every 40–120s (max 4 pending, expires after 45s unanswered). Remotes: `InboxUpdated` (S→C), `InboxRespond(messageId, accepted)` (C→S).
 - *CreatorOffer* (creators from `shared/CreatorPool.lua`; Small 1K–50K T1+, Mid 50K–1M T2+, Big 1M+ T3+): ask = FreeStock units, CashFee or None, paid on accept. Resolves 20–60s later:

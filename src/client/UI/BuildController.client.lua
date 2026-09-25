@@ -20,6 +20,7 @@ local ClientState = require(script.Parent.ClientState)
 local Format = require(script.Parent.Format)
 local Toast = require(script.Parent.Toast)
 local Theme = require(script.Parent.Theme)
+local Panels = require(script.Parent.Panels)
 
 local player = Players.LocalPlayer
 local TILE_NAMES = { "Concrete", "Epoxy", "Polished" }
@@ -120,8 +121,8 @@ local function textButton(parent, text, size, color)
 end
 
 local toggle = textButton(gui, "Build", UDim2.new(0, 120, 0, 40))
-toggle.AnchorPoint = Vector2.new(0.5, 1)
-toggle.Position = UDim2.new(0.5, 0, 1, -16)
+toggle.AnchorPoint = Vector2.new(1, 1)
+toggle.Position = UDim2.new(0.5, -6, 1, -16)
 toggle.TextSize = 16
 
 local panel = Instance.new("Frame")
@@ -257,8 +258,15 @@ local function setActive(on)
 	panel.Visible = on
 	toggle.Text = if on then "Done" else "Build"
 	setTool(nil)
-	if on then renderContent() end
+	if on then
+		Panels.Opened("Build")
+		renderContent()
+	end
 end
+
+Panels.OnOtherOpened("Build", function()
+	if active then setActive(false) end
+end)
 
 toggle.Activated:Connect(function()
 	setActive(not active)

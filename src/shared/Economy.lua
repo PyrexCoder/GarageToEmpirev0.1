@@ -4,6 +4,7 @@ local Constants = require(script.Parent.Constants)
 local Grid = require(script.Parent.Grid)
 local StationCatalog = require(script.Parent.StationCatalog)
 local ProductCatalog = require(script.Parent.ProductCatalog)
+local StaffCatalog = require(script.Parent.StaffCatalog)
 
 local Economy = {}
 
@@ -200,13 +201,40 @@ function Economy.EmergencyRestockSku(data)
 	return nil
 end
 
+-- Staff ---------------------------------------------------------------------
+
+function Economy.StaffCount(data)
+	local n = 0
+	for _, count in pairs(data.staff or {}) do
+		n += count
+	end
+	return n
+end
+
+-- Total wages per sell tick
+function Economy.WagesPerTick(data)
+	local total = 0
+	for role, count in pairs(data.staff or {}) do
+		local def = StaffCatalog[role]
+		if def then total += def.wagePerTick * count end
+	end
+	return total
+end
+
+-- Multiplier on restock supply delay (Packers; the SupplierDelay event doubles the next one)
+function Economy.SupplyDelayMultiplier(data)
+	local packers = (data.staff and data.staff.Packer) or 0
+	return math.max(0.1, 1 - packers * Constants.PACKER_SUPPLY_DELAY_REDUCTION)
+end
+
 -- Sales ---------------------------------------------------------------------
 
 -- Units per second a SKU sells at the given ad level (with layout bonuses when data is given)
 function Economy.SellRate(sku, adLevel, data)
 	local rate = sku.baseSellRate * (1 + adLevel * sku.adSellBoost)
 	if data then
-		rate *= Economy.Layout(data).sellMultiplier
+		local marketers = (data.staff and data.staff.Marketer) or 0
+		rate *= Economy.Layout(data).sellMultiplier * (1 + marketers * Constants.MARKETER_SELL_BONUS)
 	end
 	return rate
 end
@@ -219,7 +247,8 @@ end
 
 -- Rebirth and DoubleCash multipliers applied to all revenue
 function Economy.RevenueMultiplier(data)
-	return data.rebirthMultiplier * (data.gamepasses.DoubleCash and 2 or 1)
+	local manager = if data.staff and (data.staff.Manager or 0) > 0 then 1 + Constants.MANAGER_REVENUE_BONUS else 1
+	return data.rebirthMultiplier * (data.gamepasses.DoubleCash and 2 or 1) * manager
 end
 
 -- Cash per second from sales while the SKU is in stock

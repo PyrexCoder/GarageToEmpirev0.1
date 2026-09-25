@@ -26,7 +26,7 @@ function InventoryService.Restock(player, skuId)
 	if not emergency then
 		data.cash -= sku.restockCost
 	end
-	addDelivery(data, skuId, sku.restockUnits, os.time() + sku.supplyDelaySeconds)
+	addDelivery(data, skuId, sku.restockUnits, os.time() + sku.supplyDelaySeconds * Economy.SupplyDelayMultiplier(data))
 
 	DataService.Sync(player)
 	return true
@@ -82,14 +82,24 @@ function InventoryService.Reconcile(player)
 	end
 end
 
--- AutoRestock gamepass: called from the tick loop
-function InventoryService.AutoRestockTick(player)
-	local data = DataService.Get(player)
-	if not data or not data.gamepasses.AutoRestock then return end
+local function restockEmpty(player, data)
 	for skuId, inv in pairs(data.inventory) do
 		if inv.stock == 0 and inv.incoming == 0 then
 			InventoryService.Restock(player, skuId)
 		end
+	end
+end
+
+-- Called from the tick loop. The AutoRestock gamepass and a hired Buyer are
+-- separate paths; both skip anything already on order, so they never double up.
+function InventoryService.AutoRestockTick(player)
+	local data = DataService.Get(player)
+	if not data then return end
+	if data.gamepasses.AutoRestock then
+		restockEmpty(player, data)
+	end
+	if (data.staff.Buyer or 0) > 0 then
+		restockEmpty(player, data)
 	end
 end
 

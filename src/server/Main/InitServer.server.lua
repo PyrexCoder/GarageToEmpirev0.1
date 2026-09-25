@@ -9,7 +9,8 @@ local Remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Fol
 Remotes.Name = "Remotes"
 Remotes.Parent = ReplicatedStorage
 for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRebirth", "DataUpdated", "LeaderboardUpdated", "ActionResult", "RequestSync", "PayoutReceived", "ShipNow", "DiscontinueProduct",
-	"BuyTile", "UpgradeTile", "SellTileUpgrade", "PlaceItem", "MoveItem", "SellItem", "MoveFacility", "SetPaint", "SetBrandName" }) do
+	"BuyTile", "UpgradeTile", "SellTileUpgrade", "PlaceItem", "MoveItem", "SellItem", "MoveFacility", "SetPaint", "SetBrandName",
+	"HireStaff", "FireStaff" }) do
 	if not Remotes:FindFirstChild(name) then
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
@@ -31,6 +32,7 @@ local DevProductService = require(Services.DevProductService)
 local DevService = require(Services.DevService)
 local PayoutService = require(Services.PayoutService)
 local BuildService = require(Services.BuildService)
+local StaffService = require(Services.StaffService)
 
 DataService.StartAutosave()
 GamepassService.Start()
@@ -133,6 +135,16 @@ end)
 
 Remotes.SetBrandName.OnServerEvent:Connect(function(player, text)
 	reply(player, "SetBrandName", BuildService.SetBrandName(player, text))
+end)
+
+Remotes.HireStaff.OnServerEvent:Connect(function(player, role)
+	if type(role) ~= "string" then return end
+	reply(player, "HireStaff", StaffService.Hire(player, role))
+end)
+
+Remotes.FireStaff.OnServerEvent:Connect(function(player, role)
+	if type(role) ~= "string" then return end
+	reply(player, "FireStaff", StaffService.Fire(player, role))
 end)
 
 -- Client UI asks for a snapshot once it's listening (the join-time Sync can arrive before that)

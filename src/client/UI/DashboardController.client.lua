@@ -191,7 +191,7 @@ local function netRate(data, now)
 			total -= Economy.ActiveAdCostPerSecond(sku, inv)
 		end
 	end
-	return total
+	return total - Economy.WagesPerTick(data) / Constants.SELL_TICK_SECONDS
 end
 
 local function requirement(label, ok, text)
