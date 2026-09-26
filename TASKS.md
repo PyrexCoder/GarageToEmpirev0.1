@@ -56,7 +56,7 @@
 - [x] LeaderboardService: `stats.lifetimeRevenue` (never reset) → OrderedDataStore, refresh 60s, push top 20; skips unchanged writes, caches names, final push on leave
 - [x] Basic LeaderboardPanel (left, collapsible, your row highlighted)
 - [x] Dev tool: "Rebirth ready"
-- [ ] Verify in Studio (steps below)
+- [x] Verify in Studio (steps below)
 
 ### Grid building
 - [x] Facility models have `BuildArea` + `Dock` parts (placeholders include both); 4-stud cells; grid size per tier in `Constants.GRID_SIZES`
@@ -85,7 +85,7 @@
 - [x] Restock cost = 40% × restockUnits × sellPrice for every product (derived in `ProductCatalog.lua`)
 - [x] `data.followers` (starts 100); rebirth keeps 25% (min 100)
 - [x] Dev tools: "Next tier" now moves for free; "Buy all tiles"
-- [ ] Verify in Studio (steps below)
+- [x] Verify in Studio (steps below)
 
 **Grid verify steps:** Play → Reset save → Garage shows a floor grid (front rows concrete, back rows faint), a yellow Dock, a Packing Table and Shelf → Products header "Slots 1/1", Phone Case says "Needs a Shelf" → Build → Stations → Shelf ($800, after +$10,000) → green ghost on concrete, red on faint tiles → place → Slots 1/2, launch Phone Case → click the new Shelf → Move (R to rotate) → Sell (+$400) → Floor tab → click faint tiles to buy, click again to upgrade (Rating bar rises) → Style → paint walls/floor, set a brand name (appears on the sign) → "Buy all tiles" then epoxy a few → Rating ≥ 80% → "Rebirth ready" for revenue → Move button appears → Move: Storage Unit, stations in storage ("Free · 1 in storage") → re-place them.
 
