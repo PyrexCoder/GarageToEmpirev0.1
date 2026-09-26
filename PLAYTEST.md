@@ -6,7 +6,7 @@
 3. Play → orange **DEV** button (top right) → **Reset save** → Stop → Play. Start every section from here unless it says otherwise.
 4. Keep the **Output** window open. Any red error text is a fail for the step you were on.
 
-**Since Phase 3.5** the Ops Computer only has Ads and Analytics. Where an older step says Ops → Inventory / Products / Shelves, use the **Shelf's prompt**; Ops → Staff → the **Desk's prompt**; Ops → Store → **Phone → Store**. Wholesale (F4) is replaced by Retail (P11).
+**Since Phase 3.5** the Ops Computer only has Ads and Analytics. Where an older step says Ops → Inventory / Products / Shelves, use the **Shelf's prompt**; Ops → Staff → the **Desk's prompt**; Ops → Store → **Phone → Store**. Wholesale (F4) is replaced by Retail (P15).
 
 **Report back like this:** `B3 FAIL — saw X instead of Y` (plus any red Output text). You only need to list fails; say "all others pass".
 
