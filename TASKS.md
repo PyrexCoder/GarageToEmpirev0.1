@@ -265,6 +265,7 @@ Packing stays automatic; AutoRestock gamepass and Buyer staff stay the automated
 - [x] Rebirth confirm modal (shows "You keep X followers")
 
 ## Phase 5 — Launch Prep
-- [ ] Replace DataService internals with ProfileService (session locking)
+- [x] Replace DataService internals with ProfileStore (session locking) — same DataService API; PlayerData_v1 saves migrate once, then never written
+- [ ] Verify the save system in Studio (PLAYTEST.md section S)
 - [ ] Replace placeholder gamepass/dev product IDs
 - [ ] Balance pass on ProductCatalog numbers

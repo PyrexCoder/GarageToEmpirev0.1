@@ -5,13 +5,13 @@ Roblox business tycoon. Player starts in a garage, launches products (SKUs), set
 ## Non-negotiables
 - **Server-authoritative.** All cash/inventory/ad math on the server. Client only fires requests and renders `DataUpdated` snapshots.
 - **RemoteEvents only** for state mutation. Never RemoteFunctions. Server confirms via `DataUpdated`.
-- **All persistence goes through `DataService`.** No other module touches DataStore.
+- **All persistence goes through `DataService`.** No other module touches DataStore or ProfileStore.
 - **One `ProcessReceipt` handler** (DevProductService). Idempotent. Return `PurchaseGranted` only after the grant succeeds.
 - `ProductCatalog.lua` and `Constants.lua` are static shared data — never stored per player.
 - Luau strict where practical. `task.*` not `wait()`. `pcall` every DataStore/Marketplace call.
 
 ## Stack
-- Rojo (`default.project.json`), Luau, no external frameworks. Swap `DataService` for ProfileService before launch (see TASKS.md).
+- Rojo (`default.project.json`), Luau. One vendored package: **ProfileStore** 1.0.3 (loleris, Apache 2.0) at `src/server/Packages/ProfileStore.luau` → `ServerScriptService.Packages.ProfileStore`; license in `third_party/ProfileStore/`. Don't edit it (its type warnings are ignored).
 
 ## Layout
 ```
@@ -21,10 +21,17 @@ src/shared   -> ReplicatedStorage/Shared   (Constants, ProductCatalog, PlayerDat
 (Studio)     -> ReplicatedStorage/ProductModels (optional per-SKU models named by skuId; shown on Shelves)
 (Studio)     -> ServerStorage/PlayerFacilityModels (Garage, Storage Unit, Warehouse, HQ — need BuildArea + Dock)
 (Studio)     -> ServerStorage/StationModels (optional real models per station/decor id)
-src/server   -> ServerScriptService        (Main/InitServer, Services/*)
+src/server   -> ServerScriptService        (Main/InitServer, Services/*, Packages/ProfileStore)
 src/client   -> StarterPlayerScripts/UI    (dashboard controllers)
 ```
 Remotes live in `ReplicatedStorage/Remotes` and are created by `InitServer` at boot.
+
+## Save system (Phase 5)
+- `DataService` (same functions: Get, Load, Reset, Sync, Save, Release, StartAutosave) runs on ProfileStore: store `PlayerProfiles_v1`, key `Player_<userId>`, session-locked, autosave every `AUTOSAVE_SECONDS` (120s), saved on leave and shutdown by ProfileStore. The profile's `Data` table is the player data; it's merged with `PlayerDataSchema` on every load (new fields reach old saves) and sanitized (NaN/inf → 0) before each save.
+- **Migration:** a profile without `migratedV1` reads the old `PlayerData_v1` save once (3 retries), copies it in and sets `migratedV1 = true`. If that read fails the player is kicked and nothing is marked, so the next join retries. `PlayerData_v1` is never written.
+- If another server takes the session, the player is kicked ("opened on another server").
+- `DataService.Save` saves and yields until ProfileStore confirms (up to 20s); `DevProductService` only returns PurchaseGranted after that.
+- Without DataStore access (unpublished place / Studio API access off) ProfileStore runs in memory: the game works, nothing is saved (`saving=false` in the load log).
 
 ## Tiers
 | Tier | Facility | Grid (cells) | Revenue this run | Move cost |
@@ -145,7 +152,7 @@ Event state is kept in `data.events` so `Economy.lua` and the UI can read it.
 ## Monetization (Phase 3, built)
 **Credits** (`CreditService`): `data.credits`, kept on rebirth. Earned: `CREDITS_PER_MOVE` 5, `CREDITS_PER_REBIRTH` 25, daily login (`CreditService.OnLoaded`, UTC day `os.time() // 86400`, `DAILY_CREDITS` 2/3/4/5/6/8/10 by streak, a missed day resets), Robux packs (`CREDIT_PACKS` 50/150/500, dev products). Spent on: `InstantDelivery(skuId)` (every restock of that product on the way goes onto the Shelves now, `INSTANT_DELIVERY_CREDITS` 2/4/8/16 per delivery by tier), `UnlockDecor(itemId)` (premium decor `credits` price → `data.unlockedDecor`), `SetSignStyle(index)` (`SIGN_STYLES`, bought once into `data.unlockedSignStyles`, applied to the facility Sign by `FacilityService.ApplyCustomization` and the van sign by `ShippingController`), loan unlocks. Never buys cash, multipliers or revenue boosts. `EventFired "CreditsEarned" / "DailyCredits"` toasts.
 **Loans** (`LoanService`): `LOANS` Small 10 Credits / 5 min of income / T1, Medium 40 / 15 min / T2, Large 120 / 40 min / T3; amount `Economy.LoanAmount` = income/min (`Economy.IncomePerMinute`) × minutes, at least `LOAN_MIN_AMOUNT` $500. `data.loanUnlocks[size]`, `data.loan = { size, owed, borrowed }` (size "" = none). Owe amount × 1.15; `PayoutService` takes `LOAN_REPAY_SHARE` 25% of every van payout / Ship Now (`LoanService.TakeRepayment`, `VanVisit.repaid`); `RepayLoan` pays from cash. `RebirthService` refuses with `loan_open`.
-**Purchases:** client `Purchases.lua` opens Roblox prompts (ids of 0 show "isn't set up yet"). `GamepassService` caches ownership on join and live-updates. `DevProductService.ProcessReceipt` is the only handler: grants, remembers the PurchaseId in `data.receipts` (last 50), saves, and returns PurchaseGranted only if the save succeeded. Gamepasses: DoubleCash (×2 revenue), AutoRestock, PremiumAdReach (ad level 3), PremiumDecor, **VIPBrandPack** (cosmetic, every tier: black-and-gold trim on the facility exterior via `FacilityService.ApplyCustomization`, gold van body in `ShippingController`, gold "VIP" BillboardGui above the head via `GamepassService`; `GamepassService.Refresh` re-applies after a purchase or dev toggle; old `VIPHQSkin` saves migrate). Dev products: InstantRestock, AdBoost24h, RebirthSkip, PremiumDecor set, credit packs. All ids are placeholders in `Constants.lua` — replace before publish.
+**Purchases:** client `Purchases.lua` opens Roblox prompts (ids of 0 show "isn't set up yet"). `GamepassService` caches ownership on join and live-updates. `DevProductService.ProcessReceipt` is the only handler: grants, remembers the PurchaseId in `data.receipts` (last 50), then `DataService.Save` (waits for ProfileStore to confirm) and returns PurchaseGranted only once the save is confirmed. Gamepasses: DoubleCash (×2 revenue), AutoRestock, PremiumAdReach (ad level 3), PremiumDecor, **VIPBrandPack** (cosmetic, every tier: black-and-gold trim on the facility exterior via `FacilityService.ApplyCustomization`, gold van body in `ShippingController`, gold "VIP" BillboardGui above the head via `GamepassService`; `GamepassService.Refresh` re-applies after a purchase or dev toggle; old `VIPHQSkin` saves migrate). Dev products: InstantRestock, AdBoost24h, RebirthSkip, PremiumDecor set, credit packs. All ids are placeholders in `Constants.lua` — replace before publish.
 **UI:** Phone → **Store** app opens `StoreUI` (Credits + daily streak, credit packs, loans, sign styles with preview, premium decor, gamepasses, boosts); Shelf screen "Deliver now · N Credits"; Stats card shows Credits and loan left. Studio dev: +100 Credits, Toggle passes, Next day.
 
 ## Phase 3.5 — Own brand, not dropshipping (built — see PLAYTEST.md section P)

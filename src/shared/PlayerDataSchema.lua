@@ -12,6 +12,9 @@ for _, skuId in ipairs(Constants.STARTER_SKUS) do
 end
 
 return {
+	-- Save system: true once the old PlayerData_v1 save was brought into ProfileStore
+	migratedV1 = false,
+
 	cash = Constants.STARTING_CASH,
 	facilityTier = 1,
 	rebirths = 0,

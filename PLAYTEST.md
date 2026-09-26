@@ -162,3 +162,14 @@
 | P17 | Pick one (Head Start if offered) | Toast "Founder Perk: …"; Head Start adds a free empty Shelf | Picker stays, no effect |
 | P18 | Facility card → "Rebuild saved layout · N items" → DEV +$10K → click | Your old Garage layout is re-bought; toast "Rebuilt N items" | Nothing placed |
 | P19 | Stop → Play | Product names, quality, hires (still at their desks), perks and reviews kept | Anything reset |
+
+## S. Save system (ProfileStore, Phase 5)
+Needs **Enable Studio Access to API Services** on (a published place). Do S1 **before** pulling the update.
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| S1 | On the old version: Play, note cash, Credits, a product name and your tier → Stop | Output "[DataService] Saved … on leave" | — (setup) |
+| S2 | `git pull origin main`, `rojo serve`, Play | Output "[ProfileStore]: Roblox API services available - data will be saved", then "[DataService] Migrated <you> from PlayerData_v1 (cash=…)". Cash, Credits, product names, tier, layout, staff all as in S1 | Fresh save, missing progress, red errors |
+| S3 | DEV **+$10K** → Stop → Play | "[DataService] Loaded …" with **no** "Migrated" line; the extra $10K is still there | Old S1 cash comes back (migrated twice) |
+| S4 | DEV **Reset save** → Stop → Play | Fresh start ($500), no "Migrated" line | Old progress comes back |
+| S5 | Turn API access **off** → Play | Output "Roblox API services unavailable - data will not be saved" and "Loaded … saving=false"; the game plays normally | Kicked, or errors |
+| S6 | Turn API access back on → Play | The save from S4 loads (API-off play didn't touch it) | Reset or wrong data |
