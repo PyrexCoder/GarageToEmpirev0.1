@@ -71,7 +71,7 @@ function PayoutService.ShipNow(player)
 	return true
 end
 
--- For wholesale payouts and creator results (Phase 2.5): straight to cash, with the client money pop
+-- For anything paid straight to cash (not via the van), with the client money pop
 function PayoutService.Award(player, amount, source)
 	local data = DataService.Get(player)
 	if not data then return end

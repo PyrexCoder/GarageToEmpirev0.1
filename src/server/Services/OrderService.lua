@@ -5,8 +5,10 @@
 --   Normal  — expires after ORDER_EXPIRY_SECONDS; missed if it expires or the queue is full
 --   Rush    — +50%, expires when the next van leaves; expiring or declining costs 2% followers
 --   Bundle  — two products, needs stock of both, +25% (Tier 2+)
---   Return  — accepting refunds 50% of a recent order (pending first, then cash);
---             declining or ignoring costs 1% followers (Tier 2+)
+--   Return  — accepting refunds 50% of a recent order (pending first, then cash) (Tier 2+)
+-- Every non-Return order has a customer rating 1–5★ (Economy.StarWeights) that scales its
+-- total (STAR_MULTIPLIER); accepted 4–5★ orders leave a review (followers, Brand Feed).
+-- Declining is free except for Rush. Customer Service auto-accepts Normal orders of 3★+.
 -- A BulkOrder event adds one big Normal order (10 average orders, gold border).
 -- Accepting takes the stock, adds the order to pendingBalance (paid at the next van) and
 -- its units to data.parcels (the Dock pile the van picks up).
@@ -34,7 +36,7 @@ local function notify(player, eventId, payload)
 	ReplicatedStorage.Remotes.EventFired:FireClient(player, eventId, payload or {})
 end
 
--- Revenue bookkeeping for an accepted order
+-- Revenue bookkeeping for an accepted order (also used by Retail Placement sales)
 local function record(data, skuId, amount)
 	data.pendingBalance += amount
 	data.stats.totalRevenue += amount
@@ -55,9 +57,59 @@ local function record(data, skuId, amount)
 	end
 end
 
-local function orderValue(data, skuId, units)
-	return units * ProductCatalog[skuId].sellPrice * Economy.RevenueMultiplier(data)
+local function orderValue(data, skuId, units, quality)
+	return units * Economy.UnitPrice(data, skuId, quality) * Economy.RevenueMultiplier(data)
 end
+
+-- Quality of the next units sold: old-quality stock (after a relaunch) goes first
+local function sellingQuality(data, skuId)
+	local inv = data.inventory[skuId]
+	if inv and (inv.legacyUnits or 0) > 0 and Constants.QUALITY[inv.legacyQuality] then return inv.legacyQuality end
+	return Economy.QualityOf(data, skuId)
+end
+
+-- Every order (not Returns) gets a customer rating; the total scales with it
+local function rateOrder(data, order)
+	order.stars = Economy.RollStars(data, order.quality or "Standard", rng)
+	order.total *= Constants.STAR_MULTIPLIER[order.stars]
+end
+
+local REVIEW_TEXT = {
+	[4] = { "Really solid, would buy again.", "Great quality for the price!", "Fast shipping, love it.", "Better than I expected." },
+	[5] = { "Obsessed with this!!", "Best purchase this month.", "10/10, telling all my friends.", "Instant favourite. Buying another." },
+}
+
+-- An accepted 4–5★ order leaves a review: followers (capped per minute) + Brand Feed entry
+local function leaveReview(player, data, order)
+	local now = os.time()
+	local window = data.reviewWindow
+	if now - window.start >= 60 then
+		window.start = now
+		window.gained = 0
+	end
+	local share = Constants.REVIEW_FOLLOWERS[order.stars] or 0
+	local wanted = math.max(1, math.floor(data.followers * share)) * Economy.QualityDef(order.quality).reviewFollowers
+	local room = math.max(0, data.followers * Constants.REVIEW_CAP_PER_MINUTE - window.gained)
+	local gain = math.floor(math.min(wanted, room))
+	if gain > 0 then
+		data.followers += gain
+		window.gained += gain
+	end
+	local texts = REVIEW_TEXT[order.stars]
+	table.insert(data.reviews, 1, {
+		name = order.customer, stars = order.stars, skuId = order.skuId,
+		product = Economy.ProductName(data, order.skuId), text = texts[rng:NextInteger(1, #texts)],
+		followers = gain, at = now,
+	})
+	while #data.reviews > 15 do
+		table.remove(data.reviews)
+	end
+end
+
+local CUSTOMERS = {
+	"Maya", "Liam", "Zoe", "Noah", "Ava", "Ethan", "Mia", "Lucas", "Aria", "Leo",
+	"Ivy", "Owen", "Nora", "Kai", "Ruby", "Eli", "Luna", "Milo", "Isla", "Theo",
+}
 
 local function push(data, order)
 	if #data.orderQueue >= Constants.ORDER_QUEUE_MAX then
@@ -95,7 +147,7 @@ local function makeSpecial(data, order, others, now, forced, available)
 		order.type = "Bundle"
 		order.skuId2 = second
 		order.units2 = units2
-		order.total = (order.total + orderValue(data, second, units2)) * (1 + Constants.BUNDLE_BONUS)
+		order.total = (order.total + orderValue(data, second, units2, sellingQuality(data, second))) * (1 + Constants.BUNDLE_BONUS)
 	else
 		local recent = data.analytics.recentTotals
 		local past = if #recent > 0 then recent[rng:NextInteger(1, #recent)] else order.total
@@ -113,6 +165,10 @@ local function payRefund(data, amount)
 	data.pendingBalance -= fromPending
 	data.cash -= amount - fromPending
 	return true
+end
+
+OrderService.RecordRevenue = function(data, skuId, amount)
+	record(data, skuId, amount)
 end
 
 function OrderService.Accept(player, id, auto)
@@ -134,7 +190,11 @@ function OrderService.Accept(player, id, auto)
 	if order.skuId2 and (not inv2 or inv2.stock < order.units2) then return false, "not_enough_stock" end
 
 	inv.stock -= order.units
-	if inv2 then inv2.stock -= order.units2 end
+	inv.legacyUnits = math.max(0, (inv.legacyUnits or 0) - order.units)
+	if inv2 then
+		inv2.stock -= order.units2
+		inv2.legacyUnits = math.max(0, (inv2.legacyUnits or 0) - order.units2)
+	end
 	table.remove(data.orderQueue, index)
 	data.parcels += order.units + (order.units2 or 0) -- packed at the Dock until the van picks them up
 	record(data, order.skuId, order.total)
@@ -145,7 +205,8 @@ function OrderService.Accept(player, id, auto)
 		table.remove(recent, 1)
 	end
 
-	ReplicatedStorage.Remotes.OrderPlaced:FireClient(player, order.skuId, order.units + (order.units2 or 0), order.total)
+	if (order.stars or 0) >= 4 then leaveReview(player, data, order) end
+	ReplicatedStorage.Remotes.OrderPlaced:FireClient(player, order.skuId, order.units + (order.units2 or 0), order.total, order.stars, order.customer)
 	if not auto then DataService.Sync(player) end
 	return true
 end
@@ -156,10 +217,9 @@ function OrderService.Decline(player, id)
 	local order, index = findOrder(data, id)
 	if not order then return false, "order_gone" end
 	table.remove(data.orderQueue, index)
+	-- Declining is free, except a Rush
 	if order.type == "Rush" then
 		loseFollowers(data, Constants.RUSH_FAIL_FOLLOWERS)
-	elseif order.type == "Return" then
-		loseFollowers(data, Constants.RETURN_DECLINE_FOLLOWERS)
 	end
 	DataService.Sync(player)
 	return true
@@ -179,10 +239,7 @@ function OrderService.Tick(player, dt)
 			if order.type == "Rush" then
 				loseFollowers(data, Constants.RUSH_FAIL_FOLLOWERS)
 				notify(player, "RushMissed")
-			elseif order.type == "Return" then
-				loseFollowers(data, Constants.RETURN_DECLINE_FOLLOWERS)
-				notify(player, "ReturnIgnored")
-			else
+			elseif order.type ~= "Return" then
 				data.analytics.ordersMissed += 1
 			end
 		end
@@ -229,9 +286,11 @@ function OrderService.Tick(player, dt)
 					data.analytics.ordersMissed += 1 -- sold out: this customer leaves
 				else
 					local units = math.min(free, rng:NextInteger(1, maxUnits))
+					local quality = sellingQuality(data, skuId)
 					local order = {
-						type = "Normal", skuId = skuId, units = units, total = orderValue(data, skuId, units),
-						big = false, expiresAt = now + Constants.ORDER_EXPIRY_SECONDS,
+						type = "Normal", skuId = skuId, units = units, total = orderValue(data, skuId, units, quality),
+						quality = quality, big = false, expiresAt = now + Constants.ORDER_EXPIRY_SECONDS,
+						customer = CUSTOMERS[rng:NextInteger(1, #CUSTOMERS)],
 					}
 					if rng:NextNumber() < chance then
 						local others = {}
@@ -240,6 +299,7 @@ function OrderService.Tick(player, dt)
 						end
 						makeSpecial(data, order, others, now, nil, available)
 					end
+					if order.type ~= "Return" then rateOrder(data, order) end
 					push(data, order)
 					commit(order)
 				end
@@ -250,20 +310,24 @@ function OrderService.Tick(player, dt)
 	-- BulkOrder event: one big order (10 average orders' worth, capped by free stock)
 	if bulkSku ~= "" and data.inventory[bulkSku] and available(bulkSku) > 0 then
 		local units = math.min(available(bulkSku), math.floor(Economy.AverageOrderUnits(data) * Constants.BULK_ORDER_MULTIPLIER))
+		local quality = sellingQuality(data, bulkSku)
 		local order = {
-			type = "Normal", skuId = bulkSku, units = units, total = orderValue(data, bulkSku, units),
-			big = true, expiresAt = now + Constants.ORDER_EXPIRY_SECONDS,
+			type = "Normal", skuId = bulkSku, units = units, total = orderValue(data, bulkSku, units, quality),
+			quality = quality, big = true, expiresAt = now + Constants.ORDER_EXPIRY_SECONDS,
+			customer = CUSTOMERS[rng:NextInteger(1, #CUSTOMERS)],
 		}
+		rateOrder(data, order)
 		push(data, order)
 		commit(order)
 	end
 
 	-- Customer Service: up to 3 Normal orders per staff member per tick, oldest first
-	local budget = (data.staff.CustomerService or 0) * Constants.CUSTOMER_SERVICE_ORDERS_PER_TICK
+	local budget = math.floor(Economy.StaffPower(data, "CustomerService") * Constants.CUSTOMER_SERVICE_ORDERS_PER_TICK + 0.5)
 	local i = 1
 	while budget > 0 and i <= #data.orderQueue do
 		local order = data.orderQueue[i]
-		if order.type == "Normal" and OrderService.Accept(player, order.id, true) then
+		if order.type == "Normal" and (order.stars or 0) >= Constants.CUSTOMER_SERVICE_MIN_STARS
+			and OrderService.Accept(player, order.id, true) then
 			budget -= 1 -- the accepted order was removed, so don't advance
 		else
 			i += 1
@@ -293,11 +357,14 @@ function OrderService.DevSpecial(player, kind)
 	local skuId = table.remove(stocked, 1)
 	local units = math.min(2, available(skuId))
 	local now = os.time()
+	local quality = sellingQuality(data, skuId)
 	local order = {
-		type = "Normal", skuId = skuId, units = units, total = orderValue(data, skuId, units),
-		big = false, expiresAt = now + Constants.ORDER_EXPIRY_SECONDS,
+		type = "Normal", skuId = skuId, units = units, total = orderValue(data, skuId, units, quality),
+		quality = quality, big = false, expiresAt = now + Constants.ORDER_EXPIRY_SECONDS,
+		customer = CUSTOMERS[rng:NextInteger(1, #CUSTOMERS)],
 	}
 	makeSpecial(data, order, stocked, now, kind, available)
+	if order.type ~= "Return" then rateOrder(data, order) end
 	push(data, order)
 	return true
 end

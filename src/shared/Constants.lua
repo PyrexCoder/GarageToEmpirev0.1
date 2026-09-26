@@ -69,7 +69,6 @@ return {
 	RUSH_FAIL_FOLLOWERS = 0.02, -- Rush expired or declined
 	BUNDLE_BONUS = 0.25,
 	RETURN_REFUND_SHARE = 0.5, -- of a recent order's value
-	RETURN_DECLINE_FOLLOWERS = 0.01, -- Return declined or ignored
 	SPECIAL_ORDER_MIN_TIER = { Rush = 1, Bundle = 2, Return = 2 },
 	CUSTOMER_SERVICE_ORDERS_PER_TICK = 3, -- per Customer Service staff member
 
@@ -123,16 +122,53 @@ return {
 	CREATOR_STOCK_ASK = { Small = { 3, 8 }, Mid = { 8, 15 }, Big = { 15, 30 } },
 
 	-- Wholesale deals (Warehouse and up)
-	WHOLESALE_TIER = 3,
-	WHOLESALE_PRICE = { 1.3, 2.0 }, -- × sellPrice per unit
-	WHOLESALE_UNITS = { 0.6, 1.5 }, -- × restockUnits
-	WHOLESALE_DEADLINE = { 90, 180 }, -- seconds after accepting
-	WHOLESALE_SUCCESS_FOLLOWERS = 0.03,
-	WHOLESALE_FAIL_FOLLOWERS = 0.06,
+	-- Retail Placement (T3+, replaces wholesale): a store carries one product for a while
+	RETAIL_TIER = 3,
+	RETAIL_SECONDS = 600,
+	RETAIL_SELL_SHARE = 0.5, -- × the product's sell rate, on top of online sales (outside the customer ceiling)
+	RETAIL_STORE_CUT = 0.3, -- the store keeps this share
+	RETAIL_DROP_FOLLOWERS = 0.05, -- store drops you when the product gets bad reputation
+	RETAIL_STORES = { "Corner Mart", "Urban Outfit Co.", "Mall Central", "Daily Goods", "Trendy Threads", "Metro Market", "Boutique 22", "Main St. Shop" },
 	REBIRTH_FOLLOWER_KEEP = 0.25, -- share of followers kept on rebirth (min STARTING_FOLLOWERS)
 
 	-- Customization
 	BRAND_NAME_MAX_LENGTH = 20,
+	PRODUCT_NAME_MAX_LENGTH = 24,
+
+	-- Own-brand product quality (Phase 3.5)
+	QUALITY_ORDER = { "Budget", "Standard", "Premium" },
+	QUALITY = {
+		Budget = { restock = 0.7, price = 0.75, starShift = -10, reviewFollowers = 1 },
+		Standard = { restock = 1, price = 1, starShift = 0, reviewFollowers = 1 },
+		Premium = { restock = 1.5, price = 1.5, starShift = 10, reviewFollowers = 1.5 },
+	},
+	RELAUNCH_FEE_SHARE = 0.5, -- changing quality costs this share of the product's unlock cost
+
+	-- Customer stars (every order)
+	STAR_WEIGHTS = { 30, 30, 25, 10, 5 }, -- % for 1★..5★
+	STAR_MULTIPLIER = { 0.8, 0.9, 1.0, 1.25, 1.5 },
+	STAR_FOLLOWER_SHIFT = 10, -- points moved from 1★ to 4–5★, reaching the full amount at 1M followers
+	REVIEW_FOLLOWERS = { [4] = 0.003, [5] = 0.006 }, -- share of current followers (min 1)
+	REVIEW_CAP_PER_MINUTE = 0.03, -- review follower gains per minute capped at this share of followers
+	CUSTOMER_SERVICE_MIN_STARS = 3,
+
+	-- Hiring at Desks
+	CANDIDATE_COUNT = 3,
+	CANDIDATE_SPEED = { 0.8, 1.2 }, -- effect multiplier; wage scales with it
+	CANDIDATE_REROLL_SHARE = 0.05, -- of the role's hire cost
+	STAFF_NAMES = { "Alex", "Sam", "Jordan", "Taylor", "Riley", "Casey", "Morgan", "Jamie", "Avery", "Quinn", "Drew", "Parker", "Reese", "Skyler", "Rowan", "Emery", "Hayden", "Kai", "Nico", "Remy" },
+
+	-- Founder Perks: pick 1 of PERK_CHOICES on every Sell the Brand; they stack and persist
+	PERK_CHOICES = 3,
+	FOUNDER_PERKS = {
+		{ id = "creator", name = "Creator Network", text = "+10% creator deal success" },
+		{ id = "shelf", name = "Head Start", text = "+1 free Shelf in the starter kit" },
+		{ id = "van", name = "Fast Couriers", text = "−3s van cycle" },
+		{ id = "stars", name = "Loyal Customers", text = "+5% 5★ customer odds" },
+		{ id = "restock", name = "Supplier Friend", text = "−10% restock cost" },
+		{ id = "followers", name = "Loyal Fans", text = "+10% followers kept on Sell the Brand" },
+	},
+	PERK_EFFECT = { creator = 0.1, van = 3, stars = 5, restock = 0.1, followers = 0.1 },
 	PAINT_COLORS = {
 		{ name = "White", color = Color3.fromRGB(241, 245, 249) },
 		{ name = "Slate", color = Color3.fromRGB(100, 116, 139) },

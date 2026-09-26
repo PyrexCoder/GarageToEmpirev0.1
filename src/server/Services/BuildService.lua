@@ -2,7 +2,6 @@
 -- next facility tier, paint and brand name, and Ring Light followers.
 -- All placement rules live in shared/BuildRules so the client preview matches.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TextService = game:GetService("TextService")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
@@ -11,6 +10,7 @@ local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
 local DataService = require(script.Parent.DataService)
 local FacilityService = require(script.Parent.FacilityService)
 local CreditService = require(script.Parent.CreditService)
+local TextFilter = require(script.Parent.TextFilter)
 
 local BRAND_NAME_COOLDOWN = 5
 
@@ -38,6 +38,8 @@ end
 
 -- Fresh tiles plus the free starter kit (Packing Table at the Dock, Shelf beside it)
 -- Stored copy of a placed entry (shelves keep their level and product)
+local placeFreeShelf -- defined below (used by starterLayout)
+
 local function toStorage(entry)
 	return { uid = entry.uid, itemId = entry.itemId, paid = entry.paid, level = entry.level, assignedSku = entry.assignedSku }
 end
@@ -89,6 +91,22 @@ local function ensureOpsComputer(data, relocate)
 	data.layoutVersion += 1
 end
 
+-- A free empty Shelf on the first spot that fits (Head Start perk), nearest the Dock first
+placeFreeShelf = function(data)
+	local cols, rows = Grid.Size(data.facilityTier)
+	for z = 0, rows - 1 do
+		for x = 0, cols - 1 do
+			local key = Grid.Key(x, z)
+			if BuildRules.CanPlace(data, "Shelf", key, 0) then
+				table.insert(data.placed, { uid = newUid(data), itemId = "Shelf", cell = key, rotation = 0, paid = 0, level = 1, assignedSku = "" })
+				data.layoutVersion += 1
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Fresh tiles plus the free starter kit: Ops Computer, Packing Table at the Dock,
 -- and a Shelf beside it already holding the starter product
 local function starterLayout(data)
@@ -104,6 +122,10 @@ local function starterLayout(data)
 		level = 1, assignedSku = Constants.STARTER_SKUS[1],
 	})
 	ensureOpsComputer(data, true)
+	-- Head Start perk: extra free empty Shelves
+	for _ = 1, Economy.PerkStacks(data, "shelf") do
+		placeFreeShelf(data)
+	end
 	data.layoutVersion += 1
 end
 
@@ -150,6 +172,106 @@ end
 -- Rebirth: tiles, placed items and storage back to the starter kit (tier already reset)
 function BuildService.ResetForRebirth(data)
 	starterLayout(data)
+end
+
+function BuildService.PlaceFreeShelf(player)
+	local data = DataService.Get(player)
+	if data and placeFreeShelf(data) then changed(player, data) end
+end
+
+-- Saved layouts ("Rebuild Layout" after Sell the Brand) ------------------------
+
+-- Remembers this facility's tiles and placed items (not the Ops Computer), per tier
+function BuildService.SaveLayout(data)
+	local items = {}
+	for _, entry in ipairs(data.placed) do
+		if entry.itemId ~= "OpsComputer" then
+			table.insert(items, { itemId = entry.itemId, cell = entry.cell, rotation = entry.rotation, level = entry.level })
+		end
+	end
+	data.savedLayouts[tostring(data.facilityTier)] = { tiles = table.clone(data.tiles), items = items }
+end
+
+-- Re-buys the saved layout for the current tier: floor tiles first (front rows first), then
+-- items in their saved order and Shelf levels, as far as cash (above the restock reserve) allows.
+-- Returns true, { placed, skipped }.
+function BuildService.RebuildLayout(player)
+	local data = DataService.Get(player)
+	if not data then return false, "no_data" end
+	local layout = data.savedLayouts[tostring(data.facilityTier)]
+	if not layout then return false, "no_layout" end
+
+	local keys = {}
+	for key in pairs(layout.tiles) do table.insert(keys, key) end
+	table.sort(keys, function(a, b)
+		local ax, az = Grid.Parse(a)
+		local bx, bz = Grid.Parse(b)
+		if az ~= bz then return (az or 0) < (bz or 0) end
+		return (ax or 0) < (bx or 0)
+	end)
+	for _, key in ipairs(keys) do
+		local x, z = Grid.Parse(key)
+		if x and Grid.InBounds(data.facilityTier, x, z) then
+			while (data.tiles[key] or 0) < layout.tiles[key] do
+				local nextLevel = (data.tiles[key] or 0) + 1
+				local cost = BuildRules.TileCost(data.facilityTier, nextLevel)
+				if not Economy.CanInvest(data, cost) then break end
+				data.cash -= cost
+				data.tiles[key] = nextLevel
+			end
+		end
+	end
+	data.layoutVersion += 1
+
+	local placedCount, skipped = 0, 0
+	for _, item in ipairs(layout.items) do
+		local already = false
+		for _, entry in ipairs(data.placed) do
+			if entry.itemId == item.itemId and entry.cell == item.cell and entry.rotation == item.rotation then
+				already = true
+				break
+			end
+		end
+		if not already then
+			local ok = BuildRules.CanPlace(data, item.itemId, item.cell, item.rotation)
+			local cost = BuildRules.ItemCost(data, item.itemId)
+			local stored = BuildRules.StoredEntry(data, item.itemId)
+			local def = BuildRules.Item(item.itemId)
+			local underMax = stored or not def.max or BuildRules.OwnedCount(data, item.itemId) < def.max
+			if ok and underMax and (stored or Economy.CanInvest(data, cost)) then
+				local _, index = BuildRules.StoredEntry(data, item.itemId)
+				local entry
+				if stored then
+					entry = table.remove(data.storage, index)
+					entry.assignedSku = if entry.assignedSku and data.inventory[entry.assignedSku] then entry.assignedSku else ""
+				else
+					data.cash -= cost
+					entry = { uid = newUid(data), itemId = item.itemId, paid = cost }
+				end
+				entry.cell, entry.rotation = item.cell, item.rotation
+				if item.itemId == "Shelf" then
+					entry.level = entry.level or 1
+					entry.assignedSku = entry.assignedSku or ""
+					-- Shelf upgrades up to the saved level
+					while (item.level or 1) > entry.level do
+						local nextLevel = entry.level + 1
+						local upCost = Constants.SHELF_UPGRADE_COST[nextLevel]
+						if not upCost or data.facilityTier < Constants.SHELF_LEVEL_TIER[nextLevel] or not Economy.CanInvest(data, upCost) then break end
+						data.cash -= upCost
+						entry.level = nextLevel
+					end
+				end
+				table.insert(data.placed, entry)
+				data.layoutVersion += 1
+				placedCount += 1
+			else
+				skipped += 1
+			end
+		end
+	end
+	FacilityService.SetTier(player, data.facilityTier) -- redraw tiles and items
+	DataService.Sync(player)
+	return true, { placed = placedCount, skipped = skipped }
 end
 
 function BuildService.BuyTile(player, cellKey)
@@ -267,6 +389,11 @@ function BuildService.SellItem(player, uid)
 	if entry.itemId == "Shelf" and entry.assignedSku ~= "" and (Economy.ShelfShares(data, entry.assignedSku)[entry.uid] or 0) > 0 then
 		return false, "shelf_not_empty"
 	end
+	if entry.itemId == "Desk" then
+		for _, hire in ipairs(data.hires) do
+			if hire.deskUid == uid then return false, "desk_occupied" end
+		end
+	end
 	table.remove(data.placed, index)
 	local refund = math.floor((entry.paid or 0) * Constants.SELL_REFUND)
 	data.cash += refund
@@ -289,6 +416,7 @@ function BuildService.MoveFacility(player, skipRequirements)
 
 	-- The base expands: tiles and items keep their spots, shifted so they stay lined up
 	-- with the Dock (centred on the front edge). New cells start unbought.
+	BuildService.SaveLayout(data) -- this facility's layout, for Rebuild after a rebirth
 	local _, oldDock = Grid.DockCells(data.facilityTier)
 	local _, newDock = Grid.DockCells(req.nextTier)
 	local shift = newDock - oldDock
@@ -378,22 +506,14 @@ end
 function BuildService.SetBrandName(player, text)
 	local data = DataService.Get(player)
 	if not data then return false, "no_data" end
-	if type(text) ~= "string" then return false, "invalid_name" end
-	text = text:gsub("^%s+", ""):gsub("%s+$", "")
-	if #text == 0 or utf8.len(text) == nil or utf8.len(text) > Constants.BRAND_NAME_MAX_LENGTH then
-		return false, "invalid_name"
-	end
 	local now = os.clock()
 	if lastBrandNameAt[player] and now - lastBrandNameAt[player] < BRAND_NAME_COOLDOWN then
 		return false, "too_fast"
 	end
 	lastBrandNameAt[player] = now
 
-	local ok, filtered = pcall(function()
-		local result = TextService:FilterStringAsync(text, player.UserId, Enum.TextFilterContext.PublicChat)
-		return result:GetNonChatStringForBroadcastAsync()
-	end)
-	if not ok or type(filtered) ~= "string" then return false, "filter_failed" end
+	local ok, filtered = TextFilter.Name(player, text, Constants.BRAND_NAME_MAX_LENGTH)
+	if not ok then return false, filtered end
 
 	data.brandName = filtered
 	FacilityService.ApplyCustomization(player)

@@ -1,4 +1,4 @@
--- Phone inbox: creator offers (all tiers) and wholesale deals (Warehouse+).
+-- Phone inbox (DMs + Retail apps): creator offers (all tiers) and Retail Placement offers (Warehouse+).
 --   * Locked until ads have reached CREATOR_REACH.Small people (data.adReach); bigger
 --     creators need more reach (and the tier). First message 20s after unlocking.
 --   * Creator deals that name a product take 1–3 samples (or the FreeStock ask) from stock.
@@ -16,7 +16,7 @@ local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
 local CreatorPool = require(ReplicatedStorage.Shared.CreatorPool)
 local NumberFormat = require(ReplicatedStorage.Shared.NumberFormat)
 local DataService = require(script.Parent.DataService)
-local PayoutService = require(script.Parent.PayoutService)
+local OrderService = require(script.Parent.OrderService)
 
 local MAX_NOTES = 15
 
@@ -151,32 +151,30 @@ local function makeCreatorOffer(data)
 	}
 end
 
-local function makeWholesaleOffer(data)
+-- Retail Placement (T3+): a store offers to carry one product for RETAIL_SECONDS
+local function makeRetailOffer(data)
 	local candidates = {}
 	for skuId in pairs(data.inventory) do
 		local busy = false
-		for _, deal in ipairs(data.deals.wholesale) do
+		for _, deal in ipairs(data.deals.retail) do
 			if deal.skuId == skuId then busy = true end
 		end
-		if not busy then table.insert(candidates, skuId) end
+		if not busy and ProductCatalog[skuId] then table.insert(candidates, skuId) end
 	end
 	if #candidates == 0 then return nil end
+	table.sort(candidates)
 	local skuId = candidates[rng:NextInteger(1, #candidates)]
-	local sku = ProductCatalog[skuId]
-	local units = math.max(5, math.floor(sku.restockUnits * range(Constants.WHOLESALE_UNITS)))
-	local price = math.floor(sku.sellPrice * range(Constants.WHOLESALE_PRICE) * 100) / 100
-	local window = rng:NextInteger(Constants.WHOLESALE_DEADLINE[1], Constants.WHOLESALE_DEADLINE[2])
-	local buyer = CreatorPool.Buyer(rng)
+	local stores = Constants.RETAIL_STORES
+	local store = stores[rng:NextInteger(1, #stores)]
+	local minutes = Constants.RETAIL_SECONDS // 60
+	local name = Economy.ProductName(data, skuId)
 	return {
-		offerType = "WholesaleDeal",
-		sender = buyer,
+		offerType = "RetailPlacement",
+		sender = store,
 		skuId = skuId,
-		units = units,
-		pricePerUnit = price,
-		window = window,
-		askText = ("%d× %s in %s"):format(units, sku.name, ("%d:%02d"):format(window // 60, window % 60)),
-		text = ("We'd like %d units of %s at $%s each (%s total). Can you deliver within %d minutes?"):format(
-			units, sku.name, NumberFormat.Short(price, 2), "$" .. NumberFormat.Short(units * price), math.ceil(window / 60)
+		askText = ("%d min · they keep %d%% · uses your stock"):format(minutes, Constants.RETAIL_STORE_CUT * 100),
+		text = ("%s wants to carry %s in their stores for %d minutes. Shoppers there buy from your stock (about half your online rate, on top of it); the store keeps %d%%."):format(
+			store, name, minutes, Constants.RETAIL_STORE_CUT * 100
 		),
 	}
 end
@@ -190,8 +188,8 @@ end
 
 local function generate(player, data, s)
 	local offer
-	if data.facilityTier >= Constants.WHOLESALE_TIER and rng:NextNumber() < 0.5 then
-		offer = makeWholesaleOffer(data)
+	if data.facilityTier >= Constants.RETAIL_TIER and rng:NextNumber() < 0.5 then
+		offer = makeRetailOffer(data)
 	end
 	offer = offer or makeCreatorOffer(data)
 	offer.id = nextId(s)
@@ -205,9 +203,11 @@ end
 local function resolveCreator(player, data, deal)
 	local outcomes = Constants.CREATOR_OUTCOMES[deal.size]
 	local roll = rng:NextNumber()
+	-- Creator Network perk: +10% success per stack (taken from the dud share)
+	local creatorBonus = Economy.PerkStacks(data, "creator") * Constants.PERK_EFFECT.creator
 	local result = if deal.isScam then "dud"
-		elseif roll < outcomes.good then "good"
-		elseif roll < outcomes.good + outcomes.viral then "viral"
+		elseif roll < outcomes.good + creatorBonus then "good"
+		elseif roll < outcomes.good + creatorBonus + outcomes.viral then "viral"
 		else "dud"
 	local productName = deal.skuId and ProductCatalog[deal.skuId] and ProductCatalog[deal.skuId].name or "brand"
 
@@ -233,35 +233,39 @@ local function resolveCreator(player, data, deal)
 	end
 end
 
-local function resolveWholesale(player, data, deal)
-	local inv = data.inventory[deal.skuId]
-	local reserved = inv and inv.reserved or 0
-	local sku = ProductCatalog[deal.skuId]
-	if inv and reserved >= deal.units then
-		local payout = deal.units * deal.pricePerUnit * Economy.RevenueMultiplier(data)
-		inv.reserved = reserved - deal.units
-		inv.stock += inv.reserved -- any extra goes back on sale
-		inv.reserved = 0
-		data.stats.totalRevenue += payout
-		data.stats.lifetimeRevenue += payout
-		data.stats.sessionRevenue += payout
-		local gain = math.floor(data.followers * Constants.WHOLESALE_SUCCESS_FOLLOWERS)
-		addFollowers(data, gain)
-		PayoutService.Award(player, payout, "wholesale")
-		note(player, ("%s received %d %s — paid $%s, +%s followers"):format(
-			deal.buyer, deal.units, sku.name, NumberFormat.Short(payout), NumberFormat.Short(gain)
-		), true)
-	else
-		if inv then
-			inv.stock += reserved
-			inv.reserved = 0
-		end
-		local loss = math.floor(data.followers * Constants.WHOLESALE_FAIL_FOLLOWERS)
+local function endRetail(player, data, deal, dropped)
+	if dropped then
+		local loss = math.floor(data.followers * Constants.RETAIL_DROP_FOLLOWERS)
 		addFollowers(data, -loss)
-		note(player, ("Missed %s's deadline (%d/%d %s) — −%s followers"):format(
-			deal.buyer, reserved, deal.units, sku and sku.name or "units", NumberFormat.Short(loss)
+		note(player, ("%s dropped %s after its bad reviews — −%s followers"):format(
+			deal.store, Economy.ProductName(data, deal.skuId), NumberFormat.Short(loss)
 		), false)
+	else
+		note(player, ("%s contract ended — sold %d %s for $%s"):format(
+			deal.store, deal.units, Economy.ProductName(data, deal.skuId), NumberFormat.Short(deal.revenue)
+		), true)
 	end
+end
+
+-- Passive retail sales: RETAIL_SELL_SHARE × the product's demand (outside the customer
+-- ceiling), from stock, store keeps RETAIL_STORE_CUT; revenue goes to pending like orders
+local function sellRetail(data, deal, dt, now)
+	local inv = data.inventory[deal.skuId]
+	local sku = ProductCatalog[deal.skuId]
+	if not inv or not sku or inv.stock <= 0 then return end
+	local rate = Economy.RawSellRate(sku, Economy.EffectiveAdLevel(data, inv, now), data) * Constants.RETAIL_SELL_SHARE
+	deal.carry = (deal.carry or 0) + rate * dt
+	local units = math.min(math.floor(deal.carry), inv.stock)
+	if units <= 0 then return end
+	deal.carry -= units
+	local quality = if (inv.legacyUnits or 0) > 0 and Constants.QUALITY[inv.legacyQuality] then inv.legacyQuality else nil
+	local amount = units * Economy.UnitPrice(data, deal.skuId, quality) * Economy.RevenueMultiplier(data) * (1 - Constants.RETAIL_STORE_CUT)
+	inv.stock -= units
+	inv.legacyUnits = math.max(0, (inv.legacyUnits or 0) - units)
+	data.parcels += units -- shipped to the store on the van
+	deal.units += units
+	deal.revenue += amount
+	OrderService.RecordRevenue(data, deal.skuId, amount)
 end
 
 -- Public -----------------------------------------------------------------------------
@@ -298,20 +302,15 @@ function InboxService.Respond(player, id, accepted)
 		})
 		note(player, ("Deal accepted — %s will post soon"):format(offer.sender), true)
 	else
-		local inv = data.inventory[offer.skuId]
-		if not inv then return false, "not_owned" end
-		for _, deal in ipairs(data.deals.wholesale) do
+		if not data.inventory[offer.skuId] then return false, "not_owned" end
+		for _, deal in ipairs(data.deals.retail) do
 			if deal.skuId == offer.skuId then return false, "deal_exists" end
 		end
-		-- Reserve what's in stock now; deliveries keep filling it until the deadline
-		local move = math.min(inv.stock, offer.units)
-		inv.stock -= move
-		inv.reserved = (inv.reserved or 0) + move
-		table.insert(data.deals.wholesale, {
-			id = offer.id, buyer = offer.sender, skuId = offer.skuId, units = offer.units,
-			pricePerUnit = offer.pricePerUnit, deadlineAt = os.time() + offer.window,
+		table.insert(data.deals.retail, {
+			id = offer.id, store = offer.sender, skuId = offer.skuId,
+			endsAt = os.time() + Constants.RETAIL_SECONDS, carry = 0, units = 0, revenue = 0,
 		})
-		note(player, ("Deal accepted — reserve %d %s for %s"):format(offer.units, ProductCatalog[offer.skuId].name, offer.sender), true)
+		note(player, ("%s now carries %s for %d minutes"):format(offer.sender, Economy.ProductName(data, offer.skuId), Constants.RETAIL_SECONDS // 60), true)
 	end
 	s.offers[id] = nil
 	DataService.Sync(player)
@@ -319,7 +318,7 @@ function InboxService.Respond(player, id, accepted)
 	return true
 end
 
--- Tick (right after deliveries, before sales): fill wholesale reservations,
+-- Tick (before sales): run retail contracts,
 -- resolve due deals, expire and generate messages
 function InboxService.Tick(player)
 	local data = DataService.Get(player)
@@ -328,12 +327,21 @@ function InboxService.Tick(player)
 	local now = os.time()
 	local changed = false
 
-	for _, deal in ipairs(data.deals.wholesale) do
-		local inv = data.inventory[deal.skuId]
-		if inv and inv.reserved < deal.units and inv.stock > 0 then
-			local move = math.min(inv.stock, deal.units - inv.reserved)
-			inv.stock -= move
-			inv.reserved += move
+	-- Retail contracts: sell, end on time, or get dropped for bad reputation
+	for i = #data.deals.retail, 1, -1 do
+		local deal = data.deals.retail[i]
+		if not data.inventory[deal.skuId] then
+			table.remove(data.deals.retail, i)
+		elseif (data.badRep[deal.skuId] or 0) > now then
+			table.remove(data.deals.retail, i)
+			endRetail(player, data, deal, true)
+			changed = true
+		elseif deal.endsAt <= now then
+			table.remove(data.deals.retail, i)
+			endRetail(player, data, deal, false)
+			changed = true
+		else
+			sellRetail(data, deal, Constants.SELL_TICK_SECONDS, now)
 		end
 	end
 
@@ -342,14 +350,6 @@ function InboxService.Tick(player)
 		if deal.resolveAt <= now then
 			table.remove(data.deals.creator, i)
 			resolveCreator(player, data, deal)
-			changed = true
-		end
-	end
-	for i = #data.deals.wholesale, 1, -1 do
-		local deal = data.deals.wholesale[i]
-		if deal.deadlineAt <= now then
-			table.remove(data.deals.wholesale, i)
-			resolveWholesale(player, data, deal)
 			changed = true
 		end
 	end
@@ -386,7 +386,7 @@ end
 
 -- Rebirth: open deals and pending offers are dropped with the brand
 function InboxService.OnRebirth(player, data)
-	data.deals = { creator = {}, wholesale = {} }
+	data.deals = { creator = {}, retail = {} }
 	data.badRep = {}
 	local s = getState(player)
 	s.offers = {}

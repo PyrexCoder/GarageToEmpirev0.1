@@ -118,6 +118,32 @@ rebirthBtn.LayoutOrder = 7
 rebirthBtn.BackgroundColor3 = C.Text
 rebirthBtn.Visible = false
 
+-- After Sell the Brand: re-buy the saved layout for this facility
+local rebuildBtn = Theme.Button(facility, "Rebuild saved layout", "Secondary")
+rebuildBtn.LayoutOrder = 8
+rebuildBtn.Visible = false
+rebuildBtn.Activated:Connect(function()
+	Remotes.RebuildLayout:FireServer()
+end)
+
+-- Saved-layout items for this tier that aren't placed yet
+local function missingLayoutItems(data)
+	local layout = data.savedLayouts and data.savedLayouts[tostring(data.facilityTier)]
+	if not layout or (data.rebirths or 0) == 0 then return 0 end
+	local missing = 0
+	for _, item in ipairs(layout.items) do
+		local found = false
+		for _, entry in ipairs(data.placed) do
+			if entry.itemId == item.itemId and entry.cell == item.cell and entry.rotation == item.rotation then
+				found = true
+				break
+			end
+		end
+		if not found then missing += 1 end
+	end
+	return missing
+end
+
 -- Sell the Brand modal -----------------------------------------------------------
 local modalGui = Theme.Screen("RebirthModal", playerGui, 20)
 modalGui.Enabled = false
@@ -154,16 +180,19 @@ local function openModal()
 	local data = ClientState.data
 	if not data then return end
 	local nextMultiplier = 1 + (data.rebirths + 1) * Constants.REBIRTH_MULTIPLIER_STEP
-	local keptFollowers = math.max(Constants.STARTING_FOLLOWERS, data.followers * Constants.REBIRTH_FOLLOWER_KEEP)
+	local keep = Constants.REBIRTH_FOLLOWER_KEEP + Economy.PerkStacks(data, "followers") * Constants.PERK_EFFECT.followers
+	local keptFollowers = math.max(Constants.STARTING_FOLLOWERS, data.followers * math.min(1, keep))
 	modalBody.Text = table.concat({
 		("<b>Income multiplier:</b> x%.1f to <b>x%.1f</b>"):format(data.rebirthMultiplier, nextMultiplier),
 		"",
 		("<b>You keep:</b> %s followers, Credits, your brand name, paint, sign style and decor unlocks. <b>+%d Credits</b>"):format(Format.Count(keptFollowers), Constants.CREDITS_PER_REBIRTH),
 		"",
-		("<b>You lose:</b> cash (%s back to %s), products, stations, floor tiles and your facility tier"):format(
+		("<b>You lose:</b> cash (%s back to %s), products, staff, stations, floor tiles and your facility tier"):format(
 			Format.Money(data.cash + data.pendingBalance),
 			Format.Money(Constants.STARTING_CASH)
 		),
+		"",
+		"<b>Then:</b> pick a Founder Perk (they stack forever), and use Rebuild saved layout to re-buy your setup.",
 	}, "\n")
 	modalGui.Enabled = true
 end
@@ -180,9 +209,84 @@ confirmBtn.Activated:Connect(function()
 	Remotes.RequestRebirth:FireServer()
 end)
 
-Remotes.ActionResult.OnClientEvent:Connect(function(action, ok, multiplier)
-	if action == "RequestRebirth" and ok then
-		Toast.Show(("Brand sold! All revenue now x%.1f"):format(multiplier or 1))
+-- Founder Perk picker (after Sell the Brand, while data.perkChoices has entries) ----------
+local perkGui = Theme.Screen("PerkPicker", playerGui, 21)
+perkGui.Enabled = false
+local perkOverlay = Instance.new("Frame")
+perkOverlay.Size = UDim2.fromScale(1, 1)
+perkOverlay.BackgroundColor3 = C.Overlay
+perkOverlay.BackgroundTransparency = 0.45
+perkOverlay.Active = true
+perkOverlay.Parent = perkGui
+local perkCard = Theme.Card(perkGui, UDim.new(0, 560))
+perkCard.AnchorPoint = Vector2.new(0.5, 0.5)
+perkCard.Position = UDim2.fromScale(0.5, 0.5)
+Theme.Stack(perkCard, 10)
+Theme.Label(perkCard, "Pick a Founder Perk", "Title", { LayoutOrder = 1, TextSize = 20 })
+local perkNote = Theme.Label(perkCard, "", "Caption", { LayoutOrder = 2, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y })
+local perkRow = Theme.Group(perkCard, 150)
+perkRow.LayoutOrder = 3
+local shownChoices = ""
+
+local function perkDef(id)
+	for _, perk in ipairs(Constants.FOUNDER_PERKS) do
+		if perk.id == id then return perk end
+	end
+	return nil
+end
+
+local function renderPerks(data)
+	local choices = data.perkChoices or {}
+	perkGui.Enabled = #choices > 0
+	local key = table.concat(choices, ",")
+	if key == shownChoices then return end
+	shownChoices = key
+	for _, child in ipairs(perkRow:GetChildren()) do
+		if child:IsA("GuiObject") then child:Destroy() end
+	end
+	local owned = {}
+	for id, stacks in pairs(data.perks or {}) do
+		local def = perkDef(id)
+		if def and stacks > 0 then table.insert(owned, ("%s x%d"):format(def.name, stacks)) end
+	end
+	perkNote.Text = "Perks stack across every Sell the Brand and never reset."
+		.. (if #owned > 0 then "  You have: " .. table.concat(owned, ", ") else "")
+	for i, id in ipairs(choices) do
+		local def = perkDef(id)
+		if def then
+			local c = Instance.new("Frame")
+			c.Size = UDim2.new(1 / #choices, -8, 1, 0)
+			c.Position = UDim2.new((i - 1) / #choices, 4, 0, 0)
+			c.BackgroundColor3 = C.Inset
+			c.Parent = perkRow
+			Theme.Corner(c, 10)
+			Theme.Pad(c, 10)
+			Theme.Label(c, def.name, "Title", { Size = UDim2.new(1, 0, 0, 22), TextSize = 16 })
+			Theme.Label(c, def.text, "Body", {
+				Position = UDim2.new(0, 0, 0, 26), Size = UDim2.new(1, 0, 0, 60),
+				TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 14,
+			})
+			local pick = Theme.Button(c, "Pick", "Primary", UDim2.new(1, 0, 0, 34))
+			pick.AnchorPoint = Vector2.new(0, 1)
+			pick.Position = UDim2.new(0, 0, 1, 0)
+			pick.Activated:Connect(function()
+				Remotes.ChoosePerk:FireServer(id)
+			end)
+		end
+	end
+end
+
+Remotes.ActionResult.OnClientEvent:Connect(function(action, ok, value)
+	if not ok then return end
+	if action == "RequestRebirth" then
+		Toast.Show(("Brand sold! All revenue now x%.1f"):format(value or 1))
+	elseif action == "ChoosePerk" then
+		local def = perkDef(value)
+		Toast.Show(("Founder Perk: %s"):format(def and def.name or "picked"))
+	elseif action == "RebuildLayout" and type(value) == "table" then
+		Toast.Show(if (value.skipped or 0) > 0
+			then ("Rebuilt %d items · %d skipped (not enough cash)"):format(value.placed or 0, value.skipped)
+			else ("Rebuilt %d items"):format(value.placed or 0))
 	end
 end)
 
@@ -275,9 +379,13 @@ local function render(data)
 		moveBtn.Text = ("Move to %s  ·  %s"):format(nextName, Format.Money(req.cost))
 	end
 	rebirthBtn.Visible = data.stats.totalRevenue >= Constants.REBIRTH_REVENUE_THRESHOLD
+	local missing = missingLayoutItems(data)
+	rebuildBtn.Visible = missing > 0
+	rebuildBtn.Text = ("Rebuild saved layout  ·  %d items"):format(missing)
+	renderPerks(data)
 
 	if lastTier and data.facilityTier > lastTier then
-		Toast.Show(("Moved to %s! Your stations are in storage — place them in Build mode"):format(Constants.TIER_NAMES[data.facilityTier]))
+		Toast.Show(("Moved to %s! Your base came with you — the new floor space is ready to buy"):format(Constants.TIER_NAMES[data.facilityTier]))
 	end
 	lastTier = data.facilityTier
 end
@@ -297,7 +405,7 @@ local function showPop(amount)
 	}):Play()
 end
 
--- Payouts, Ship Now, and (Phase 2.5) wholesale/creator results all arrive here.
+-- Payouts, Ship Now, and other cash (creator results etc.) all arrive here.
 -- This is the only place the money pop shows.
 -- Payout / Ship Now: hold the number until the van leaves (max 5s as a safety net)
 Remotes:WaitForChild("PayoutReceived").OnClientEvent:Connect(function(_amount, source)

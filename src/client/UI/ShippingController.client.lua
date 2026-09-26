@@ -1,7 +1,6 @@
 -- Client-only shipping visuals at your facility's Dock:
 --   * Parcel pile on the Dock part: one box per packed unit (data.parcels, max MAX_BOXES
---     drawn) with a "N parcels" label; wholesale stock (inventory.reserved) sits beside it
---     on a pallet
+--     drawn) with a "N parcels" label
 --   * The delivery van drives in VAN_LEAD_SECONDS before each visit when there are parcels
 --     or a restock is ready, and parks at VanDock
 --     (ReplicatedStorage/Vehicles/DeliveryVan if present, otherwise a placeholder van)
@@ -153,51 +152,6 @@ local function syncPile(parcels)
 		local box = table.remove(boxes)
 		if box then box:Destroy() end
 	end
-end
-
--- Wholesale pallet: stock held for a buyer, wrapped beside the Dock -------------------
-local pallet
-local function syncPallet(data)
-	local held = 0
-	for _, inv in pairs(data.inventory) do
-		held += inv.reserved or 0
-	end
-	local _, _, dock = findPoints()
-	if held <= 0 or not dock then
-		if pallet then
-			pallet:Destroy()
-			pallet = nil
-		end
-		return
-	end
-	if not pallet then
-		pallet = Instance.new("Part")
-		pallet.Name = "WholesalePallet"
-		pallet.Anchored, pallet.CanCollide, pallet.CanQuery = true, false, false
-		pallet.Color = Color3.fromRGB(203, 213, 225)
-		pallet.Material = Enum.Material.Glass
-		pallet.Transparency = 0.2
-		local gui = Instance.new("BillboardGui")
-		gui.Size = UDim2.new(0, 150, 0, 22)
-		gui.StudsOffset = Vector3.new(0, 3, 0)
-		gui.MaxDistance = 60
-		local text = Instance.new("TextLabel")
-		text.Name = "Text"
-		text.Size = UDim2.fromScale(1, 1)
-		text.BackgroundColor3 = Color3.fromRGB(237, 233, 254)
-		text.Font = Enum.Font.GothamBold
-		text.TextSize = 13
-		text.TextColor3 = Color3.fromRGB(91, 33, 182)
-		text.Parent = gui
-		Instance.new("UICorner", text).CornerRadius = UDim.new(0, 6)
-		gui.Parent = pallet
-		pallet.Parent = pileFolder
-	end
-	local height = math.clamp(0.8 + held * 0.08, 1, 5)
-	pallet.Size = Vector3.new(4, height, 4)
-	pallet.CFrame = dock.CFrame * CFrame.new(dock.Size.X / 2 + 3, dock.Size.Y / 2 + height / 2, 0)
-	local label = pallet:FindFirstChild("Text", true)
-	if label then label.Text = ("Wholesale: %d held"):format(held) end
 end
 
 local van = nil
@@ -439,7 +393,7 @@ local function shipSequence(visit)
 end
 
 Remotes:WaitForChild("PayoutReceived").OnClientEvent:Connect(function(amount, source)
-	-- Van payouts count up when the van leaves (VanVisit); wholesale etc. go straight to cash
+	-- Van payouts count up when the van leaves (VanVisit); anything else goes straight to cash
 	if source ~= "payout" and source ~= "shipNow" then
 		ShippingSignals.CashArrived:Fire(amount)
 	end
@@ -461,7 +415,6 @@ end)
 
 ClientState.Changed.Event:Connect(function(data)
 	syncPile(data.parcels or 0)
-	syncPallet(data)
 end)
 
 -- True if the next van has something to bring or take
@@ -487,7 +440,6 @@ RunService.Heartbeat:Connect(function()
 				van, vanForPayoutAt, vanParked = nil, nil, false
 			end
 			syncPile(data.parcels or 0)
-			syncPallet(data)
 		end
 	end
 	if not data or data.nextPayoutAt == 0 or sequenceRunning then return end

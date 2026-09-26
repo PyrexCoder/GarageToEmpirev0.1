@@ -1,8 +1,8 @@
 -- Physical stock (client only): fills your own Shelves with boxes for the stock they hold.
---   * Units per shelf come from Economy.ShelfShares (stock, filled in uid order; wholesale-held stock sits at the Dock)
+--   * Units per shelf come from Economy.ShelfShares (stock, filled in uid order)
 --   * Each box is ReplicatedStorage/ProductModels/<skuId> (scaled to fit) or a coloured
 --     block; box size follows the product's unitSize, count follows how full the shelf is
---   * A label above each shelf: "Basic Tee · 12/20 · Wire"
+--   * A label above each shelf with your product name: "Glow Case · 12/20 · Wire"
 -- Redrawn when a snapshot arrives or the server rebuilds the facility's Items.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -135,13 +135,16 @@ local function drawShelf(model, entry, units, fits)
 	anchor.CFrame = cf * CFrame.new(0, size.Y / 2 + 1.2, 0)
 	anchor.Parent = out
 	local board = Instance.new("BillboardGui")
-	board.Size = UDim2.new(0, 170, 0, 24)
+	board.Size = UDim2.new(0, 200, 0, 24)
 	board.MaxDistance = 45
 	board.AlwaysOnTop = false
 	board.Adornee = anchor
 	board.Parent = anchor
 	local level = Constants.SHELF_LEVEL_NAMES[entry.level or 1] or "Wire"
-	local text = if sku then ("%s · %d/%d · %s"):format(sku.name, units, fits, level) else ("Empty Shelf · %s"):format(level)
+	local data = ClientState.data
+	local text = if sku and data
+		then ("%s · %d/%d · %s"):format(Economy.ProductName(data, entry.assignedSku), units, fits, level)
+		else ("Empty Shelf · %s"):format(level)
 	local label = Theme.Label(board, text, "Label", {
 		Size = UDim2.fromScale(1, 1),
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -178,7 +181,7 @@ local function render()
 			local model = models[entry.uid]
 			if model then
 				seen[entry.uid] = true
-				local key = table.concat({ skuId, units, fits, entry.level or 1 }, "|")
+				local key = table.concat({ skuId, units, fits, entry.level or 1, Economy.ProductName(data, skuId) }, "|")
 				local old = drawn[entry.uid]
 				if not old or old.key ~= key or old.model ~= model or not old.out.Parent then
 					if old then old.out:Destroy() end

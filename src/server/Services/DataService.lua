@@ -15,9 +15,13 @@ local DYNAMIC_KEYS = {
 	inventory = true, ownedSKUs = true, deliveries = true, launchedSKUs = true,
 	tiles = true, placed = true, storage = true, unlockedDecor = true, deals = true, badRep = true,
 	orderQueue = true, unlockedSignStyles = true, loanUnlocks = true, receipts = true,
+	hires = true, staff = true, reviews = true, savedLayouts = true, perks = true, perkChoices = true,
 }
 -- Defaults applied to every saved inventory entry so new per-SKU fields reach old saves.
-local INVENTORY_ENTRY_DEFAULTS = { stock = 0, incoming = 0, adSpendLevel = 0, sellCarry = 0, reserved = 0 }
+local INVENTORY_ENTRY_DEFAULTS = {
+	stock = 0, incoming = 0, adSpendLevel = 0, sellCarry = 0,
+	quality = "Standard", customName = "", legacyQuality = "", legacyUnits = 0,
+}
 
 local store
 do
@@ -67,6 +71,19 @@ local function applyInventoryDefaults(data)
 			end
 		end
 	end
+end
+
+-- Phase 3.5: wholesale deals are gone (held stock goes back on sale); retail deals list
+local function migrate(data)
+	for _, entry in pairs(data.inventory) do
+		if type(entry.reserved) == "number" then
+			entry.stock += entry.reserved
+			entry.reserved = nil
+		end
+	end
+	data.deals.wholesale = nil
+	data.deals.retail = data.deals.retail or {}
+	data.deals.creator = data.deals.creator or {}
 end
 
 local function withRetries(label, fn)
@@ -130,6 +147,7 @@ function DataService.Load(player)
 
 	local data = saved and merge(PlayerDataSchema, saved) or deepCopy(PlayerDataSchema)
 	applyInventoryDefaults(data)
+	migrate(data)
 	data.stats.sessionRevenue = 0
 	-- Saves from before lifetimeRevenue existed: at least this run's revenue
 	data.stats.lifetimeRevenue = math.max(data.stats.lifetimeRevenue, data.stats.totalRevenue)

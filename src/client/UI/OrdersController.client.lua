@@ -8,7 +8,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
-local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local ClientState = require(script.Parent.ClientState)
 local Format = require(script.Parent.Format)
 local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast)
@@ -187,13 +188,14 @@ local function spawnCustomer()
 	walk:Play()
 end
 
-Remotes:WaitForChild("OrderPlaced").OnClientEvent:Connect(function(skuId, units, revenue)
-	local sku = ProductCatalog[skuId]
-	local name = NAMES[rng:NextInteger(1, #NAMES)]
-	enqueue(("<b>Order packed</b> · %s · %s ×%d · <font color=\"#16a34a\">+%s</font>"):format(
+Remotes:WaitForChild("OrderPlaced").OnClientEvent:Connect(function(skuId, units, revenue, stars, customer)
+	local name = customer or NAMES[rng:NextInteger(1, #NAMES)]
+	local product = Economy.ProductName(ClientState.data, skuId)
+	enqueue(("<b>Order packed</b> · %s · %s ×%d%s · <font color=\"#16a34a\">+%s</font>"):format(
 		name,
-		sku and sku.name or skuId,
+		product,
 		units,
+		if stars then (" · %d/5"):format(stars) else "",
 		Format.Money(revenue)
 	))
 	spawnCustomer()
@@ -202,8 +204,7 @@ end)
 -- Random events ----------------------------------------------------------------------------
 Remotes:WaitForChild("EventFired").OnClientEvent:Connect(function(eventId, payload)
 	if eventId == "BulkOrder" then
-		local sku = ProductCatalog[payload.skuId]
-		Toast.Show(("Bulk order! A big order for %s is in your Phone"):format(sku and sku.name or "a product"))
+		Toast.Show(("Bulk order! A big order for %s is in your Storefront"):format(Economy.ProductName(ClientState.data, payload.skuId)))
 	elseif eventId == "Viral" then
 		Toast.Show(("You went viral! +1 free ad level for %ds"):format(payload.seconds or 30))
 	elseif eventId == "SupplierDelay" then
@@ -214,7 +215,6 @@ Remotes:WaitForChild("EventFired").OnClientEvent:Connect(function(eventId, paylo
 		Toast.Show(("Daily reward: +%d Credits (day %d streak)"):format(payload.amount or 0, payload.streak or 1))
 	elseif eventId == "RushMissed" then
 		Toast.Show("A Rush order missed the van: −2% followers")
-	elseif eventId == "ReturnIgnored" then
-		Toast.Show("You ignored a return request: −1% followers")
+
 	end
 end)

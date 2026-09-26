@@ -1,14 +1,9 @@
--- Generated creators and wholesale buyers for Phone messages, plus message wording.
+-- Generated creators for Phone messages, plus message wording.
 -- Scam "tells" only ever appear in scam messages; normal messages never use them.
 local CreatorPool = {}
 
 local FIRST = { "mia", "jay", "luna", "kai", "zoe", "leo", "ava", "max", "ivy", "rex", "nova", "sky", "remi", "tia", "cole", "bea" }
 local STYLE = { "styles", "daily", "vibes", "hauls", "reviews", "unboxed", "picks", "finds", "fits", "tech", "loves", "tried" }
-local BUYERS = {
-	"Northwind Retail", "Bluebird Outfitters", "Metro Market Co.", "Harbor & Pine", "Summit Supply",
-	"Crescent Goods", "Brightline Stores", "Oakridge Trading", "Cobalt Commerce", "Maple Street Shops",
-}
-
 -- Follower ranges and the facility tier each creator size appears from
 CreatorPool.Sizes = {
 	Small = { min = 1000, max = 50000, tier = 1 },
@@ -24,10 +19,6 @@ function CreatorPool.Handle(rng)
 	local b = STYLE[rng:NextInteger(1, #STYLE)]
 	local sep = if rng:NextNumber() < 0.5 then "." else "_"
 	return "@" .. a .. sep .. b
-end
-
-function CreatorPool.Buyer(rng)
-	return BUYERS[rng:NextInteger(1, #BUYERS)]
 end
 
 -- Log-uniform follower count in the size's range. `round` = a suspiciously round number.

@@ -227,36 +227,36 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] VIP Brand Pack (renamed from VIP HQ Skin): black-and-gold facility trim at every tier, gold van, gold "VIP" head tag; cosmetic only
 - [ ] Verify in Studio
 
-## Phase 3.5 — Own brand, not dropshipping (confirmed — not built; start after the PLAYTEST.md results)
+## Phase 3.5 — Own brand, not dropshipping (built — test with PLAYTEST.md section P)
 Packing stays automatic; AutoRestock gamepass and Buyer staff stay the automated restock path.
 ### Own-brand products (Product Launch)
-- [ ] Empty Shelf ProximityPrompt "Launch product" → product type → quality (Budget / Standard / Premium) → name (≤24 chars, TextService-filtered)
-- [ ] `inventory[skuId].quality`, `.customName`; name in order toasts, reviews, shelf labels
-- [ ] Budget: restock 0.7×, price 0.75×, star odds down · Premium: restock 1.5×, price 1.5×, star odds up, reviews 1.5× followers
-- [ ] Change quality later for 50% of unlock cost; existing stock sells at its old quality until gone
+- [x] Empty Shelf ProximityPrompt "Launch product" → product type → quality (Budget / Standard / Premium) → name (≤24 chars, TextService-filtered)
+- [x] `inventory[skuId].quality`, `.customName`; name in order toasts, reviews, shelf labels
+- [x] Budget: restock 0.7×, price 0.75×, star odds down · Premium: restock 1.5×, price 1.5×, star odds up, reviews 1.5× followers
+- [x] Change quality later for 50% of unlock cost; existing stock sells at its old quality until gone
 ### Customer stars
-- [ ] Each order rolls 1–5★ (1★ 30%, 2★ 30%, 3★ 25%, 4★ 10%, 5★ 5%); Premium moves 10 pts 1★→4–5★ (Budget reverse); followers up to 10 more pts (full at 1M); perks add 5★ odds
-- [ ] Total × 0.8 / 0.9 / 1.0 / 1.25 / 1.5 by stars; accepted 4–5★ orders leave a review: 4★ +0.3%, 5★ +0.6% of followers (min 1, ×1.5 Premium), review gains capped at +3% of followers per minute
-- [ ] Declining: no penalty except Rush; remove the Return decline penalty
-- [ ] CustomerService auto-accepts only 3★+ Normal orders
+- [x] Each order rolls 1–5★ (1★ 30%, 2★ 30%, 3★ 25%, 4★ 10%, 5★ 5%); Premium moves 10 pts 1★→4–5★ (Budget reverse); followers up to 10 more pts (full at 1M); perks add 5★ odds
+- [x] Total × 0.8 / 0.9 / 1.0 / 1.25 / 1.5 by stars; accepted 4–5★ orders leave a review: 4★ +0.3%, 5★ +0.6% of followers (min 1, ×1.5 Premium), review gains capped at +3% of followers per minute
+- [x] Declining: no penalty except Rush; remove the Return decline penalty
+- [x] CustomerService auto-accepts only 3★+ Normal orders
 ### Phone
-- [ ] Home = Brand Feed (followers, recent reviews, creator outcomes); apps Storefront (orders), DMs (creator offers), Retail (T3+), Store (Credits/loans/passes, moved from the Ops Computer)
+- [x] Home = Brand Feed (followers, recent reviews, creator outcomes); apps Storefront (orders), DMs (creator offers), Retail (T3+), Store (Credits/loans/passes, moved from the Ops Computer)
 ### Retail Placement (replaces WholesaleDeal)
-- [ ] T3+: a store offers to carry one SKU for 10 min; passive sales 0.5× its sell rate from your stock, store keeps 30%; not counted toward the customer ceiling
-- [ ] Bad reputation on that SKU during the contract → store drops it, −5% followers
-- [ ] Remove WholesaleDeal, `inventory.reserved` and the Dock pallet
+- [x] T3+: a store offers to carry one SKU for 10 min; passive sales 0.5× its sell rate from your stock, store keeps 30%; not counted toward the customer ceiling
+- [x] Bad reputation on that SKU during the contract → store drops it, −5% followers
+- [x] Remove WholesaleDeal, `inventory.reserved` and the Dock pallet
 ### Hiring at Desks
-- [ ] Empty Desk ProximityPrompt "Post Job" → pick role → 3 candidates (name, speed 0.8–1.2×, wage scaled) → hire; reroll costs 5% of the role's hire cost
-- [ ] Staff sit at their Desk; occupied Desk prompt fires them; staff stored per desk
+- [x] Empty Desk ProximityPrompt "Post Job" → pick role → 3 candidates (name, speed 0.8–1.2×, wage scaled) → hire; reroll costs 5% of the role's hire cost
+- [x] Staff sit at their Desk; occupied Desk prompt fires them; staff stored per desk
 ### Restock at Shelves
-- [ ] Shelf ProximityPrompt "Restock [product name]" (full/partial, instant delivery with Credits)
+- [x] Shelf ProximityPrompt "Restock [product name]" (full/partial, instant delivery with Credits)
 ### Ops Computer / Phone split
-- [ ] Ops Computer keeps only Analytics and Ads
+- [x] Ops Computer keeps only Analytics and Ads
 ### Save Layout / Rebuild
-- [ ] Save placed items + tile levels per tier; after Sell the Brand, "Rebuild Layout" re-buys and places what you can afford, in order
+- [x] Save placed items + tile levels per tier; after Sell the Brand, "Rebuild Layout" re-buys and places what you can afford, in order
 ### Founder Perks
-- [ ] On Sell the Brand pick 1 of 3 random perks; perks stack across rebirths and persist
-- [ ] Verify in Studio
+- [x] On Sell the Brand pick 1 of 3 random perks; perks stack across rebirths and persist
+- [ ] Verify in Studio (PLAYTEST.md section P)
 
 ## Phase 4 — UI Polish
 - [x] Ad levels (0–3, level 3 locked without gamepass) — Ops Computer → Ads

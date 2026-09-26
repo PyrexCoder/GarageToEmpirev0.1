@@ -21,7 +21,7 @@ return {
 		height = 4, color = Color3.fromRGB(51, 65, 85), locked = true, hidden = true,
 	},
 	Desk = {
-		name = "Desk", description = "+1 staff seat",
+		name = "Desk", description = "Hire one staff member here (Post Job)",
 		footprint = { 2, 2 }, tierUnlock = 1, baseCost = 1000, costGrowth = 1,
 		height = 3, color = Color3.fromRGB(71, 85, 105),
 	},

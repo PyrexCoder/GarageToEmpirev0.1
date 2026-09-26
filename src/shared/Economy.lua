@@ -191,7 +191,7 @@ end
 -- Each placed Shelf holds one product (entry.assignedSku, "" = empty) and has a
 -- level (1 Wire, 2 Metal, 3 Pallet Rack) with SHELF_CAPACITY space. A product's
 -- units take ProductCatalog unitSize space each. Stock + incoming must fit on the
--- product's shelves (wholesale-reserved stock waits at the Dock).
+-- product's shelves.
 
 function Economy.ShelfCapacity(entry)
 	return Constants.SHELF_CAPACITY[entry.level or 1] or Constants.SHELF_CAPACITY[1]
@@ -249,15 +249,98 @@ function Economy.ShelfShares(data, skuId)
 	return shares, remaining
 end
 
+-- Own-brand products (quality, names) -----------------------------------------
+
+function Economy.QualityDef(quality)
+	return Constants.QUALITY[quality] or Constants.QUALITY.Standard
+end
+
+-- The product's quality (Standard if not owned yet)
+function Economy.QualityOf(data, skuId)
+	local inv = data.inventory[skuId]
+	return if inv and Constants.QUALITY[inv.quality] then inv.quality else "Standard"
+end
+
+-- The player's name for a product, or the catalog name
+function Economy.ProductName(data, skuId)
+	local inv = data and data.inventory[skuId]
+	if inv and type(inv.customName) == "string" and inv.customName ~= "" then return inv.customName end
+	local sku = ProductCatalog[skuId]
+	return if sku then sku.name else tostring(skuId)
+end
+
+-- Sell price per unit at a quality (default: the product's current quality)
+function Economy.UnitPrice(data, skuId, quality)
+	local sku = ProductCatalog[skuId]
+	if not sku then return 0 end
+	return sku.sellPrice * Economy.QualityDef(quality or Economy.QualityOf(data, skuId)).price
+end
+
+function Economy.PerkStacks(data, perkId)
+	return (data.perks and data.perks[perkId]) or 0
+end
+
+-- Cost of restocking `units` (quality and the Supplier Friend perk apply), rounded up
+function Economy.RestockCost(data, skuId, units)
+	local sku = ProductCatalog[skuId]
+	if not sku then return math.huge end
+	units = units or sku.restockUnits
+	local discount = math.max(0.3, 1 - Economy.PerkStacks(data, "restock") * Constants.PERK_EFFECT.restock)
+	local cost = sku.restockCost * units / sku.restockUnits * Economy.QualityDef(Economy.QualityOf(data, skuId)).restock * discount
+	return math.max(1, math.ceil(cost))
+end
+
+-- Customer stars --------------------------------------------------------------
+
+-- Moves `points` of weight from 1★ to 4★/5★ (negative moves the other way), never below 0
+local function shiftStars(w, points)
+	if points > 0 then
+		local moved = math.min(points, w[1])
+		w[1] -= moved
+		w[4] += moved / 2
+		w[5] += moved / 2
+	elseif points < 0 then
+		local take4, take5 = math.min(-points / 2, w[4]), math.min(-points / 2, w[5])
+		w[4] -= take4
+		w[5] -= take5
+		w[1] += take4 + take5
+	end
+end
+
+-- Star weights (1★..5★) for an order of `quality`: quality, followers, Loyal Customers perk
+function Economy.StarWeights(data, quality)
+	local w = table.clone(Constants.STAR_WEIGHTS)
+	shiftStars(w, Economy.QualityDef(quality).starShift)
+	local followers = math.max(1, data.followers or Constants.STARTING_FOLLOWERS)
+	shiftStars(w, Constants.STAR_FOLLOWER_SHIFT * math.clamp(math.log10(followers / 100) / 4, 0, 1))
+	local perk = math.min(w[1], Economy.PerkStacks(data, "stars") * Constants.PERK_EFFECT.stars)
+	w[1] -= perk
+	w[5] += perk
+	return w
+end
+
+-- Rolls 1–5 stars with `rng` (a Random)
+function Economy.RollStars(data, quality, rng)
+	local w = Economy.StarWeights(data, quality)
+	local total = 0
+	for _, v in ipairs(w) do total += v end
+	local roll = rng:NextNumber() * total
+	for stars, v in ipairs(w) do
+		roll -= v
+		if roll <= 0 then return stars end
+	end
+	return 5
+end
+
 -- Soft-lock safety net --------------------------------------------------------
 
 -- Cheapest restock among owned products (skuId, cost), or nil if none owned
 function Economy.CheapestRestock(data)
 	local bestId, bestCost = nil, math.huge
 	for skuId in pairs(data.inventory) do
-		local sku = ProductCatalog[skuId]
-		if sku and sku.restockCost < bestCost then
-			bestId, bestCost = skuId, sku.restockCost
+		local cost = Economy.RestockCost(data, skuId)
+		if cost < bestCost then
+			bestId, bestCost = skuId, cost
 		end
 	end
 	return bestId, bestCost
@@ -297,27 +380,48 @@ end
 
 -- Staff ---------------------------------------------------------------------
 
+-- Staff are hired at Desks (data.hires); each has a speed (0.8–1.2) that scales their effect
+
 function Economy.StaffCount(data)
+	return #(data.hires or {})
+end
+
+-- Number of hires in a role
+function Economy.RoleCount(data, role)
 	local n = 0
-	for _, count in pairs(data.staff or {}) do
-		n += count
+	for _, hire in ipairs(data.hires or {}) do
+		if hire.role == role then n += 1 end
 	end
 	return n
+end
+
+-- Sum of speeds in a role: 2 Packers at 1.1 = 2.2 Packers' worth of effect
+function Economy.StaffPower(data, role)
+	local power = 0
+	for _, hire in ipairs(data.hires or {}) do
+		if hire.role == role then power += hire.speed or 1 end
+	end
+	return power
 end
 
 -- Total wages per sell tick
 function Economy.WagesPerTick(data)
 	local total = 0
-	for role, count in pairs(data.staff or {}) do
-		local def = StaffCatalog[role]
-		if def then total += def.wagePerTick * count end
+	for _, hire in ipairs(data.hires or {}) do
+		total += hire.wage or 0
 	end
 	return total
 end
 
+-- Wage per tick for a candidate of `role` at `speed`
+function Economy.WageFor(role, speed)
+	local def = StaffCatalog[role]
+	return if def then def.wagePerTick * speed else 0
+end
+
 -- Multiplier on restock supply delay (Packers; the SupplierDelay event doubles the next one)
 function Economy.SupplyDelayMultiplier(data)
-	local packers = (data.staff and data.staff.Packer) or 0
+	local packers = Economy.StaffPower(data, "Packer")
 	return math.max(0.1, 1 - packers * Constants.PACKER_SUPPLY_DELAY_REDUCTION)
 end
 
@@ -328,7 +432,7 @@ local function rawSellRate(sku, adLevel, data)
 	local rate = sku.baseSellRate * Constants.DEMAND_SCALE * (1 + adLevel * sku.adSellBoost)
 	if data then
 		rate *= Constants.RATING_DEMAND_MIN + Constants.RATING_DEMAND_RANGE * Economy.FacilityRating(data)
-		local marketers = (data.staff and data.staff.Marketer) or 0
+		local marketers = Economy.StaffPower(data, "Marketer")
 		rate *= Economy.Layout(data).sellMultiplier * (1 + marketers * Constants.MARKETER_SELL_BONUS)
 		rate *= Economy.FollowerMultiplier(data)
 		if data.badRep and (data.badRep[sku.id] or 0) > os.time() then
@@ -360,6 +464,11 @@ function Economy.ReachPerSecond(data)
 		if sku then total += Economy.ActiveAdCostPerSecond(sku, inv) * Constants.REACH_PER_AD_DOLLAR end
 	end
 	return total
+end
+
+-- Demand before the customer ceiling (Retail Placement sells outside the ceiling)
+function Economy.RawSellRate(sku, adLevel, data)
+	return rawSellRate(sku, adLevel, data)
 end
 
 -- Customer ceiling for the whole business (orders/min): grows with tier and followers
@@ -414,20 +523,21 @@ end
 
 -- Rebirth and DoubleCash multipliers applied to all revenue
 function Economy.RevenueMultiplier(data)
-	local manager = if data.staff and (data.staff.Manager or 0) > 0 then 1 + Constants.MANAGER_REVENUE_BONUS else 1
+	local manager = 1 + Constants.MANAGER_REVENUE_BONUS * Economy.StaffPower(data, "Manager")
 	return data.rebirthMultiplier * (data.gamepasses.DoubleCash and 2 or 1) * manager
 end
 
 -- Cash per second from sales while the SKU is in stock
 function Economy.RevenuePerSecond(sku, adLevel, data)
-	return Economy.SellRate(sku, adLevel, data) * sku.sellPrice * Economy.RevenueMultiplier(data)
+	return Economy.SellRate(sku, adLevel, data) * Economy.UnitPrice(data, sku.id) * Economy.RevenueMultiplier(data)
 end
 
 -- Seconds between payouts: shorter at higher tiers, with Packers and Packing Tables; never below the minimum
 function Economy.PayoutCycleSeconds(data)
 	local base = Constants.PAYOUT_CYCLE_SECONDS[data.facilityTier] or Constants.PAYOUT_CYCLE_SECONDS[1]
-	local packers = (data.staff and data.staff.Packer) or 0
+	local packers = Economy.StaffPower(data, "Packer")
 	local reduction = packers * Constants.PACKER_PAYOUT_REDUCTION_SECONDS + Economy.Layout(data).payoutReduction
+		+ Economy.PerkStacks(data, "van") * Constants.PERK_EFFECT.van
 	return math.max(Constants.PAYOUT_MIN_CYCLE_SECONDS, base - reduction)
 end
 

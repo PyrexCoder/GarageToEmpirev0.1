@@ -28,7 +28,7 @@ function InventoryService.Restock(player, skuId, units)
 	if units < 1 or units > sku.restockUnits then return false, "invalid_units" end
 	if #Economy.ShelvesFor(data, skuId) == 0 then return false, "no_shelf" end
 	if units > Economy.RoomFor(data, skuId) then return false, "no_room" end
-	local cost = math.ceil(sku.restockCost * units / sku.restockUnits)
+	local cost = Economy.RestockCost(data, skuId, units)
 
 	-- Safety net: a player who can't earn anything gets their cheapest restock free
 	local emergency = Economy.EmergencyRestockSku(data) == skuId
@@ -124,7 +124,7 @@ function InventoryService.AutoRestockTick(player)
 	if data.gamepasses.AutoRestock then
 		restockEmpty(player, data)
 	end
-	if (data.staff.Buyer or 0) > 0 then
+	if Economy.RoleCount(data, "Buyer") > 0 then
 		restockEmpty(player, data)
 	end
 end

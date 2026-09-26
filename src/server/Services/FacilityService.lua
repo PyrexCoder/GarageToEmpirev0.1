@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local Grid = require(ReplicatedStorage.Shared.Grid)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local DataService = require(script.Parent.DataService)
 
 local PLACEHOLDER_PLOT_COUNT = 6
@@ -250,6 +251,95 @@ local function opsComputerModel(def, ownerUserId)
 	return model
 end
 
+-- Desk: tabletop, legs and a chair (a seated staff member is added by addStaff)
+local function deskModel(def)
+	local model = Instance.new("Model")
+	local top = part(model, "Desk", Vector3.new(6.4, 0.4, 3.2), CFrame.new(0, 2.8, 0.8), def.color)
+	for _, x in ipairs({ -2.9, 2.9 }) do
+		part(model, "Leg", Vector3.new(0.4, 2.6, 2.8), CFrame.new(x, 1.3, 0.8), def.color)
+	end
+	part(model, "Monitor", Vector3.new(2.4, 1.6, 0.2), CFrame.new(0, 3.9, 1.9), Color3.fromRGB(30, 41, 59))
+	part(model, "Seat", Vector3.new(2, 0.4, 2), CFrame.new(0, 1.8, -1.6), Color3.fromRGB(51, 65, 85))
+	part(model, "Backrest", Vector3.new(2, 2, 0.3), CFrame.new(0, 3, -2.6), Color3.fromRGB(51, 65, 85))
+	model.PrimaryPart = top
+	model.WorldPivot = CFrame.new(0, 0, 0)
+	return model
+end
+
+local ROLE_COLORS = {
+	CustomerService = Color3.fromRGB(14, 165, 233),
+	Packer = Color3.fromRGB(245, 158, 11),
+	Marketer = Color3.fromRGB(236, 72, 153),
+	Buyer = Color3.fromRGB(34, 197, 94),
+	Manager = Color3.fromRGB(99, 102, 241),
+}
+
+-- A simple seated figure at the desk's chair with a "Name · Role" label
+local function addStaff(model, hire)
+	local base = model:GetPivot()
+	local seatCf = base * CFrame.new(0, 0, -1.6)
+	local shirt = ROLE_COLORS[hire.role] or Color3.fromRGB(148, 163, 184)
+	local torso = part(model, "StaffTorso", Vector3.new(1.8, 2, 1), seatCf * CFrame.new(0, 3, 0), shirt)
+	part(model, "StaffLegs", Vector3.new(1.8, 0.8, 2), seatCf * CFrame.new(0, 2.4, 0.6), Color3.fromRGB(30, 41, 59))
+	local head = part(model, "StaffHead", Vector3.new(1.2, 1.2, 1.2), seatCf * CFrame.new(0, 4.6, 0), Color3.fromRGB(234, 192, 134))
+	head.Shape = Enum.PartType.Ball
+	for _, p in ipairs({ torso, head }) do p.CanCollide = false end
+	local label = Instance.new("BillboardGui")
+	label.Size = UDim2.new(0, 150, 0, 22)
+	label.StudsOffset = Vector3.new(0, 1.4, 0)
+	label.MaxDistance = 50
+	label.Parent = head
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.GothamBold
+	text.TextScaled = true
+	text.TextColor3 = Color3.new(1, 1, 1)
+	text.TextStrokeTransparency = 0.4
+	text.Text = ("%s · %s"):format(hire.name, hire.role == "CustomerService" and "Customer Service" or hire.role)
+	text.Parent = label
+end
+
+-- In-world prompts (only the owner's client enables them):
+--   Shelf: "Launch product" when empty, "Restock <name>" when set to a product
+--   Desk:  "Post Job" when empty, "Manage <name>" when someone works there
+local function addPrompt(model, entry, data, ownerUserId)
+	local name, action, object
+	if entry.itemId == "Shelf" then
+		name = "ShelfAction"
+		local skuId = entry.assignedSku or ""
+		if skuId ~= "" and data.inventory[skuId] then
+			action = "Restock " .. Economy.ProductName(data, skuId)
+		else
+			action = "Launch product"
+		end
+		object = "Shelf"
+	elseif entry.itemId == "Desk" then
+		name = "DeskAction"
+		local hire
+		for _, h in ipairs(data.hires or {}) do
+			if h.deskUid == entry.uid then hire = h end
+		end
+		action = if hire then "Manage " .. hire.name else "Post Job"
+		object = "Desk"
+		if hire then addStaff(model, hire) end
+	else
+		return
+	end
+	local anchor = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	if not anchor then return end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = name
+	prompt.ActionText = action
+	prompt.ObjectText = object
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("OwnerUserId", ownerUserId)
+	prompt:SetAttribute("ItemUid", entry.uid)
+	prompt.Parent = anchor
+end
+
 local function itemModel(entry, def, ownerUserId)
 	local folder = ServerStorage:FindFirstChild("StationModels")
 	local template = folder and folder:FindFirstChild(entry.itemId)
@@ -265,6 +355,7 @@ local function itemModel(entry, def, ownerUserId)
 	end
 	if entry.itemId == "Shelf" then return shelfModel(entry, def) end
 	if entry.itemId == "OpsComputer" then return opsComputerModel(def, ownerUserId) end
+	if entry.itemId == "Desk" then return deskModel(def) end
 	local w, d = Grid.Dims(def.footprint, 0)
 	local model = Instance.new("Model")
 	local block = part(model, "Body", Vector3.new(w * Grid.CELL - 0.4, def.height, d * Grid.CELL - 0.4), CFrame.new(0, def.height / 2, 0), def.color)
@@ -309,6 +400,7 @@ function FacilityService.RenderLayout(player)
 			m:SetAttribute("ItemUid", entry.uid)
 			m:SetAttribute("ItemId", entry.itemId)
 			m:PivotTo(Grid.FootprintCFrame(buildArea, data.facilityTier, def.footprint, x, z, entry.rotation))
+			addPrompt(m, entry, data, player.UserId)
 			m.Parent = folder
 		end
 	end

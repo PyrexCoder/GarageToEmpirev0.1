@@ -6,6 +6,8 @@
 3. Play → orange **DEV** button (top right) → **Reset save** → Stop → Play. Start every section from here unless it says otherwise.
 4. Keep the **Output** window open. Any red error text is a fail for the step you were on.
 
+**Since Phase 3.5** the Ops Computer only has Ads and Analytics. Where an older step says Ops → Inventory / Products / Shelves, use the **Shelf's prompt**; Ops → Staff → the **Desk's prompt**; Ops → Store → **Phone → Store**. Wholesale (F4) is replaced by Retail (P11).
+
 **Report back like this:** `B3 FAIL — saw X instead of Y` (plus any red Output text). You only need to list fails; say "all others pass".
 
 ---
@@ -137,3 +139,26 @@
 |---|---|---|---|
 | N1 | With a restock on the way, a loan open, Credits, placed decor → Stop → Play | Cash, Credits, loan, stock, the delivery, layout, sign style all kept | Anything reset |
 | N2 | Output after Stop | "[DataService] Saved … on leave" and no red errors | Save errors |
+
+## P. Phase 3.5 — own brand, stars, retail, desks, perks
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| P1 | DEV **+$10K** → Build → place a Shelf → walk up to it | Prompt "Launch product" (E). Screen lists "Put one of your products here" and "Launch a new product" | No prompt, or prompt on other players' shelves |
+| P2 | Choose Phone Case → Premium → type "Glow Case" → Launch | Shelf label "Glow Case · 20/40 · Wire"; the Shelf's prompt now says "Restock Glow Case" | Name missing, label shows "Phone Case" |
+| P3 | Wait for orders → Phone → Orders | Cards show a coloured "x/5" chip and your product names; 4/5 and 5/5 say "will leave a review" | No chip, catalog names |
+| P4 | Accept a 4/5 or 5/5 order | Toast shows "4/5" or "5/5"; Phone → Feed shows the review with "+N followers"; followers go up | No review, no follower gain |
+| P5 | Decline a Normal order, then DEV Next tier → **Return order** → Decline | Followers unchanged both times. A declined Rush still costs 2% | Followers drop on Normal/Return |
+| P6 | Basic Tee's Shelf → Relaunch: pick Budget, name "Cheap Tee" → Relaunch as Budget · Free → click again | Name changes everywhere; "N Standard units sell first" while old stock remains; price per unit drops to 0.75× after | Stock converted instantly, name unchanged |
+| P7 | Shelf screen on a stocked Shelf | Stock bar, Restock (partial asks to confirm), Deliver now (with a restock on the way), Upgrade, Empty Shelf (when it holds none), Discontinue | Missing actions |
+| P8 | Place a Desk → prompt "Post Job" → Packer → See candidates | 3 candidates with names, speed % and wage | No prompt, empty list |
+| P9 | Reroll | $50 charged, 3 new candidates | Free, or same list |
+| P10 | Hire one | Figure sits at the Desk with "Name · Packer" above; prompt says "Manage Name"; van cycle shorter | Nobody at the desk |
+| P11 | Try to sell that Desk in Build | Toast "Someone works at that Desk — let them go first". Prompt → Fire works | Desk sold with staff |
+| P12 | Hire Customer Service at another Desk | Only Normal orders rated 3/5+ get auto-accepted | Low-rated or special orders auto-accepted |
+| P13 | Ops Computer | Only Ads and Analytics tabs; product names in Ads | Old tabs still there |
+| P14 | Phone app bar | Feed, Orders, DMs, Retail, Store. Store opens the Store screen. Badges on Orders / DMs / Retail | Missing apps |
+| P15 | DEV Next tier to Warehouse → **Message now** until a store offer (Phone jumps to Retail) → Accept | "In stores now" card with a timer; "Sold N" rises, stock drops, parcels grow | No sales |
+| P16 | DEV **Rebirth ready** → Sell the Brand | Modal mentions Founder Perks and Rebuild; after confirming, a "Pick a Founder Perk" window with 3 choices | No picker |
+| P17 | Pick one (Head Start if offered) | Toast "Founder Perk: …"; Head Start adds a free empty Shelf | Picker stays, no effect |
+| P18 | Facility card → "Rebuild saved layout · N items" → DEV +$10K → click | Your old Garage layout is re-bought; toast "Rebuilt N items" | Nothing placed |
+| P19 | Stop → Play | Product names, quality, hires (still at their desks), perks and reviews kept | Anything reset |

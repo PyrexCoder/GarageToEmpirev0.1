@@ -5,7 +5,10 @@ local ownedSKUs, inventory, launchedSKUs = {}, {}, {}
 for _, skuId in ipairs(Constants.STARTER_SKUS) do
 	ownedSKUs[skuId] = true
 	launchedSKUs[skuId] = true
-	inventory[skuId] = { stock = ProductCatalog[skuId].startingStock, incoming = 0, adSpendLevel = 0, sellCarry = 0 }
+	inventory[skuId] = {
+		stock = ProductCatalog[skuId].startingStock, incoming = 0, adSpendLevel = 0, sellCarry = 0,
+		quality = "Standard", customName = "", legacyQuality = "", legacyUnits = 0,
+	}
 end
 
 return {
@@ -36,7 +39,9 @@ return {
 
 	followers = Constants.STARTING_FOLLOWERS,
 
-	staff = { CustomerService = 0, Packer = 0, Marketer = 0, Buyer = 0, Manager = 0 },
+	-- Staff hired at Desks: { deskUid, role, name, speed, wage } (speed scales the role's effect)
+	hires = {},
+	staff = {}, -- legacy role counts (migrated into hires on load)
 
 	-- Orders waiting for Accept / Decline: { id, type, skuId, units, skuId2, units2, total, refund, big, expiresAt }
 	orderQueue = {},
@@ -54,9 +59,18 @@ return {
 	-- Accepted Phone deals (resolve on return, like restocks)
 	deals = {
 		creator = {}, -- { id, handle, followers, size, skuId, isScam, resolveAt }
-		wholesale = {}, -- { id, buyer, skuId, units, pricePerUnit, deadlineAt }
+		retail = {}, -- { id, store, skuId, endsAt, carry, units, revenue } (Retail Placement, T3+)
 	},
 	badRep = {}, -- [skuId] = os.time until which the SKU sells at half rate
+
+	-- Brand Feed: recent 4–5★ reviews { name, stars, skuId, product, text, at }; review follower cap window
+	reviews = {},
+	reviewWindow = { start = 0, gained = 0 },
+
+	-- Kept across Sell the Brand
+	savedLayouts = {}, -- [tostring(tier)] = { tiles = { [key] = level }, items = { { itemId, cell, rotation, level, assignedSku } } }
+	perks = {}, -- [perkId] = stacks
+	perkChoices = {}, -- perk ids offered after Sell the Brand, waiting for a pick (empty = none)
 
 	-- Random event state (CustomerService); "" / 0 / false = inactive
 	events = { nextEventAt = 0, bulkOrderSku = "", viralUntil = 0, supplierDelay = false },

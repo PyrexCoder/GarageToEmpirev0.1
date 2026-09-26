@@ -10,10 +10,11 @@ Remotes.Name = "Remotes"
 Remotes.Parent = ReplicatedStorage
 for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRebirth", "DataUpdated", "LeaderboardUpdated", "ActionResult", "RequestSync", "PayoutReceived", "ShipNow", "DiscontinueProduct",
 	"BuyTile", "UpgradeTile", "SellTileUpgrade", "PlaceItem", "MoveItem", "SellItem", "MoveFacility", "SetPaint", "SetBrandName",
-	"HireStaff", "FireStaff", "OrderPlaced", "EventFired", "VanVisit",
+	"FireStaff", "RequestCandidates", "HireCandidate", "StaffCandidates", "OrderPlaced", "EventFired", "VanVisit",
 	"InboxUpdated", "InboxRespond",
 	"AcceptOrder", "DeclineOrder", "AssignShelf", "UpgradeShelf",
-	"InstantDelivery", "UnlockDecor", "SetSignStyle", "UnlockLoan", "TakeLoan", "RepayLoan" }) do
+	"InstantDelivery", "UnlockDecor", "SetSignStyle", "UnlockLoan", "TakeLoan", "RepayLoan",
+	"RelaunchProduct", "RebuildLayout", "ChoosePerk" }) do
 	if not Remotes:FindFirstChild(name) then
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
@@ -56,6 +57,7 @@ local function onPlayerAdded(player)
 	InventoryService.Reconcile(player)
 	PayoutService.OnLoaded(player)
 	BuildService.OnLoaded(player)
+	StaffService.OnLoaded(player) -- old per-role staff counts become Desk hires
 	GamepassService.LoadOwnership(player)
 	CreditService.OnLoaded(player) -- daily login Credits
 	FacilityService.Assign(player)
@@ -78,9 +80,19 @@ local function reply(player, action, ok, err)
 	Remotes.ActionResult:FireClient(player, action, ok, err)
 end
 
-Remotes.BuyProduct.OnServerEvent:Connect(function(player, skuId)
+-- Launch: skuId, quality ("Budget" | "Standard" | "Premium"), name ("" = catalog name), shelfUid (optional)
+Remotes.BuyProduct.OnServerEvent:Connect(function(player, skuId, quality, name, shelfUid)
 	if type(skuId) ~= "string" then return end
-	reply(player, "BuyProduct", ProductService.BuySKU(player, skuId))
+	if quality ~= nil and type(quality) ~= "string" then return end
+	if name ~= nil and type(name) ~= "string" then return end
+	if shelfUid ~= nil and type(shelfUid) ~= "number" then return end
+	reply(player, "BuyProduct", ProductService.BuySKU(player, skuId, quality, name, shelfUid))
+end)
+
+Remotes.RelaunchProduct.OnServerEvent:Connect(function(player, skuId, quality, name)
+	if type(skuId) ~= "string" or type(quality) ~= "string" then return end
+	if name ~= nil and type(name) ~= "string" then return end
+	reply(player, "RelaunchProduct", ProductService.Relaunch(player, skuId, quality, name))
 end)
 
 Remotes.DiscontinueProduct.OnServerEvent:Connect(function(player, skuId)
@@ -146,14 +158,30 @@ Remotes.SetBrandName.OnServerEvent:Connect(function(player, text)
 	reply(player, "SetBrandName", BuildService.SetBrandName(player, text))
 end)
 
-Remotes.HireStaff.OnServerEvent:Connect(function(player, role)
-	if type(role) ~= "string" then return end
-	reply(player, "HireStaff", StaffService.Hire(player, role))
+-- Hiring at Desks
+Remotes.RequestCandidates.OnServerEvent:Connect(function(player, deskUid, role, reroll)
+	if type(deskUid) ~= "number" or type(role) ~= "string" then return end
+	reply(player, "RequestCandidates", StaffService.Candidates(player, deskUid, role, reroll == true))
 end)
 
-Remotes.FireStaff.OnServerEvent:Connect(function(player, role)
-	if type(role) ~= "string" then return end
-	reply(player, "FireStaff", StaffService.Fire(player, role))
+Remotes.HireCandidate.OnServerEvent:Connect(function(player, deskUid, index)
+	if type(deskUid) ~= "number" or type(index) ~= "number" then return end
+	reply(player, "HireCandidate", StaffService.Hire(player, deskUid, index))
+end)
+
+Remotes.FireStaff.OnServerEvent:Connect(function(player, deskUid)
+	if type(deskUid) ~= "number" then return end
+	reply(player, "FireStaff", StaffService.Fire(player, deskUid))
+end)
+
+-- After Sell the Brand
+Remotes.RebuildLayout.OnServerEvent:Connect(function(player)
+	reply(player, "RebuildLayout", BuildService.RebuildLayout(player))
+end)
+
+Remotes.ChoosePerk.OnServerEvent:Connect(function(player, perkId)
+	if type(perkId) ~= "string" then return end
+	reply(player, "ChoosePerk", RebirthService.ChoosePerk(player, perkId))
 end)
 
 Remotes.AcceptOrder.OnServerEvent:Connect(function(player, id)
@@ -227,7 +255,7 @@ RunService.Heartbeat:Connect(function(dt)
 	acc = 0
 	for _, player in ipairs(Players:GetPlayers()) do
 		if DataService.Get(player) then
-			InboxService.Tick(player) -- fills wholesale reservations from new stock before sales
+			InboxService.Tick(player) -- creator deals, retail contracts and messages
 			AdSpendService.Tick(player, tick)
 			OrderService.Tick(player, tick) -- sales arrive as orders
 			InventoryService.AutoRestockTick(player)
