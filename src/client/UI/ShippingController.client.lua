@@ -1,6 +1,7 @@
 -- Client-only shipping visuals at your facility's Dock:
 --   * Parcel pile on the Dock part: one box per packed unit (data.parcels, max MAX_BOXES
---     drawn) with a "N parcels" label
+--     drawn) with a "N parcels" label; creator shipments are pink with a ribbon, retail
+--     shipments violet (data.parcelTags)
 --   * The delivery van drives in VAN_LEAD_SECONDS before each visit when there are parcels
 --     or a restock is ready, and parks at VanDock
 --     (ReplicatedStorage/Vehicles/DeliveryVan if present, otherwise a placeholder van)
@@ -58,7 +59,7 @@ local loading = false -- pile is frozen while the van is being loaded
 
 -- Label above the pile with the real count (the pile stops growing at MAX_BOXES)
 local pileLabel, pileText
-local function setPileLabel(dock, count)
+local function setPileLabel(dock, count, tags)
 	if not pileLabel then
 		pileLabel = Instance.new("BillboardGui")
 		pileLabel.Size = UDim2.new(0, 110, 0, 22)
@@ -77,7 +78,11 @@ local function setPileLabel(dock, count)
 	end
 	pileLabel.Adornee = dock
 	pileLabel.Enabled = count > 0
-	pileText.Text = ("%d parcel%s"):format(count, if count == 1 then "" else "s")
+	local text = ("%d parcel%s"):format(count, if count == 1 then "" else "s")
+	if (tags.creator or 0) > 0 then text ..= (" · %d for creators"):format(tags.creator) end
+	if (tags.retail or 0) > 0 then text ..= (" · %d for stores"):format(tags.retail) end
+	pileText.Text = text
+	pileLabel.Size = UDim2.new(0, if (tags.creator or 0) + (tags.retail or 0) > 0 then 260 else 110, 0, 22)
 end
 
 -- Neat grid on top of the Dock part, filling layers bottom-up
@@ -122,10 +127,32 @@ local function setBoxCFrame(box, cf)
 	if tape then tape.CFrame = cf * CFrame.new(0, BOX_SIZE / 2, 0) end
 end
 
+-- Box looks: plain cardboard for orders, pink with a white ribbon for creator shipments,
+-- violet for retail (store) shipments
+local BOX_LOOKS = {
+	order = { Color3.fromRGB(196, 150, 98), Color3.fromRGB(230, 214, 170), Enum.Material.Cardboard },
+	creator = { Color3.fromRGB(236, 72, 153), Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic },
+	retail = { Color3.fromRGB(124, 58, 237), Color3.fromRGB(221, 214, 254), Enum.Material.SmoothPlastic },
+}
+local function paintBoxes(tags)
+	local creator, retail = tags.creator or 0, tags.retail or 0
+	for i, box in ipairs(boxes) do
+		local kind = if i <= creator then "creator" elseif i <= creator + retail then "retail" else "order"
+		local look = BOX_LOOKS[kind]
+		box.Color, box.Material = look[1], look[3]
+		local tape = box:FindFirstChildOfClass("Part")
+		if tape then
+			tape.Color = look[2]
+			tape.Size = Vector3.new(BOX_SIZE + 0.02, 0.05, if kind == "creator" then 0.6 else 0.35)
+		end
+	end
+end
+
 -- Grow/shrink the pile toward the parcel count (one box per unit).
 -- If the Dock moved (new facility after a tier move), the pile is rebuilt on the new one.
 local pileDock, pileDockCFrame = nil, nil
-local function syncPile(parcels)
+local function syncPile(parcels, tags)
+	tags = tags or {}
 	if loading then return end
 	local _, _, dock = findPoints()
 	if not dock then return end
@@ -134,7 +161,7 @@ local function syncPile(parcels)
 		table.clear(boxes)
 		pileDock, pileDockCFrame = dock, dock.CFrame
 	end
-	setPileLabel(dock, parcels)
+	setPileLabel(dock, parcels, tags)
 	local target = math.min(MAX_BOXES, parcels)
 	while #boxes < target do
 		local slot = slotCFrame(dock, #boxes + 1)
@@ -152,6 +179,7 @@ local function syncPile(parcels)
 		local box = table.remove(boxes)
 		if box then box:Destroy() end
 	end
+	paintBoxes(tags)
 end
 
 local van = nil
@@ -373,7 +401,7 @@ local function shipSequence(visit)
 	local function finish()
 		sequenceRunning = false
 		if amount > 0 then ShippingSignals.CashArrived:Fire(amount) end
-		if ClientState.data then syncPile(ClientState.data.parcels or 0) end
+		if ClientState.data then syncPile(ClientState.data.parcels or 0, ClientState.data.parcelTags) end
 	end
 	local function loadAndGo()
 		unloadCrates(visit.delivered, function()
@@ -414,7 +442,7 @@ Remotes:WaitForChild("VanVisit").OnClientEvent:Connect(function(visit)
 end)
 
 ClientState.Changed.Event:Connect(function(data)
-	syncPile(data.parcels or 0)
+	syncPile(data.parcels or 0, data.parcelTags)
 end)
 
 -- True if the next van has something to bring or take
@@ -439,7 +467,7 @@ RunService.Heartbeat:Connect(function()
 				van:Destroy()
 				van, vanForPayoutAt, vanParked = nil, nil, false
 			end
-			syncPile(data.parcels or 0)
+			syncPile(data.parcels or 0, data.parcelTags)
 		end
 	end
 	if not data or data.nextPayoutAt == 0 or sequenceRunning then return end

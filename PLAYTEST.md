@@ -173,3 +173,14 @@ Needs **Enable Studio Access to API Services** on (a published place). Do S1 **b
 | S4 | DEV **Reset save** → Stop → Play | Fresh start ($500), no "Migrated" line | Old progress comes back |
 | S5 | Turn API access **off** → Play | Output "Roblox API services unavailable - data will not be saved" and "Loaded … saving=false"; the game plays normally | Kicked, or errors |
 | S6 | Turn API access back on → Play | The save from S4 loads (API-off play didn't touch it) | Reset or wrong data |
+
+## Q. Catalog (15 products) and shipments
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| Q1 | Empty Shelf → Launch a new product | Stickers ($150) and Snapback Hat ($400) at Tier 1; Water Bottle and Tote Bag need Storage Unit; Headphones and Jacket need Warehouse; Gaming Chair and Luxury Watch Collection need HQ | Missing products |
+| Q2 | Launch Stickers | Orders for 3–12 stickers at a time; a Wire shelf holds 200 | 1–3 per order |
+| Q3 | DEV Next tier ×3 → launch Gaming Chair | Wire shelf label "…/2", orders are always 1 chair | More than fits |
+| Q4 | Run ads past 10K reach → accept a creator DM that asks for product | Stock drops right away; pink ribboned boxes on the Dock; label "… · N for creators"; Feed "packed for @…" | Stock unchanged, no boxes |
+| Q5 | Wait for the van | Pink boxes load with the rest; Feed "Shipped N× … to @…"; the creator's result arrives 20–60s after that | Result before the van |
+| Q6 | Get a DM asking for more than your free stock (or queue orders for all of it) | Accept is grey: "Need X in stock" | Accept works |
+| Q7 | At Warehouse, accept a Retail offer | Violet boxes appear on the Dock as the store sells ("… · N for stores") and leave on the van | Stock drops with no boxes |

@@ -332,6 +332,18 @@ function Economy.RollStars(data, quality, rng)
 	return 5
 end
 
+-- Stock not already promised to queued orders (what a creator shipment can use)
+function Economy.FreeStock(data, skuId)
+	local inv = data.inventory[skuId]
+	if not inv then return 0 end
+	local free = inv.stock
+	for _, order in ipairs(data.orderQueue or {}) do
+		if order.skuId == skuId then free -= order.units or 0 end
+		if order.skuId2 == skuId then free -= order.units2 or 0 end
+	end
+	return math.max(0, free)
+end
+
 -- Soft-lock safety net --------------------------------------------------------
 
 -- Cheapest restock among owned products (skuId, cost), or nil if none owned
@@ -447,13 +459,20 @@ function Economy.OrderUnitsMax(data)
 	return Constants.ORDER_UNITS_MAX[data.facilityTier] or Constants.ORDER_UNITS_MAX[1]
 end
 
-function Economy.AverageOrderUnits(data)
-	return (1 + Economy.OrderUnitsMax(data)) / 2
+-- Units per order for a product: its own orderUnits range, else 1 .. ORDER_UNITS_MAX[tier]
+function Economy.OrderUnitsRange(data, sku)
+	if sku and sku.orderUnits then return sku.orderUnits[1], sku.orderUnits[2] end
+	return 1, Economy.OrderUnitsMax(data)
+end
+
+function Economy.AverageOrderUnits(data, sku)
+	local low, high = Economy.OrderUnitsRange(data, sku)
+	return (low + high) / 2
 end
 
 -- Customer orders per second for a SKU (units/s ÷ average order size)
 function Economy.OrderRate(sku, adLevel, data)
-	return Economy.SellRate(sku, adLevel, data) / Economy.AverageOrderUnits(data)
+	return Economy.SellRate(sku, adLevel, data) / Economy.AverageOrderUnits(data, sku)
 end
 
 -- People reached by ads per second (only products in stock run ads)
@@ -482,12 +501,12 @@ end
 -- ceiling, so more products and ads always help, but less and less.
 local function saturation(data, skuId, adLevel)
 	local now = os.time()
-	local avg = Economy.AverageOrderUnits(data)
-	local raw = rawSellRate(ProductCatalog[skuId], adLevel, data) / avg * 60
+	local sku = ProductCatalog[skuId]
+	local raw = rawSellRate(sku, adLevel, data) / Economy.AverageOrderUnits(data, sku) * 60
 	for otherId, inv in pairs(data.inventory) do
 		local other = ProductCatalog[otherId]
 		if other and otherId ~= skuId and inv.stock > 0 then
-			raw += rawSellRate(other, Economy.EffectiveAdLevel(data, inv, now), data) / avg * 60
+			raw += rawSellRate(other, Economy.EffectiveAdLevel(data, inv, now), data) / Economy.AverageOrderUnits(data, other) * 60
 		end
 	end
 	if raw <= 0 then return 1 end

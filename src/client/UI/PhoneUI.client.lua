@@ -341,11 +341,15 @@ local function offerCard(order, item, followersText)
 	})
 	Theme.Label(c, "Asks: " .. item.askText, "Caption", { LayoutOrder = 3, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, 0, 0, 0) })
 	countdown(c, 4, item.expiresAt, Constants.INBOX_EXPIRY_SECONDS)
+	-- Creator shipments need that much free stock (not promised to orders)
+	local data = ClientState.data
+	local need = item.units or 0
+	local short = need > 0 and data ~= nil and item.skuId ~= nil and Economy.FreeStock(data, item.skuId) < need
 	acceptDecline(c, 5, function()
 		Remotes.InboxRespond:FireServer(item.id, true)
 	end, function()
 		Remotes.InboxRespond:FireServer(item.id, false)
-	end)
+	end, if short then ("Need %d in stock"):format(need) else nil, short)
 end
 
 local function renderDMs(data)

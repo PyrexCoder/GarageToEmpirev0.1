@@ -72,6 +72,7 @@ function RebirthService.Rebirth(player)
 	data.reviewWindow = { start = 0, gained = 0 }
 	data.orderQueue = {}
 	data.parcels = 0
+	data.parcelTags = { creator = 0, retail = 0 }
 	data.adReach = 0
 	data.analytics = { minutes = {}, skuRevenue = {}, recentTotals = {}, ordersMissed = 0 }
 	InboxService.OnRebirth(player, data)

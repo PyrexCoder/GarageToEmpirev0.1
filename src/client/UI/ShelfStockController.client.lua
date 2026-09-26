@@ -22,6 +22,14 @@ local PRODUCT_COLORS = {
 	sneakers = Color3.fromRGB(239, 68, 68),
 	fragrance = Color3.fromRGB(168, 85, 247),
 	smartwatch = Color3.fromRGB(20, 184, 166),
+	stickers = Color3.fromRGB(250, 204, 21),
+	snapback = Color3.fromRGB(30, 64, 175),
+	water_bottle = Color3.fromRGB(56, 189, 248),
+	tote_bag = Color3.fromRGB(214, 211, 209),
+	headphones = Color3.fromRGB(31, 41, 55),
+	jacket = Color3.fromRGB(120, 53, 15),
+	gaming_chair = Color3.fromRGB(220, 38, 38),
+	luxury_watch = Color3.fromRGB(202, 138, 4),
 }
 
 local folder = Instance.new("Folder")

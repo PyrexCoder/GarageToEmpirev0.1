@@ -50,7 +50,8 @@ local function send(player)
 		table.insert(feed, {
 			id = offer.id, kind = "offer", offerType = offer.offerType, sender = offer.sender,
 			senderFollowers = offer.senderFollowers, text = offer.text, askText = offer.askText,
-			expiresAt = offer.expiresAt, at = offer.at,
+			expiresAt = offer.expiresAt, at = offer.at, skuId = offer.skuId,
+			units = if offer.offerType == "CreatorOffer" then (if offer.askType == "FreeStock" then offer.askAmount else offer.samples) else nil,
 		})
 	end
 	for _, note in ipairs(s.notes) do
@@ -263,6 +264,7 @@ local function sellRetail(data, deal, dt, now)
 	inv.stock -= units
 	inv.legacyUnits = math.max(0, (inv.legacyUnits or 0) - units)
 	data.parcels += units -- shipped to the store on the van
+	data.parcelTags.retail += units
 	deal.units += units
 	deal.revenue += amount
 	OrderService.RecordRevenue(data, deal.skuId, amount)
@@ -286,21 +288,35 @@ function InboxService.Respond(player, id, accepted)
 
 	if offer.offerType == "CreatorOffer" then
 		-- Product sent to the creator: the FreeStock ask, or samples
+		-- Stock promised to queued orders can't be used
 		local units = if offer.askType == "FreeStock" then offer.askAmount else offer.samples
 		local inv = offer.skuId and data.inventory[offer.skuId]
-		if units > 0 and (not inv or inv.stock < units) then return false, "not_enough_stock" end
+		if units > 0 and (not inv or Economy.FreeStock(data, offer.skuId) < units) then return false, "not_enough_stock" end
 		if offer.askType == "CashFee" then
 			local ok, err = Economy.CanInvest(data, offer.askAmount)
 			if not ok then return false, err end
 			data.cash -= offer.askAmount
 		end
-		if inv and units > 0 then inv.stock -= units end
+		-- The product leaves on the van as creator parcels (paid $0); the outcome timer
+		-- starts when the van leaves (OnVanLeft). Deals with nothing to ship start now.
+		local ships = inv ~= nil and units > 0
+		if ships then
+			inv.stock -= units
+			inv.legacyUnits = math.max(0, (inv.legacyUnits or 0) - units)
+			data.parcels += units
+			data.parcelTags.creator += units
+		end
 		table.insert(data.deals.creator, {
 			id = offer.id, handle = offer.sender, followers = offer.senderFollowers, size = offer.size,
-			skuId = offer.skuId, isScam = offer.isScam,
-			resolveAt = os.time() + rng:NextInteger(Constants.CREATOR_RESOLVE_MIN, Constants.CREATOR_RESOLVE_MAX),
+			skuId = offer.skuId, isScam = offer.isScam, units = if ships then units else 0,
+			shipped = not ships,
+			resolveAt = if ships then 0 else os.time() + rng:NextInteger(Constants.CREATOR_RESOLVE_MIN, Constants.CREATOR_RESOLVE_MAX),
 		})
-		note(player, ("Deal accepted — %s will post soon"):format(offer.sender), true)
+		if ships then
+			note(player, ("Deal accepted — %d× %s packed for %s (ships on the next van)"):format(units, Economy.ProductName(data, offer.skuId), offer.sender), true)
+		else
+			note(player, ("Deal accepted — %s will post soon"):format(offer.sender), true)
+		end
 	else
 		if not data.inventory[offer.skuId] then return false, "not_owned" end
 		for _, deal in ipairs(data.deals.retail) do
@@ -347,7 +363,8 @@ function InboxService.Tick(player)
 
 	for i = #data.deals.creator, 1, -1 do
 		local deal = data.deals.creator[i]
-		if deal.resolveAt <= now then
+		-- resolveAt 0 = still waiting for the van
+		if deal.resolveAt > 0 and deal.resolveAt <= now then
 			table.remove(data.deals.creator, i)
 			resolveCreator(player, data, deal)
 			changed = true
@@ -382,6 +399,22 @@ function InboxService.Tick(player)
 	end
 
 	if changed then send(player) end
+end
+
+-- Called by PayoutService when the van leaves: creator shipments are on their way, so
+-- their outcome timers start now
+function InboxService.OnVanLeft(player, data)
+	local shipped = false
+	local now = os.time()
+	for _, deal in ipairs(data.deals.creator) do
+		if deal.shipped == false then
+			deal.shipped = true
+			deal.resolveAt = now + rng:NextInteger(Constants.CREATOR_RESOLVE_MIN, Constants.CREATOR_RESOLVE_MAX)
+			note(player, ("Shipped %d× %s to %s"):format(deal.units or 0, Economy.ProductName(data, deal.skuId), deal.handle), true)
+			shipped = true
+		end
+	end
+	if shipped then send(player) end
 end
 
 -- Rebirth: open deals and pending offers are dropped with the brand

@@ -262,7 +262,6 @@ function OrderService.Tick(player, dt)
 
 	local bulkSku = data.events.bulkOrderSku
 	data.events.bulkOrderSku = ""
-	local maxUnits = Economy.OrderUnitsMax(data)
 	local chance = Constants.SPECIAL_ORDER_CHANCE[data.facilityTier] or 0.1
 
 	-- Customers arriving this tick, per product (sellCarry keeps fractional customers between ticks)
@@ -285,7 +284,8 @@ function OrderService.Tick(player, dt)
 				if free <= 0 then
 					data.analytics.ordersMissed += 1 -- sold out: this customer leaves
 				else
-					local units = math.min(free, rng:NextInteger(1, maxUnits))
+					local low, high = Economy.OrderUnitsRange(data, ProductCatalog[skuId])
+					local units = math.min(free, rng:NextInteger(low, high))
 					local quality = sellingQuality(data, skuId)
 					local order = {
 						type = "Normal", skuId = skuId, units = units, total = orderValue(data, skuId, units, quality),
@@ -309,7 +309,7 @@ function OrderService.Tick(player, dt)
 
 	-- BulkOrder event: one big order (10 average orders' worth, capped by free stock)
 	if bulkSku ~= "" and data.inventory[bulkSku] and available(bulkSku) > 0 then
-		local units = math.min(available(bulkSku), math.floor(Economy.AverageOrderUnits(data) * Constants.BULK_ORDER_MULTIPLIER))
+		local units = math.min(available(bulkSku), math.floor(Economy.AverageOrderUnits(data, ProductCatalog[bulkSku]) * Constants.BULK_ORDER_MULTIPLIER))
 		local quality = sellingQuality(data, bulkSku)
 		local order = {
 			type = "Normal", skuId = bulkSku, units = units, total = orderValue(data, bulkSku, units, quality),

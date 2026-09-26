@@ -9,6 +9,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
 local LoanService = require(script.Parent.LoanService)
+local InboxService = require(script.Parent.InboxService)
 
 local CHECK_INTERVAL = 0.25
 
@@ -29,9 +30,13 @@ end
 local function vanVisit(player, data, amount, source, repaid)
 	local delivered = InventoryService.DeliverReady(player)
 	local parcels = data.parcels
+	local tags = data.parcelTags
 	data.parcels = 0
+	data.parcelTags = { creator = 0, retail = 0 }
+	InboxService.OnVanLeft(player, data) -- creator shipments are on their way
 	ReplicatedStorage.Remotes.VanVisit:FireClient(player, {
 		amount = amount, parcels = parcels, delivered = delivered, source = source, repaid = repaid,
+		creatorParcels = tags.creator, retailParcels = tags.retail,
 	})
 end
 
