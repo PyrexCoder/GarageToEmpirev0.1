@@ -59,7 +59,7 @@ sizeLimit.Parent = window
 
 local header = Theme.Group(window, 32)
 Theme.Label(header, "Manage Business", "Title", { TextSize = 20, Size = UDim2.new(0.5, 0, 1, 0) })
-local close = Theme.Button(header, "✕", "Ghost", UDim2.new(0, 32, 0, 32))
+local close = Theme.Button(header, "X", "Ghost", UDim2.new(0, 32, 0, 32))
 close.AnchorPoint = Vector2.new(1, 0)
 close.Position = UDim2.new(1, 0, 0, 0)
 close.TextSize = 18
@@ -365,7 +365,7 @@ local function renderInventory(data)
 					if delivery.skuId == skuId then deliveries += 1 end
 				end
 				local credits = deliveries * (Constants.INSTANT_DELIVERY_CREDITS[data.facilityTier] or Constants.INSTANT_DELIVERY_CREDITS[1])
-				local instant = Theme.Button(card, ("⚡ Now · %d Credits"):format(credits), if (data.credits or 0) >= credits then "Primary" else "Disabled", UDim2.new(0, 150, 0, 34))
+				local instant = Theme.Button(card, ("Deliver now · %d Credits"):format(credits), if (data.credits or 0) >= credits then "Primary" else "Disabled", UDim2.new(0, 150, 0, 34))
 				instant.AnchorPoint = Vector2.new(1, 0.5)
 				instant.Position = UDim2.new(1, -228, 0.5, 0)
 				instant.TextSize = 12
@@ -399,7 +399,7 @@ local function renderInventory(data)
 			TextSize = 14,
 		})
 		-- Product picker: click cycles through Empty + unlocked products
-		local pick = Theme.Button(card, (if sku then sku.name .. (" (%d)"):format(units) else "Empty") .. "  ▸", "Secondary", UDim2.new(0, 190, 0, 32))
+		local pick = Theme.Button(card, (if sku then sku.name .. (" (%d)"):format(units) else "Empty") .. "  >", "Secondary", UDim2.new(0, 190, 0, 32))
 		pick.AnchorPoint = Vector2.new(1, 0.5)
 		pick.Position = UDim2.new(1, -170, 0.5, 0)
 		pick.TextSize = 13
@@ -417,7 +417,7 @@ local function renderInventory(data)
 			local cost = Constants.SHELF_UPGRADE_COST[nextLevel]
 			local locked = data.facilityTier < Constants.SHELF_LEVEL_TIER[nextLevel]
 			upgrade = Theme.Button(card, if locked then ("%s: needs %s"):format(Constants.SHELF_LEVEL_NAMES[nextLevel], Constants.TIER_NAMES[Constants.SHELF_LEVEL_TIER[nextLevel]])
-				else ("→ %s · %s"):format(Constants.SHELF_LEVEL_NAMES[nextLevel], Format.Money(cost)), "Primary", UDim2.new(0, 160, 0, 32))
+				else ("Upgrade: %s · %s"):format(Constants.SHELF_LEVEL_NAMES[nextLevel], Format.Money(cost)), "Primary", UDim2.new(0, 160, 0, 32))
 			Theme.SetVariant(upgrade, if not locked and Economy.CanInvest(data, cost) then "Primary" else "Disabled")
 			upgrade.Activated:Connect(function() Remotes.UpgradeShelf:FireServer(shelf.uid) end)
 		else
@@ -745,7 +745,7 @@ Remotes.ActionResult.OnClientEvent:Connect(function(action, ok, value)
 	elseif action == "UnlockLoan" then
 		Toast.Show("Loan unlocked")
 	elseif action == "UnlockDecor" then
-		Toast.Show("Unlocked — place it from Build → Decor")
+		Toast.Show("Unlocked — place it from Build > Decor")
 	elseif action == "SetSignStyle" then
 		Toast.Show("Sign style updated")
 	elseif action == "InstantDelivery" then

@@ -128,10 +128,14 @@ toggle.AnchorPoint = Vector2.new(0.5, 1)
 toggle.Position = UDim2.new(0.5, 0, 1, -16)
 toggle.TextSize = 16
 
+-- Sits right of the left Stats/Facility column (16 + 280 + 12) so it never covers it
 local panel = Instance.new("Frame")
-panel.AnchorPoint = Vector2.new(0.5, 1)
-panel.Position = UDim2.new(0.5, 0, 1, -64)
-panel.Size = UDim2.new(0, 560, 0, 170)
+panel.AnchorPoint = Vector2.new(0, 1)
+panel.Position = UDim2.new(0, 308, 1, -64)
+panel.Size = UDim2.new(1, -324, 0, 170)
+local panelLimit = Instance.new("UISizeConstraint")
+panelLimit.MaxSize = Vector2.new(760, 170)
+panelLimit.Parent = panel
 panel.BackgroundColor3 = COLORS.Panel
 panel.Visible = false
 panel.Parent = gui
@@ -141,8 +145,10 @@ panelStroke.Color = Theme.Colors.Stroke
 panelStroke.Parent = panel
 
 local hint = Instance.new("TextLabel")
-hint.Position = UDim2.new(0, 12, 0, 8)
-hint.Size = UDim2.new(1, -24, 0, 18)
+hint.AnchorPoint = Vector2.new(1, 0)
+hint.Position = UDim2.new(1, -12, 0, 10)
+hint.Size = UDim2.new(1, -400, 0, 18)
+hint.TextTruncate = Enum.TextTruncate.AtEnd
 hint.BackgroundTransparency = 1
 hint.Font = Theme.Fonts.Medium
 hint.TextSize = 13
@@ -327,7 +333,7 @@ end
 -- Why an item can't be bought right now, or nil
 local function lockReason(data, itemId, def)
 	if data.facilityTier < def.tierUnlock then return "Needs " .. Constants.TIER_NAMES[def.tierUnlock] end
-	if not BuildRules.DecorUnlocked(data, itemId) then return ("Unlock in Ops Computer → Store (%d Credits)"):format(def.credits or 0) end
+	if not BuildRules.DecorUnlocked(data, itemId) then return ("Unlock in Ops Computer > Store (%d Credits)"):format(def.credits or 0) end
 	if def.max and BuildRules.OwnedCount(data, itemId) >= def.max and not BuildRules.StoredEntry(data, itemId) then
 		return ("Max %d owned"):format(def.max)
 	end
@@ -372,7 +378,7 @@ local function floorCards(data)
 	end)
 	local sellLines = { ("Refunds %d%% of an upgrade"):format(Constants.SELL_REFUND * 100) }
 	for level = 2, Constants.MAX_TILE_LEVEL do
-		table.insert(sellLines, ("%s → +%s"):format(TILE_NAMES[level], Format.Money(math.floor(BuildRules.TileCost(tier, level) * Constants.SELL_REFUND))))
+		table.insert(sellLines, ("%s: +%s"):format(TILE_NAMES[level], Format.Money(math.floor(BuildRules.TileCost(tier, level) * Constants.SELL_REFUND))))
 	end
 	table.insert(sellLines, "Concrete can't be sold")
 	card(2, "Sell upgrades", sellLines, tool == "sellTiles", function()
@@ -412,7 +418,15 @@ local function styleCards(data)
 		layout.Parent = grid
 		for index, paint in ipairs(Constants.PAINT_COLORS) do
 			local swatch = Instance.new("TextButton")
-			swatch.Text = if data.paint[target] == index then "✓" else ""
+			swatch.Text = ""
+			if data.paint[target] == index then
+				-- Selected: thick outline (no ✓ glyph in the font)
+				local ring = Instance.new("UIStroke")
+				ring.Thickness = 3
+				ring.Color = COLORS.Text
+				ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+				ring.Parent = swatch
+			end
 			swatch.Font = Theme.Fonts.Bold
 			swatch.TextSize = 16
 			swatch.TextColor3 = COLORS.Text
@@ -535,7 +549,8 @@ local function openPopup(entry, screenPos)
 	end
 	sellBtn.Visible = not (def and def.locked)
 	sellBtn.Text = ("Sell for %s"):format(Format.Money(math.floor((entry.paid or 0) * Constants.SELL_REFUND)))
-	popup.Position = UDim2.new(0, screenPos.X + 12, 0, screenPos.Y - 20)
+	local k = Theme.ScreenScale() -- the Build screen is scaled; mouse positions are not
+	popup.Position = UDim2.new(0, screenPos.X / k + 12, 0, screenPos.Y / k - 20)
 	popup.Visible = true
 end
 
@@ -581,7 +596,8 @@ RunService.RenderStepped:Connect(function()
 		return
 	end
 	local mouse = UserInputService:GetMouseLocation()
-	cursorLabel.Position = UDim2.new(0, mouse.X + 16, 0, mouse.Y - 36)
+	local k = Theme.ScreenScale()
+	cursorLabel.Position = UDim2.new(0, mouse.X / k + 16, 0, mouse.Y / k - 36)
 
 	if tool == "tiles" or tool == "sellTiles" then
 		if not Grid.InBounds(tier, cx, cz) then
@@ -596,7 +612,7 @@ RunService.RenderStepped:Connect(function()
 				text, valid = if level == 1 then "Concrete can't be sold" else "Not bought", false
 			else
 				local refund = math.floor(BuildRules.TileCost(tier, level) * Constants.SELL_REFUND)
-				text, valid = ("Sell %s → %s  +%s"):format(TILE_NAMES[level], TILE_NAMES[level - 1], Format.Money(refund)), true
+				text, valid = ("Sell %s to %s  +%s"):format(TILE_NAMES[level], TILE_NAMES[level - 1], Format.Money(refund)), true
 			end
 		elseif level >= Constants.MAX_TILE_LEVEL then
 			text, valid = "Polished (max)", false

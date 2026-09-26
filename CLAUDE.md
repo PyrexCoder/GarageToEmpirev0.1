@@ -178,8 +178,12 @@ Changing quality later costs 50% of the product's unlock cost (relaunch fee); st
 
 ## Style
 Clean, bright, modern startup/e-commerce dashboard. Not cartoonish.
+- Every ScreenGui comes from `Theme.Screen`, which adds a `UIScale` (`Theme.ScreenScale()`: 1 at 1280×800+, down to 0.7). UI placed at mouse pixel positions must divide by `Theme.ScreenScale()`.
+- Don't use symbols the UI font lacks (they render as empty boxes): no ✓ ✗ ✕ ⚡ ▸ ▾ →. Use words, "X", ">", or small coloured Frames. · × − — are fine.
+- Bottom panels are exclusive via `Panels.lua` (Build and Phone close each other). The Build panel sits right of the left column (x = 308) and never covers it.
+- Studio DEV tools: small orange "DEV" pill top-right opening a grouped 2-column grid (max 55% screen height, scrolls).
 - All panels use `src/client/UI/Theme.lua` (colours, fonts, `Card`, `Label`, `Button`, `Bar`, `Stack`/`Row`). Don't hard-code colours or fonts in panels.
-- Screen layout: left column = Stats card (cash, pending + payout bar, Ship Now, income, followers) and Facility card (tier, rating, move requirements, Move, Sell the Brand). Bottom centre = Build button/panel. Bottom right = Phone (Orders | Inbox, slides up). Top centre = toasts, order cards under them. Top right = Studio DEV tools. Everything else (staff, ads, inventory, products, analytics, Top Brands) lives in the Ops Computer's full-screen OpsUI.
+- Screen layout: left column = Stats card (cash, pending + payout bar, Ship Now, income, followers) and Facility card (tier, rating, move requirements, Move, Sell the Brand). Bottom centre = Build button/panel. Bottom right = Phone (Orders | Inbox, slides up). Top centre = toasts, order cards under them. Top right = Studio DEV pill. Everything else (staff, ads, inventory, products, analytics, Top Brands) lives in the Ops Computer's full-screen OpsUI.
 
 ## Workflow
 Work through TASKS.md phase by phase. Do not skip Phase 0 (boot + data) — everything depends on it. After each phase: `rojo build -o build.rbxl` must succeed and Studio must boot with no output errors.

@@ -12,6 +12,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
 local ClientState = require(script.Parent.ClientState)
+local Panels = require(script.Parent.Panels)
 local Format = require(script.Parent.Format)
 local Theme = require(script.Parent.Theme)
 
@@ -74,7 +75,8 @@ for i, name in ipairs({ "Orders", "Inbox" }) do
 	b.TextSize = 14
 	tabs[name] = { button = b, badge = badgeLabel(b, UDim2.new(1, -2, 0, 2)) }
 end
-local close = Theme.Button(header, "✕", "Ghost", UDim2.new(0, 28, 0, 28))
+local close = Theme.Button(header, "X", "Ghost", UDim2.new(0, 28, 0, 28))
+close.TextSize = 16
 close.Position = UDim2.new(1, -28, 0, 0)
 
 local list = Instance.new("ScrollingFrame")
@@ -91,6 +93,7 @@ Theme.Stack(list, 8)
 local open = false
 local function setOpen(value)
 	open = value
+	if value then Panels.Opened("Phone") end
 	if value then
 		phone.Visible = true
 		TweenService:Create(phone, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = OPEN_POS }):Play()
@@ -102,6 +105,9 @@ local function setOpen(value)
 		tween:Play()
 	end
 end
+Panels.OnOtherOpened("Phone", function()
+	if open then setOpen(false) end
+end)
 button.Activated:Connect(function() setOpen(not open) end)
 close.Activated:Connect(function() setOpen(false) end)
 
@@ -229,7 +235,7 @@ local function renderInbox()
 		local data = ClientState.data
 		local reach, unlockAt = data and data.adReach or 0, Constants.CREATOR_REACH.Small
 		local text = if reach < unlockAt
-			then ("Nobody knows your brand yet. Run ads (Ops Computer → Ads) — creators reach out once your ads reach %s people (now %s)."):format(Format.Count(unlockAt), Format.Count(reach))
+			then ("Nobody knows your brand yet. Run ads (Ops Computer > Ads) — creators reach out once your ads reach %s people (now %s)."):format(Format.Count(unlockAt), Format.Count(reach))
 			else "No messages yet. Creators and buyers will reach out as your brand grows."
 		Theme.Label(list, text, "Caption", {
 			TextWrapped = true,

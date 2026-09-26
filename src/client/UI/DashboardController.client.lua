@@ -156,11 +156,11 @@ local function openModal()
 	local nextMultiplier = 1 + (data.rebirths + 1) * Constants.REBIRTH_MULTIPLIER_STEP
 	local keptFollowers = math.max(Constants.STARTING_FOLLOWERS, data.followers * Constants.REBIRTH_FOLLOWER_KEEP)
 	modalBody.Text = table.concat({
-		("<b>Income multiplier:</b> x%.1f → <b>x%.1f</b>"):format(data.rebirthMultiplier, nextMultiplier),
+		("<b>Income multiplier:</b> x%.1f to <b>x%.1f</b>"):format(data.rebirthMultiplier, nextMultiplier),
 		"",
 		("<b>You keep:</b> %s followers, Credits, your brand name, paint, sign style and decor unlocks. <b>+%d Credits</b>"):format(Format.Count(keptFollowers), Constants.CREDITS_PER_REBIRTH),
 		"",
-		("<b>You lose:</b> cash (%s → %s), products, stations, floor tiles and your facility tier"):format(
+		("<b>You lose:</b> cash (%s back to %s), products, stations, floor tiles and your facility tier"):format(
 			Format.Money(data.cash + data.pendingBalance),
 			Format.Money(Constants.STARTING_CASH)
 		),
@@ -199,8 +199,24 @@ local function netRate(data, now)
 	return total - Economy.WagesPerTick(data) / Constants.SELL_TICK_SECONDS
 end
 
+-- Requirement row: coloured dot + text (no special glyphs; the font lacks ✓/✗)
 local function requirement(label, ok, text)
-	label.Text = (if ok then "✓  " else "✗  ") .. text
+	local dot = label:FindFirstChild("Dot")
+	if not dot then
+		dot = Instance.new("Frame")
+		dot.Name = "Dot"
+		dot.AnchorPoint = Vector2.new(0, 0.5)
+		dot.Position = UDim2.new(0, 0, 0.5, 0)
+		dot.Size = UDim2.new(0, 8, 0, 8)
+		dot.BorderSizePixel = 0
+		dot.Parent = label
+		Theme.Corner(dot, 999)
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, 14)
+		pad.Parent = label
+	end
+	dot.BackgroundColor3 = if ok then C.Success else C.Danger
+	label.Text = text
 	label.TextColor3 = if ok then C.Success else C.Danger
 end
 

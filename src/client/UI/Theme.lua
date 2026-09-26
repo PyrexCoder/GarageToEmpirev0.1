@@ -80,12 +80,29 @@ end
 
 -- ScreenGui with the shared defaults
 -- TODO (Phase 4): small-screen / mobile scaling
+-- UI scale for the current screen: 1 at 1280×800 and above, down to 0.7 on small screens
+function Theme.ScreenScale()
+	local camera = workspace.CurrentCamera
+	local size = if camera then camera.ViewportSize else Vector2.new(1280, 800)
+	return math.clamp(math.min(size.X / 1280, size.Y / 800), 0.7, 1)
+end
+
 function Theme.Screen(name, playerGui, displayOrder)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = name
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.DisplayOrder = displayOrder or 0
+	-- Shrinks the whole screen's UI on small viewports (e.g. a docked Studio window)
+	local scale = Instance.new("UIScale")
+	scale.Scale = Theme.ScreenScale()
+	scale.Parent = gui
+	local camera = workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+			scale.Scale = Theme.ScreenScale()
+		end)
+	end
 	gui.Parent = playerGui
 	return gui
 end

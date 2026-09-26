@@ -3,7 +3,7 @@
 ## Setup
 1. `git pull origin main`, `rojo serve`, connect the Rojo plugin in Studio.
 2. Game Settings → Security → **Enable Studio Access to API Services** = On (needed for saving).
-3. Play → DEV tools (top right) → **Reset save** → Stop → Play. Start every section from here unless it says otherwise.
+3. Play → orange **DEV** button (top right) → **Reset save** → Stop → Play. Start every section from here unless it says otherwise.
 4. Keep the **Output** window open. Any red error text is a fail for the step you were on.
 
 **Report back like this:** `B3 FAIL — saw X instead of Y` (plus any red Output text). You only need to list fails; say "all others pass".
@@ -13,11 +13,23 @@
 ## A. Start state and HUD
 | ID | Do | Pass | Fail |
 |---|---|---|---|
+| A0 | Look at the whole screen | Nothing overlaps: left cards, bottom-centre Build, bottom-right Phone, small orange DEV button top-right. No empty-box symbols anywhere (requirements use coloured dots, close buttons say X) | Overlapping panels, empty boxes |
+
+| ID | Do | Pass | Fail |
+|---|---|---|---|
 | A1 | Join after Reset save | Cash $500. Left: Stats card (cash, pending + van bar, Ship Now, income, followers 100, Credits) and Facility card (Garage, rating bar) | Missing card, cash ≠ $500, red Output |
 | A2 | Look at the Facility card | Rating ~35% with "Floors 10/50 · Decor 0/25 · Operations 25/25" | Rating 20%, no breakdown line |
 | A3 | Look at your facility | Packing Table at the yellow Dock, Shelf beside it full of blue boxes labelled "Basic Tee · 20/20 · Wire", Ops Computer centred behind them | Anything missing, Ops Computer in a corner, empty shelf |
 | A4 | ~4s after joining | Toast "Daily reward: +2 Credits (day 1 streak)"; Stats card shows 2 Credits | No toast or 0 Credits |
 | A5 | Walk toward the road between the plot rows (x = 60) | "Top Brands" board, readable from both sides | No board |
+
+## A2. Layout
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| U1 | Click DEV | Compact 2-column grid grouped Money / Progress / Orders & events / Save, scrolls if it doesn't fit | Long single column running off screen |
+| U2 | Open Build, then open the Phone | Build closes when the Phone opens (and the reverse) | Both open and overlapping |
+| U3 | Open Build | Panel sits right of the Stats/Facility cards and doesn't cover them; hint text doesn't run into the tabs | Covers the Facility card |
+| U4 | Make the Studio window smaller | Whole HUD shrinks to fit (down to 70%); Build hover label and click popup still appear next to the mouse | UI cut off, popup far from the mouse |
 
 ## B. Orders (Phone → Orders)
 | ID | Do | Pass | Fail |
@@ -43,7 +55,7 @@
 ## D. Shelves and products
 | ID | Do | Pass | Fail |
 |---|---|---|---|
-| D1 | DEV **+$10,000** → Build → place a Shelf | "Empty Shelf · Wire" label | No label |
+| D1 | DEV **+$10K** → Build → place a Shelf | "Empty Shelf · Wire" label | No label |
 | D2 | Ops → Products → launch Phone Case | Takes the empty Shelf, fills with pink boxes, "Phone Case · …/40 · Wire" | "No empty Shelf" error |
 | D3 | Ops → Inventory → Shelves → Upgrade ($500) | Shelf becomes Metal, max rises to 45 space | No change |
 | D4 | Try to reassign or sell a Shelf holding stock | Toast "Sell that Shelf's stock first" | It works |
@@ -94,10 +106,10 @@
 ## K. Credits (Phase 3)
 | ID | Do | Pass | Fail |
 |---|---|---|---|
-| K1 | DEV **Next day (rejoin)** → Stop → Play | Toast "+3 Credits (day 2 streak)" | Day 1 again or no toast |
+| K1 | DEV **Next day** → Stop → Play | Toast "+3 Credits (day 2 streak)" | Day 1 again or no toast |
 | K2 | DEV **+100 Credits** → Ops → Store | Sections: Credits (streak), credit packs, Loans, Sign styles (with previews), Premium decor, Gamepasses, Boosts | Missing section |
 | K3 | Click "Buy with Robux" on a pack | Toast "isn't set up yet (placeholder id)" | Nothing / red Output |
-| K4 | Restock a product → Inventory → "⚡ Now · 2 Credits" | Stock goes onto the Shelf immediately; 2 Credits spent | Waits for van, no charge |
+| K4 | Restock a product → Inventory → "Deliver now · 2 Credits" | Stock goes onto the Shelf immediately; 2 Credits spent | Waits for van, no charge |
 | K5 | Store → Sign styles → buy Retro | Building sign turns dark red with yellow text; next van's sign matches; switching back to Classic is free | No change, charged twice |
 | K6 | Store → unlock Gold Plant (60) → Build → Decor | Gold Plant placeable, +8 appeal | Still locked |
 

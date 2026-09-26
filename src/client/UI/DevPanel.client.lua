@@ -1,4 +1,5 @@
--- Studio-only test buttons (top, left of the Products panel; click DEV to expand). Never shows in the live game.
+-- Studio-only test buttons: a small "DEV" pill top-right that opens a compact,
+-- grouped, scrollable grid. Never shows in the live game.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -8,83 +9,89 @@ if not RunService:IsStudio() then return end
 local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("DevCommand", 10)
 if not remote then return end
 
-local BUTTONS = {
-	{ "AddCash", "+$10,000" },
-	{ "AddCredits", "+100 Credits" },
-	{ "TogglePasses", "Toggle passes" },
-	{ "NextDay", "Next day (rejoin)" },
-	{ "NextTier", "Next tier" },
-	{ "BuyAllTiles", "Buy all tiles" },
-	{ "RebirthReady", "Rebirth ready" },
-	{ "DeliverNow", "Deliver now" },
-	{ "MessageNow", "Message now" },
-	{ "EventNow", "Event now" },
-	{ "RushOrder", "Rush order" },
-	{ "BundleOrder", "Bundle order" },
-	{ "ReturnOrder", "Return order" },
-	{ "ResetSave", "Reset save" },
+local Theme = require(script.Parent.Theme)
+
+local GROUPS = {
+	{ "Money", { { "AddCash", "+$10K" }, { "AddCredits", "+100 Credits" }, { "TogglePasses", "Toggle passes" }, { "NextDay", "Next day" } } },
+	{ "Progress", { { "NextTier", "Next tier" }, { "BuyAllTiles", "All tiles" }, { "RebirthReady", "Rebirth ready" }, { "DeliverNow", "Deliver now" } } },
+	{ "Orders & events", { { "RushOrder", "Rush order" }, { "BundleOrder", "Bundle order" }, { "ReturnOrder", "Return order" }, { "EventNow", "Event now" }, { "MessageNow", "Message now" } } },
+	{ "Save", { { "ResetSave", "Reset save" } } },
 }
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "DevPanel"
-gui.ResetOnSpawn = false
-gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+local ORANGE = Color3.fromRGB(234, 88, 12)
+local DARK_ORANGE = Color3.fromRGB(154, 52, 18)
+local PALE = Color3.fromRGB(255, 237, 213)
 
-local frame = Instance.new("Frame")
-frame.AnchorPoint = Vector2.new(1, 0)
-frame.Position = UDim2.new(1, -16, 0, 16)
-frame.Size = UDim2.new(0, 0, 0, 0)
-frame.AutomaticSize = Enum.AutomaticSize.XY
-frame.BackgroundColor3 = Color3.fromRGB(255, 237, 213)
-frame.Parent = gui
-Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+local gui = Theme.Screen("DevPanel", Players.LocalPlayer:WaitForChild("PlayerGui"), 20)
 
-local padding = Instance.new("UIPadding")
-padding.PaddingTop = UDim.new(0, 8)
-padding.PaddingBottom = UDim.new(0, 8)
-padding.PaddingLeft = UDim.new(0, 8)
-padding.PaddingRight = UDim.new(0, 8)
-padding.Parent = frame
+local pill = Instance.new("TextButton")
+pill.AnchorPoint = Vector2.new(1, 0)
+pill.Position = UDim2.new(1, -Theme.Margin, 0, Theme.Margin)
+pill.Size = UDim2.new(0, 64, 0, 28)
+pill.BackgroundColor3 = ORANGE
+pill.TextColor3 = Color3.new(1, 1, 1)
+pill.Font = Theme.Fonts.Bold
+pill.TextSize = 13
+pill.Text = "DEV"
+pill.Parent = gui
+Theme.Corner(pill, 999)
 
-local layout = Instance.new("UIListLayout")
-layout.Padding = UDim.new(0, 6)
-layout.SortOrder = Enum.SortOrder.LayoutOrder
-layout.Parent = frame
+local panel = Instance.new("ScrollingFrame")
+panel.AnchorPoint = Vector2.new(1, 0)
+panel.Position = UDim2.new(1, -Theme.Margin, 0, Theme.Margin + 34)
+panel.Size = UDim2.new(0, 236, 0.55, 0)
+panel.BackgroundColor3 = PALE
+panel.BorderSizePixel = 0
+panel.ScrollBarThickness = 4
+panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
+panel.CanvasSize = UDim2.new()
+panel.Visible = false
+panel.Parent = gui
+Theme.Corner(panel, 10)
+Theme.Pad(panel, 8)
+local list = Instance.new("UIListLayout")
+list.Padding = UDim.new(0, 6)
+list.SortOrder = Enum.SortOrder.LayoutOrder
+list.Parent = panel
 
-local title = Instance.new("TextButton")
-title.Size = UDim2.new(0, 124, 0, 18)
-title.BackgroundTransparency = 1
-title.Font = Enum.Font.GothamBold
-title.TextSize = 13
-title.TextColor3 = Color3.fromRGB(154, 52, 18)
-title.Parent = frame
-
-local buttons = {}
-local expanded = false
-local function setExpanded(value)
-	expanded = value
-	title.Text = if expanded then "DEV TOOLS  ▾" else "DEV  ▸"
-	for _, b in ipairs(buttons) do b.Visible = expanded end
+for g, group in ipairs(GROUPS) do
+	local heading = Theme.Label(panel, string.upper(group[1]), "Label", {
+		LayoutOrder = g * 2 - 1,
+		TextColor3 = DARK_ORANGE,
+		Size = UDim2.new(1, 0, 0, 14),
+		TextSize = 11,
+	})
+	heading.Name = "Heading"
+	local grid = Instance.new("Frame")
+	grid.LayoutOrder = g * 2
+	grid.BackgroundTransparency = 1
+	grid.Size = UDim2.new(1, 0, 0, 0)
+	grid.AutomaticSize = Enum.AutomaticSize.Y
+	grid.Parent = panel
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.new(0.5, -3, 0, 26)
+	layout.CellPadding = UDim2.new(0, 6, 0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = grid
+	for i, entry in ipairs(group[2]) do
+		local command, text = entry[1], entry[2]
+		local b = Instance.new("TextButton")
+		b.LayoutOrder = i
+		b.BackgroundColor3 = if command == "ResetSave" then Color3.fromRGB(185, 28, 28) else ORANGE
+		b.TextColor3 = Color3.new(1, 1, 1)
+		b.Font = Theme.Fonts.Bold
+		b.TextSize = 12
+		b.TextWrapped = true
+		b.Text = text
+		b.Parent = grid
+		Theme.Corner(b, 6)
+		b.Activated:Connect(function()
+			remote:FireServer(command)
+		end)
+	end
 end
-title.Activated:Connect(function()
-	setExpanded(not expanded)
+
+pill.Activated:Connect(function()
+	panel.Visible = not panel.Visible
+	pill.Text = if panel.Visible then "Hide" else "DEV"
 end)
-
-for index, entry in ipairs(BUTTONS) do
-	local command, text = entry[1], entry[2]
-	local b = Instance.new("TextButton")
-	b.LayoutOrder = index
-	b.Size = UDim2.new(0, 124, 0, 28)
-	b.BackgroundColor3 = Color3.fromRGB(234, 88, 12)
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.Font = Enum.Font.GothamBold
-	b.TextSize = 13
-	b.Text = text
-	b.Parent = frame
-	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-	b.Activated:Connect(function()
-		remote:FireServer(command)
-	end)
-	table.insert(buttons, b)
-end
-setExpanded(false)
