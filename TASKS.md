@@ -210,13 +210,13 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] `data.credits`; earned: 5 per facility move, 25 per Sell the Brand, daily login streak 2/3/4/5/6/8/10 (UTC day, missing a day resets); bought in Robux packs 50/150/500 (dev products, `CREDIT_PACKS`)
 - [x] Credits buy: instant delivery of restocks on the way (2/4/8/16 per delivery by tier, skips the van), premium decor per item (Neon Sign 30, Neon Strip 30, Gold Plant 60), brand sign styles (Minimal 15, Retro 20, Neon Blue 25, Gold 40; facility sign + van). **Never** cash, multipliers or revenue boosts
 - [x] Ops Computer → Store tab; Credits on the Stats card; toasts for earned/daily Credits
-- [ ] Verify in Studio
+- [x] Verify in Studio
 ### Loans (unlocked with Credits)
 - [x] One-time unlocks: Small (10 Credits, 5 min of current income), Medium (40, 15 min, T2+), Large (120, 40 min, T3+); at least $500
 - [x] One loan open at a time; flat 15% fee; auto-repaid as 25% of every van payout (and Ship Now) until cleared; "Repay now" from cash
 - [x] Loaned money is plain cash (the restock reserve already applies)
 - [x] Sell the Brand blocked while a loan is open (`loan_open`); loan shown on the Stats card
-- [ ] Verify in Studio
+- [x] Verify in Studio
 ### Gamepasses / dev products
 - [x] GamepassService: cache ownership on join, live-update on purchase
 - [x] AutoRestock gamepass hooks into tick (restock when stock == 0 and incoming == 0)
@@ -225,7 +225,7 @@ Built — see CLAUDE.md → "Phase 2.5" for the rules.
 - [x] Store tab lists passes and boosts (placeholder ids show "isn't set up yet")
 - [x] Studio dev tools: +100 Credits, Toggle passes, Next day
 - [x] VIP Brand Pack (renamed from VIP HQ Skin): black-and-gold facility trim at every tier, gold van, gold "VIP" head tag; cosmetic only
-- [ ] Verify in Studio
+- [x] Verify in Studio
 
 ## Phase 3.5 — Own brand, not dropshipping (built — test with PLAYTEST.md section P)
 Packing stays automatic; AutoRestock gamepass and Buyer staff stay the automated restock path.
@@ -256,7 +256,7 @@ Packing stays automatic; AutoRestock gamepass and Buyer staff stay the automated
 - [x] Save placed items + tile levels per tier; after Sell the Brand, "Rebuild Layout" re-buys and places what you can afford, in order
 ### Founder Perks
 - [x] On Sell the Brand pick 1 of 3 random perks; perks stack across rebirths and persist
-- [ ] Verify in Studio (PLAYTEST.md section P)
+- [x] Verify in Studio (PLAYTEST.md section P)
 
 ## Phase 4 — UI Polish
 - [x] Ad levels (0–3, level 3 locked without gamepass) — Ops Computer → Ads
