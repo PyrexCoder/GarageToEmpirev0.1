@@ -8,6 +8,8 @@
 
 **Since Phase 3.5** the Ops Computer only has Ads and Analytics. Where an older step says Ops → Inventory / Products / Shelves, use the **Shelf's prompt**; Ops → Staff → the **Desk's prompt**; Ops → Store → **Phone → Store**. Wholesale (F4) is replaced by Retail (P15).
 
+**Since the balance pass** (section R) move goals are $4K / $40K / $400K, move costs $1K / $12K / $120K and Sell the Brand needs $2.5M; older steps that quote $5K / $2K / $1M mean these.
+
 **Report back like this:** `B3 FAIL — saw X instead of Y` (plus any red Output text). You only need to list fails; say "all others pass".
 
 ---
@@ -184,3 +186,12 @@ Needs **Enable Studio Access to API Services** on (a published place). Do S1 **b
 | Q5 | Wait for the van | Pink boxes load with the rest; Feed "Shipped N× … to @…"; the creator's result arrives 20–60s after that | Result before the van |
 | Q6 | Get a DM asking for more than your free stock (or queue orders for all of it) | Accept is grey: "Need X in stock" | Accept works |
 | Q7 | At Warehouse, accept a Retail offer | Violet boxes appear on the Dock as the store sells ("… · N for stores") and leave on the van | Stock drops with no boxes |
+
+## R. Balance feel (no DEV cash)
+Play from **Reset save** without DEV money tools; note the time at each step.
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| R1 | Garage → Storage Unit | Roughly 20–35 min; you can afford a second and third Shelf ($640, $1,024) along the way | Stuck with no way to earn, or done in under 10 min |
+| R2 | Order sizes | Tier 1 orders are 1–4 units (Stickers 3–12) | Mostly single units |
+| R3 | Restock costs | Basic Tee full restock (25) costs $90; Jacket feels cheaper to restock for its price | Old prices ($120) |
+| R4 | Storage Unit → Warehouse → HQ (DEV allowed if short on time: report the $/min shown in Ops → Analytics at each tier) | Income per minute climbs each tier; nothing feels free or impossible | A tier that stalls |

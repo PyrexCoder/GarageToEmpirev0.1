@@ -5,16 +5,16 @@ return {
 	STARTING_CASH = 500,
 
 	-- This run's revenue required to move to each tier (index = tier)
-	TIER_THRESHOLDS = { 0, 5000, 50000, 500000 },
+	TIER_THRESHOLDS = { 0, 4000, 40000, 400000 },
 	TIER_NAMES = { "Garage", "Storage Unit", "Warehouse", "HQ" },
 	-- Cash cost to move into each tier (~40% of its revenue threshold)
-	MOVE_COST = { 0, 2000, 20000, 200000 },
+	MOVE_COST = { 0, 1000, 12000, 120000 },
 	MOVE_RATING_REQUIRED = 0.8, -- Facility Rating needed to move
 	-- Facility Rating = Floors + Decor + Operations (weights sum to 1). Floors alone max out at 50%.
 	RATING_WEIGHTS = { floors = 0.5, decor = 0.25, operations = 0.25 },
 	DECOR_APPEAL_TARGET = { 10, 20, 35, 55 }, -- decor appeal for a full Decor score, by tier
 
-	REBIRTH_REVENUE_THRESHOLD = 1000000,
+	REBIRTH_REVENUE_THRESHOLD = 2500000,
 	REBIRTH_MULTIPLIER_STEP = 0.5,
 
 	MAX_AD_LEVEL = 3,
@@ -37,7 +37,7 @@ return {
 	VAN_LEAD_SECONDS = 3, -- delivery van arrives this long before a payout (client visual)
 
 	CLEARANCE_RATE = 0.5, -- discontinued stock sells at this fraction of sellPrice (into pending)
-	RESTOCK_COST_SHARE = 0.4, -- every restock costs this share of (restockUnits × sellPrice)
+	RESTOCK_COST_SHARE = 0.3, -- default share of (restockUnits × sellPrice) a restock costs (products can override)
 
 	-- Build grid (facility floor)
 	GRID_CELL_SIZE = 4, -- studs per cell
@@ -45,7 +45,7 @@ return {
 	DOCK_WIDTH = 3, -- cells; the Dock sits centred just outside the front row
 	START_CONCRETE_SHARE = 0.4, -- share of cells that start as concrete, filled from the front
 	MAX_TILE_LEVEL = 3, -- 1 concrete, 2 epoxy, 3 polished
-	TILE_BUY_COST = { 20, 60, 250, 1000 }, -- per cell, by tier
+	TILE_BUY_COST = { 10, 50, 200, 800 }, -- per cell, by tier
 	TILE_LEVEL_COST_MULT = { 1, 3, 8 }, -- cost to reach level N = buy cost × this
 	TILE_EFFECT_BONUS = 0.02, -- per tile level under a station, to that station's effect
 	DOCK_BONUS = 0.10, -- PackingTable touching the Dock
@@ -75,7 +75,7 @@ return {
 	-- Demand: units/s = baseSellRate × DEMAND_SCALE × ads × followers × rating × layout × staff.
 	-- Orders arrive at units/s ÷ average units per order; each order is 1..ORDER_UNITS_MAX[tier] units.
 	DEMAND_SCALE = 0.5, -- also scales ad cost, so ads pay off the same as before
-	ORDER_UNITS_MAX = { 3, 4, 5, 6 }, -- by tier
+	ORDER_UNITS_MAX = { 4, 5, 6, 8 }, -- by tier (bigger baskets, same order count)
 	RATING_DEMAND_MIN = 0.8, -- demand × (MIN + RANGE × Facility Rating): 0.8 at 0%, 1.2 at 100%
 	RATING_DEMAND_RANGE = 0.4,
 	-- Customer ceiling: total orders/min across all products levels off toward

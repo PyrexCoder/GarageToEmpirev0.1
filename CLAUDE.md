@@ -37,10 +37,12 @@ Remotes live in `ReplicatedStorage/Remotes` and are created by `InitServer` at b
 | Tier | Facility | Grid (cells) | Revenue this run | Move cost |
 |---|---|---|---|---|
 | 1 | Garage | 8×8 | — | — |
-| 2 | Storage Unit | 12×10 | $5,000 | $2,000 |
-| 3 | Warehouse | 16×14 | $50,000 | $20,000 |
-| 4 | HQ | 20×18 | $500,000 | $200,000 |
-Moving also needs Facility Rating ≥ 80%. Product slots come from Shelves, not the tier.
+| 2 | Storage Unit | 12×10 | $4,000 | $1,000 |
+| 3 | Warehouse | 16×14 | $40,000 | $12,000 |
+| 4 | HQ | 20×18 | $400,000 | $120,000 |
+Moving also needs Facility Rating ≥ 80%. Product slots come from Shelves, not the tier. Sell the Brand needs $2.5M this run.
+
+**Balance target (Phase 5 pass):** a typical player (3/5/7/9 Shelves, ads level 1, staff by tier) spends ~30 / 34 / 35 / 35 min per tier, ~2¼ h to the first Sell the Brand. Model: gross income/min per tier $312 / $1.6K / $12K / $60K.
 
 ## Tick loop
 Every `SELL_TICK_SECONDS` (5s) per player, in this order: `InboxService.Tick` (retail contract sales, resolve creator deals, expire/generate messages) → `AdSpendService.Tick` (ads + staff wages + ad reach/followers) → `OrderService.Tick` (expire orders, generate this tick's orders, Customer Service auto-accept) → `InventoryService.AutoRestockTick` (gamepass, Buyer) → `BuildService.Tick` (Ring Light followers) → `CustomerService.Tick` (random events) → `DataService.Sync`.
@@ -54,9 +56,9 @@ Restocks are stored in `data.deliveries` with an `os.time()` ready stamp (not `t
 - Anything else that gives cash goes straight to cash via `PayoutService.Award` so the client shows the money pop. The pop shows only for `PayoutReceived`.
 - **Shipping visuals** (`ShippingController`, client only; pile and van reset when the Dock moves after a tier move): a parcel pile on the facility's `Dock` part, one box per packed unit (`data.parcels`, max 60 drawn, label with the real count). One delivery van (`ReplicatedStorage/Vehicles/DeliveryVan`, or a built-in placeholder) drives from `VanSpawn` to `VanDock` 3s before a visit when there are parcels or a restock ready. On `VanVisit` restock crates fly from the van to their Shelves, the parcels fly into the van (~1s), the van drives off, then `ShippingSignals.CashArrived` fires and the dashboard counts cash up (it holds the old number until then). Other `PayoutReceived` sources count up immediately. Plots get an `OwnerUserId` attribute so the client can find its own.
 - **Walk-in customers are disabled** (`CUSTOMERS_ENABLED = false` in `OrdersController`; `ReplicatedStorage/Customers` support kept) — sales are online. Reserved for the Tier 4 Flagship Store idea.
-- New players and rebirths start with `Constants.STARTER_SKUS` (Basic Tee only), ads off, and the starter kit (Packing Table, Shelf set to Basic Tee, Ops Computer). A second Shelf ($800) opens a second product.
-- **Restocks** cost `restockShare` (per product, default `RESTOCK_COST_SHARE` 40%; Jacket 25%) × restockUnits × sellPrice (derived in `ProductCatalog.lua`) × quality × Supplier Friend perk (`Economy.RestockCost`). A partial restock costs units ÷ restockUnits of that, same supply delay.
-- **Products (15)** — `orderUnits` overrides the per-order unit range (default 1..`ORDER_UNITS_MAX[tier]`):
+- New players and rebirths start with `Constants.STARTER_SKUS` (Basic Tee only), ads off, and the starter kit (Packing Table, Shelf set to Basic Tee, Ops Computer). A second Shelf ($640) opens a second product.
+- **Restocks** cost `restockShare` (per product, default `RESTOCK_COST_SHARE` 30%; Jacket 20%) × restockUnits × sellPrice (derived in `ProductCatalog.lua`) × quality × Supplier Friend perk (`Economy.RestockCost`). A partial restock costs units ÷ restockUnits of that, same supply delay.
+- **Products (15)** — `orderUnits` overrides the per-order unit range (default 1..`ORDER_UNITS_MAX[tier]` = 4/5/6/8):
 
 | Tier | Product | Price | Base rate | unitSize | Restock | Delay | Unlock |
 |---|---|---|---|---|---|---|---|
@@ -65,7 +67,7 @@ Restocks are stored in `data.deliveries` with an `os.time()` ready stamp (not `t
 | 2 | Hoodie / Scented Candle | $45 / $28 | 0.3 / 0.6 | 2 / 1 | 25 / 40 | 60s / 50s | $1.2K / $900 |
 | 2 | Water Bottle / Tote Bag | $22 / $32 | 0.55 / 0.4 | 1 / 0.5 | 40 / 30 | 45s / 55s | $700 / $1.5K |
 | 3 | Sneakers / Signature Fragrance | $120 / $200 | 0.25 / 0.2 | 2 / 0.5 | 20 / 20 | 90s / 120s | $8K / $15K |
-| 3 | Headphones / Jacket (25% restock) | $180 / $150 | 0.18 / 0.22 | 0.5 / 3 | 20 / 15 | 100s / 110s | $12K / $10K |
+| 3 | Headphones / Jacket (20% restock) | $180 / $150 | 0.18 / 0.22 | 0.5 / 3 | 20 / 15 | 100s / 110s | $12K / $10K |
 | 4 | Smartwatch | $450 | 0.15 | 0.25 | 25 | 180s | $60K |
 | 4 | Gaming Chair (1 per order) / Luxury Watch Collection (1 per order) | $600 / $2,500 | 0.08 / 0.03 | 10 / 0.1 | 10 / 10 | 90s / 300s | $40K / $150K |
 - **Stock only leaves through the Dock and van:** accepted orders, creator shipments and retail sales all add to `data.parcels` (`data.parcelTags.creator / retail` count the tinted boxes: pink with a ribbon / violet). Exceptions (not shipped): Discontinue (leftover stock sold at clearance), Sell the Brand and DEV Reset save (inventory wiped).
@@ -74,18 +76,18 @@ Restocks are stored in `data.deliveries` with an `os.time()` ready stamp (not `t
 - **Discontinue:** `DiscontinueProduct(skuId)` frees a slot; leftover stock clears at `CLEARANCE_RATE` (50%) into pending. Not allowed with a delivery on the way or for the last product. `data.launchedSKUs` tracks launches this run: only the first launch gets `startingStock`, relaunches start at 0 (stops discontinue/relaunch farming). Rebirth resets it to the starters.
 - **Revenue stats:** `stats.totalRevenue` = this run (tier move, rebirth gate; reset on rebirth). `stats.lifetimeRevenue` = all runs, never reset (leaderboard). Both increase at sale time.
 - **Facilities:** `FacilityService` generates 6 placeholder plots (100×100) if `Workspace/Plots` is empty and a placeholder building if a tier model is missing (or lacks BuildArea/Dock). Models go on the plot's top surface (pivot at base centre, front = plot LookVector). Players spawn at their plot.
-- **Rebirth:** $1M this run → "Sell the Brand" button in the Facility card opens a confirm modal (what you keep/lose, new multiplier, followers kept). Cash resets to `STARTING_CASH` and pending to 0; resets products to starters, tier 1, deliveries, launchedSKUs, and the grid to the starter kit; followers keep 25% (min 100); multiplier `1 + rebirths × 0.5`. Blocked while a loan is open. Then the Founder Perk picker and "Rebuild saved layout" (Phase 3.5).
+- **Rebirth:** $2.5M this run → "Sell the Brand" button in the Facility card opens a confirm modal (what you keep/lose, new multiplier, followers kept). Cash resets to `STARTING_CASH` and pending to 0; resets products to starters, tier 1, deliveries, launchedSKUs, and the grid to the starter kit; followers keep 25% (min 100); multiplier `1 + rebirths × 0.5`. Blocked while a loan is open. Then the Founder Perk picker and "Rebuild saved layout" (Phase 3.5).
 - Studio-only dev tools: `DevService` + `DevPanel` (AddCash, AddCredits, TogglePasses, NextDay (claims the next streak day now), NextTier = free move, BuyAllTiles, RebirthReady, DeliverNow, MessageNow, EventNow, Rush/Bundle/Return order, ResetSave), gated by `RunService:IsStudio()`.
 
 ## Build grid (Phase 2)
 - Facility models (per tier) contain a `BuildArea` part (columns × 4 by rows × 4 studs, `Constants.GRID_SIZES`) and a `Dock` part centred on its front edge. Cells are 4 studs; keys are `"x,z"` (x = column, z = row, z = 0 at the Dock). Shared grid maths: `shared/Grid.lua`.
-- **Tiles:** `data.tiles[key]` = 1 concrete, 2 epoxy, 3 polished (missing = unbought). Fresh facilities (new player, rebirth) start with 40% concrete, filled row by row from the front (a partial row fills from the centre). Buy $20/$60/$250/$1,000 per cell by tier; epoxy 3×, polished 8× that. `SellTileUpgrade` refunds 50% of the top upgrade (polished → epoxy → concrete); concrete can't be sold (starting tiles are free).
+- **Tiles:** `data.tiles[key]` = 1 concrete, 2 epoxy, 3 polished (missing = unbought). Fresh facilities (new player, rebirth) start with 40% concrete, filled row by row from the front (a partial row fills from the centre). Buy $10/$50/$200/$800 per cell by tier; epoxy 3×, polished 8× that. `SellTileUpgrade` refunds 50% of the top upgrade (polished → epoxy → concrete); concrete can't be sold (starting tiles are free).
 - **Facility Rating** (`Economy.RatingBreakdown`) = Floors 50% + Decor 25% + Operations 25% (`RATING_WEIGHTS`). Floors = (concrete 1 + epoxy 2 + polished 3 points) ÷ (cells × 2), capped at 1. Decor = total `appeal` of placed decor ÷ `DECOR_APPEAL_TARGET[tier]` (10/20/35/55), capped at 1 (Poster 1, Potted Plant 2, Rug 3, Palm 4, Couch 5, Neon Sign/Strip 5, Gold Plant 8). Operations = ½ × Shelves holding stock ÷ Shelves + ½ × Shelves linked to a Packing Table ÷ Shelves. Floors alone max out at 50%, so the 80% move needs decor too. It also scales customer demand (0.8–1.2×). The Facility card shows the three parts.
 - **Stations** (`shared/StationCatalog.lua`; next one costs `baseCost × costGrowth^(owned − 1)`):
 
 | Station | Size | Unlock | Cost | Effect |
 |---|---|---|---|---|
-| Shelf | 1×2 | T1 | $800, ×1.9 each | Holds one product (20/45/100 space by level); +5% sell rate if linked to a Packing Table |
+| Shelf | 1×2 | T1 | $400, ×1.6 each | Holds one product (20/45/100 space by level); +5% sell rate if linked to a Packing Table |
 | OpsComputer | 2×2 | T1 | free, max 1 | Manage Business (OpsUI); always placed, can't be sold or stored |
 | PackingTable | 2×2 | T1 | $300, ×1.5 each | −1s payout cycle (+10% at the Dock) |
 | Desk | 2×2 | T1 | $1,000 | One staff member works here ("Post Job" prompt) |
@@ -97,7 +99,7 @@ Restocks are stored in `data.deliveries` with an `os.time()` ready stamp (not `t
 - **Placement:** `data.placed = { { uid, itemId, cell, rotation, paid } }`, `data.storage = { { uid, itemId, paid } }`. `PlaceItem` uses a stored one first (free), else buys. `MoveItem`, `SellItem` (refund 50% of `paid`). Rules in `shared/BuildRules.lua` (bought cells, bounds, no overlap, tier, premium) — used by the server and the client ghost.
 - **Product slots = Shelves** (each holds one product; see Physical stock). **Staff = one per Desk.**
 - **Starter kit:** new players, pre-grid saves and every rebirth get a free Packing Table at the Dock and a free Shelf beside it.
-- **Tier move:** replaces auto tier-up. Requires this run's revenue ≥ threshold, Facility Rating ≥ 80%, cash ≥ `MOVE_COST` ($2K / $20K / $200K). Moving **expands the base**: tiles and placed items keep their spots, shifted by the Dock offset so they stay lined up with the (centred) Dock; new cells start unbought; anything that wouldn't fit goes to storage. The Ops Computer moves to the middle of the back wall, or as far back as bought floor allows (`BuildService.opsSpot`: back row first, then centre outward). Paint and brand name carry over.
+- **Tier move:** replaces auto tier-up. Requires this run's revenue ≥ threshold, Facility Rating ≥ 80%, cash ≥ `MOVE_COST` ($1K / $12K / $120K). Moving **expands the base**: tiles and placed items keep their spots, shifted by the Dock offset so they stay lined up with the (centred) Dock; new cells start unbought; anything that wouldn't fit goes to storage. The Ops Computer moves to the middle of the back wall, or as far back as bought floor allows (`BuildService.opsSpot`: back row first, then centre outward). Paint and brand name carry over.
 - **Customization (cosmetic):** `shared/DecorCatalog.lua` items (`cosmetic = true`, some `premium`) use the same Place/Move/Sell. `SetPaint(target, colorIndex)` (walls = parts named "Wall…" or with attribute `Paint = "walls"`, floor = tile colour). `SetBrandName` (≤20 chars, TextService-filtered, rejected on failure) shows on the facility `Sign` part and the van's `Sign` part. Premium decor via `PremiumDecor` gamepass, `DEVPRODUCT_PREMIUM_DECOR`, or per item with Credits.
 - **Rebirth:** the layout is saved (`BuildService.SaveLayout`), then tiles, placed items and storage reset to the starter kit (+1 free Shelf per Head Start perk); decor unlocks, paint, brand name, Credits and perks are kept; followers keep 25% (+10% per Loyal Fans perk, min 100).
 - **World drawing** (`FacilityService`): placeholder building if a tier model is missing or lacks BuildArea/Dock; tiles and items are drawn server-side; item models from `ServerStorage/StationModels/<itemId>` or a placeholder block (attribute `ItemUid` on each).
@@ -141,7 +143,7 @@ Event state is kept in `data.events` so `Economy.lua` and the UI can read it.
 - *PhoneUI*: see Phase 3.5 (Brand Feed + apps).
 
 ## Phase 2.5 — orders, Ops Computer, physical stock (built)
-**Order queue** (`OrderService`, replaces instant sales). Customers arrive per product at `Economy.OrderRate` = units/s ÷ average order size (`sellCarry` keeps fractions, ×0.5–1.5 jitter). Demand (`Economy.SellRate`) = baseSellRate × `DEMAND_SCALE` (0.5) × ads × followers × Facility Rating (0.8–1.2) × linked Shelves × Marketers × bad reputation, then the **customer ceiling**: total raw orders/min across stocked products levels off toward `MARKET_ORDERS_PER_MIN[tier]` (8/16/32/64) × follower multiplier via `cap × (1 − e^(−raw/cap))` (`Economy.MarketOrdersPerMinute`). Each order is 1..`ORDER_UNITS_MAX[tier]` (3/4/5/6) units of stock **not already promised to a queued order**; if none is free the customer is missed. New Basic Tee business: ~4 orders/min; two products with max ads ~8/min at Tier 1. Orders go into `data.orderQueue = { { id, skuId, units, total, type, expiresAt, big?, skuId2?, units2?, refund? } }` (max `ORDER_QUEUE_MAX` 10; overflow counts in `analytics.ordersMissed`). Stock is only taken on accept.
+**Order queue** (`OrderService`, replaces instant sales). Customers arrive per product at `Economy.OrderRate` = units/s ÷ average order size (`sellCarry` keeps fractions, ×0.5–1.5 jitter). Demand (`Economy.SellRate`) = baseSellRate × `DEMAND_SCALE` (0.5) × ads × followers × Facility Rating (0.8–1.2) × linked Shelves × Marketers × bad reputation, then the **customer ceiling**: total raw orders/min across stocked products levels off toward `MARKET_ORDERS_PER_MIN[tier]` (8/16/32/64) × follower multiplier via `cap × (1 − e^(−raw/cap))` (`Economy.MarketOrdersPerMinute`). Each order is 1..`ORDER_UNITS_MAX[tier]` (4/5/6/8) units (or the product's `orderUnits`) of stock **not already promised to a queued order**; if none is free the customer is missed. New Basic Tee business: ~4 orders/min; two products with max ads ~8/min at Tier 1. Orders go into `data.orderQueue = { { id, skuId, units, total, type, expiresAt, big?, skuId2?, units2?, refund? } }` (max `ORDER_QUEUE_MAX` 10; overflow counts in `analytics.ordersMissed`). Stock is only taken on accept.
 - `AcceptOrder(id)`: checks + deducts stock, total → pending, units → `data.parcels`, `analytics` (per-minute revenue, per-SKU revenue, `recentTotals`), fires `OrderPlaced`. `DeclineOrder(id)`.
 - Normal: expires after 60s (missed). Special roll per order `SPECIAL_ORDER_CHANCE` 8/10/12/15% by tier:
   **Rush** +50%, `expiresAt` = the next van (`nextPayoutAt`, or the one after if it leaves within 3s); decline or expiry −2% followers (`EventFired "RushMissed"`) — the only order with a decline penalty.

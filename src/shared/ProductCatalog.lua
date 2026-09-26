@@ -1,7 +1,7 @@
 -- Static SKU definitions. Read-only, shared client+server.
 -- baseSellRate = units/second at ad level 0, before Constants.DEMAND_SCALE and the demand multipliers
 -- unitSize = shelf space per unit (Shelf capacity: Wire 20, Metal 45, Pallet Rack 100)
--- restockCost is derived below: restockShare (default RESTOCK_COST_SHARE 0.4) × restockUnits × sellPrice;
+-- restockCost is derived below: restockShare (default RESTOCK_COST_SHARE 0.3) × restockUnits × sellPrice;
 --   a partial restock costs units ÷ restockUnits of that, with the same supply delay
 -- orderUnits = { min, max } units per customer order (default 1 .. ORDER_UNITS_MAX[tier])
 local Constants = require(script.Parent.Constants)
@@ -76,7 +76,7 @@ local catalog = {
 		name = "Jacket", unitSize = 3, unlockTier = 3, unlockCost = 10000,
 		sellPrice = 150, baseSellRate = 0.22, adSellBoost = 0.9, adCostPerLevel = 20,
 		restockUnits = 15, startingStock = 6, supplyDelaySeconds = 110,
-		restockShare = 0.25, -- bulky but high margin
+		restockShare = 0.2, -- bulky but high margin
 	},
 	-- Tier 4
 	gaming_chair = {

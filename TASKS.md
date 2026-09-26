@@ -107,7 +107,7 @@
 
 ## Later
 - [ ] Tier 4 Flagship Store — retail storefront station where walk-in customers visit and buy directly, bonus revenue on top of online sales (reuse the disabled walk-in customer code / `ReplicatedStorage/Customers`)
-- [ ] Expand `ProductCatalog` to ~15 SKUs (2–4 per tier) so Tier 4 shelves stay useful
+- [x] Expand `ProductCatalog` to 15 SKUs
 
 ## Phase 2.5 — Economy Depth (after Progression, before Monetization)
 Built — see CLAUDE.md → "Phase 2.5" for the rules.
@@ -268,4 +268,6 @@ Packing stays automatic; AutoRestock gamepass and Buyer staff stay the automated
 - [x] Replace DataService internals with ProfileStore (session locking) — same DataService API; PlayerData_v1 saves migrate once, then never written
 - [ ] Verify the save system in Studio (PLAYTEST.md section S)
 - [ ] Replace placeholder gamepass/dev product IDs
-- [ ] Balance pass on ProductCatalog numbers
+- [x] Catalog expanded to 15 products (restockShare, orderUnits fields); creator shipments and retail sales ship on the van
+- [x] Balance pass: restock share 30% (Jacket 20%), orders up to 4/5/6/8 units, Shelf $400 ×1.6, tiles $10/$50/$200/$800, move $1K/$12K/$120K, tier goals $4K/$40K/$400K, Sell the Brand $2.5M (model: ~30/34/35/35 min per tier)
+- [ ] Verify catalog, shipments and balance feel in Studio (PLAYTEST.md sections Q and R)

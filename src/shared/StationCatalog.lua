@@ -6,7 +6,7 @@
 return {
 	Shelf = {
 		name = "Shelf", description = "Holds one product (20 space; upgrade to Metal 45 / Pallet 100). +5% sell rate when linked to a Packing Table",
-		footprint = { 1, 2 }, tierUnlock = 1, baseCost = 800, costGrowth = 1.9,
+		footprint = { 1, 2 }, tierUnlock = 1, baseCost = 400, costGrowth = 1.6,
 		height = 7, color = Color3.fromRGB(148, 113, 78),
 	},
 	PackingTable = {
