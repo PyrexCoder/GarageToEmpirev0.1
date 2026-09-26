@@ -10,6 +10,7 @@ local InventoryService = require(script.Parent.InventoryService)
 local BuildService = require(script.Parent.BuildService)
 local InboxService = require(script.Parent.InboxService)
 local GamepassService = require(script.Parent.GamepassService)
+local CreditService = require(script.Parent.CreditService)
 local OrderService = require(script.Parent.OrderService)
 
 local DevService = {}
@@ -36,9 +37,10 @@ local COMMANDS = {
 		GamepassService.Refresh(player)
 	end,
 
-	-- Next join counts as a new day (tests the daily Credits streak)
+	-- Pretends the last claim was yesterday and claims today's reward now (streak +1)
 	NextDay = function(player, data)
-		data.daily.lastDay -= 1
+		data.daily.lastDay = os.time() // 86400 - 1
+		CreditService.OnLoaded(player, 0)
 	end,
 
 	-- Jumps to the next tier and sets lifetime revenue to match, like earning it

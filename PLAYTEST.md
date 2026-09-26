@@ -106,7 +106,7 @@
 ## K. Credits (Phase 3)
 | ID | Do | Pass | Fail |
 |---|---|---|---|
-| K1 | DEV **Next day** → Stop → Play | Toast "+3 Credits (day 2 streak)" | Day 1 again or no toast |
+| K1 | DEV **Next day** | Toast right away "Daily reward: +3 Credits (day 2 streak)"; Credits +3. Press again: day 3, +4 | Nothing happens |
 | K2 | DEV **+100 Credits** → Ops → Store | Sections: Credits (streak), credit packs, Loans, Sign styles (with previews), Premium decor, Gamepasses, Boosts | Missing section |
 | K3 | Click "Buy with Robux" on a pack | Toast "isn't set up yet (placeholder id)" | Nothing / red Output |
 | K4 | Restock a product → Inventory → "Deliver now · 2 Credits" | Stock goes onto the Shelf immediately; 2 Credits spent | Waits for van, no charge |

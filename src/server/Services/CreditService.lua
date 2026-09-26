@@ -30,7 +30,7 @@ local function spend(data, amount)
 end
 
 -- Called after load: one reward per UTC day; the streak continues if yesterday was claimed
-function CreditService.OnLoaded(player)
+function CreditService.OnLoaded(player, toastDelay)
 	local data = DataService.Get(player)
 	if not data then return end
 	local today = os.time() // 86400
@@ -41,7 +41,7 @@ function CreditService.OnLoaded(player)
 	local amount = rewards[math.min(data.daily.streak, #rewards)]
 	data.credits += amount
 	-- Delay so the client's listeners are connected before the toast
-	task.delay(4, function()
+	task.delay(toastDelay or 4, function()
 		if player.Parent then notify(player, "DailyCredits", { amount = amount, streak = data.daily.streak }) end
 	end)
 end

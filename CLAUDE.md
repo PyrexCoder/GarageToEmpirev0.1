@@ -55,7 +55,7 @@ Restocks are stored in `data.deliveries` with an `os.time()` ready stamp (not `t
 - **Revenue stats:** `stats.totalRevenue` = this run (tier move, rebirth gate; reset on rebirth). `stats.lifetimeRevenue` = all runs, never reset (leaderboard). Both increase at sale time.
 - **Facilities:** `FacilityService` generates 6 placeholder plots (100×100) if `Workspace/Plots` is empty and a placeholder building if a tier model is missing (or lacks BuildArea/Dock). Models go on the plot's top surface (pivot at base centre, front = plot LookVector). Players spawn at their plot.
 - **Rebirth:** $1M this run → "Sell the Brand" button in the Facility card opens a confirm modal (what you keep/lose, new multiplier, followers kept). Cash resets to `STARTING_CASH` and pending to 0; resets products to starters, tier 1, deliveries, launchedSKUs, and the grid to the starter kit; followers keep 25% (min 100); multiplier `1 + rebirths × 0.5`.
-- Studio-only dev tools: `DevService` + `DevPanel` (AddCash, AddCredits, TogglePasses, NextDay, NextTier = free move, BuyAllTiles, RebirthReady, DeliverNow, MessageNow, EventNow, Rush/Bundle/Return order, ResetSave), gated by `RunService:IsStudio()`.
+- Studio-only dev tools: `DevService` + `DevPanel` (AddCash, AddCredits, TogglePasses, NextDay (claims the next streak day now), NextTier = free move, BuyAllTiles, RebirthReady, DeliverNow, MessageNow, EventNow, Rush/Bundle/Return order, ResetSave), gated by `RunService:IsStudio()`.
 
 ## Build grid (Phase 2)
 - Facility models (per tier) contain a `BuildArea` part (columns × 4 by rows × 4 studs, `Constants.GRID_SIZES`) and a `Dock` part centred on its front edge. Cells are 4 studs; keys are `"x,z"` (x = column, z = row, z = 0 at the Dock). Shared grid maths: `shared/Grid.lua`.

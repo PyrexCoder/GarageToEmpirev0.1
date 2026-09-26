@@ -206,7 +206,8 @@ local function requirement(label, ok, text)
 		dot = Instance.new("Frame")
 		dot.Name = "Dot"
 		dot.AnchorPoint = Vector2.new(0, 0.5)
-		dot.Position = UDim2.new(0, 0, 0.5, 0)
+		-- The label's left padding (below) also shifts children, so pull the dot back into the gap
+		dot.Position = UDim2.new(0, -14, 0.5, 0)
 		dot.Size = UDim2.new(0, 8, 0, 8)
 		dot.BorderSizePixel = 0
 		dot.Parent = label
