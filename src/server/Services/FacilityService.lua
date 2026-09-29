@@ -10,6 +10,7 @@
 --   * optional: parts named "Wall…" (take wall paint), a `Sign` part (brand name on its Front face),
 --     `EntryPoint` / `VanDock` / `VanSpawn` Attachments
 -- Station/decor models: ServerStorage/StationModels/<itemId> (pivot at base centre), else a placeholder block.
+local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Constants = require(ReplicatedStorage.Shared.Constants)
@@ -391,6 +392,7 @@ function FacilityService.RenderLayout(player)
 	if old then old:Destroy() end
 	local folder = Instance.new("Folder")
 	folder.Name = "Items"
+	local boxes = {} -- { cframe, size } per item
 	for _, entry in ipairs(data.placed) do
 		local def = BuildRules.Item(entry.itemId)
 		local x, z = Grid.Parse(entry.cell)
@@ -402,9 +404,43 @@ function FacilityService.RenderLayout(player)
 			m:PivotTo(Grid.FootprintCFrame(buildArea, data.facilityTier, def.footprint, x, z, entry.rotation))
 			addPrompt(m, entry, data, player.UserId)
 			m.Parent = folder
+			table.insert(boxes, { m:GetBoundingBox() })
 		end
 	end
+	-- One solid, invisible box per item: open racks (Shelf) and desks have gaps a character
+	-- could walk into and get wedged in. Kept out of the item models so highlights, shelf
+	-- stock and Build's click raycast (CanQuery off) only see the real parts.
+	local colliders = Instance.new("Folder")
+	colliders.Name = "Colliders"
+	for _, box in ipairs(boxes) do
+		local c = Instance.new("Part")
+		c.Name = "Collider"
+		c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch = true, true, false, false
+		c.Transparency = 1
+		c.CFrame, c.Size = box[1], box[2]
+		c.Parent = colliders
+	end
+	colliders.Parent = folder
 	folder.Parent = model
+
+	-- Anyone standing where an item now is (e.g. a Shelf placed on top of them) goes out
+	-- to the front of the plot
+	local plot = playerPlot[player.UserId]
+	if not plot then return end
+	for _, other in ipairs(Players:GetPlayers()) do
+		local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			for _, box in ipairs(boxes) do
+				local p = box[1]:PointToObjectSpace(root.Position)
+				local half = box[2] / 2 + Vector3.new(1, 2.5, 1) -- body around the root
+				if math.abs(p.X) < half.X and math.abs(p.Y) < half.Y and math.abs(p.Z) < half.Z then
+					local spot = plotTop(plot) * CFrame.new(0, 4, -plot.Size.Z / 2 + 6)
+					other.Character:PivotTo(CFrame.lookAt(spot.Position, plotTop(plot).Position * Vector3.new(1, 0, 1) + Vector3.new(0, spot.Y, 0)))
+					break
+				end
+			end
+		end
+	end
 end
 
 -- Paint + brand sign ---------------------------------------------------------

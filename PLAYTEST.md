@@ -215,6 +215,8 @@ Studio → **Test** tab → **Device** (emulator) → pick an **iPhone** (e.g. i
 | U14 | Replay tutorial, walk to the Shelf, open it | Tip card hides while the Shelf screen is open (ring + arrow still on Restock); comes back when you close it | Card covers the Restock button |
 | U15 | Step 6 world arrow over the new Shelf | Arrow sits above the "Empty Shelf · Wire" label, pointing down at it; label readable | Arrow on top of the label text |
 | U16 | Open the Phone (compact screen) | Panel top stays below the DEV / Settings pills | Pills sit on the phone's header |
+| U17 | Walk into a Shelf from every side, jump onto its boards | You bump into it like a solid block; you can't get between the frames or under a board | Character wedged inside |
+| U18 | Stand on an empty floor spot, Build → Shelf → place it right where you stand | You're moved out to the front of the plot, not trapped inside | Stuck in the new Shelf |
 | U13 | Switch back to desktop (Device off) | Layout as before: Phone button bottom-right, full Facility card, click-to-place Build | Touch layout on desktop |
 
 ## S. Save system (ProfileStore, Phase 5)
