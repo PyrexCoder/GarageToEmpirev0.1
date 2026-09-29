@@ -12,6 +12,7 @@ local InboxService = require(script.Parent.InboxService)
 local GamepassService = require(script.Parent.GamepassService)
 local CreditService = require(script.Parent.CreditService)
 local OrderService = require(script.Parent.OrderService)
+local TutorialService = require(script.Parent.TutorialService)
 
 local DevService = {}
 
@@ -104,6 +105,7 @@ local COMMANDS = {
 	ResetSave = function(player)
 		local data = DataService.Reset(player)
 		if data then
+			TutorialService.Begin(player, true) -- plays like a brand-new save
 			BuildService.OnLoaded(player)
 			FacilityService.SetTier(player, data.facilityTier)
 		end

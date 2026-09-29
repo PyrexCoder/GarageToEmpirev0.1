@@ -264,6 +264,13 @@ Packing stays automatic; AutoRestock gamepass and Buyer staff stay the automated
 - [x] Leaderboard — Ops Computer → Analytics + world Top Brands board
 - [x] Rebirth confirm modal (shows "You keep X followers")
 
+## Phase 6 — Onboarding (built — test with PLAYTEST.md section T)
+- [x] Guided first 5 minutes, one step at a time with an arrow/highlight on the thing to click: restock the Shelf, accept an order, watch the van, buy a floor tile, answer a creator DM (forced safe Small creator), launch a second product on a new Shelf
+- [x] One-line hustle tip per step; skippable; progress in `data.tutorialStep`; replayable from Settings
+- [x] Existing saves skip it automatically; Dev Reset save plays it like a new save
+- [x] Starting cash $1,000 covers every tutorial purchase
+- [ ] Verify in Studio (PLAYTEST.md section T)
+
 ## Phase 5 — Launch Prep
 - [x] Replace DataService internals with ProfileStore (session locking) — same DataService API; PlayerData_v1 saves migrate once, then never written
 - [ ] Verify the save system in Studio (PLAYTEST.md section S)

@@ -14,7 +14,7 @@ for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRe
 	"InboxUpdated", "InboxRespond",
 	"AcceptOrder", "DeclineOrder", "AssignShelf", "UpgradeShelf",
 	"InstantDelivery", "UnlockDecor", "SetSignStyle", "UnlockLoan", "TakeLoan", "RepayLoan",
-	"RelaunchProduct", "RebuildLayout", "ChoosePerk" }) do
+	"RelaunchProduct", "RebuildLayout", "ChoosePerk", "TutorialCommand" }) do
 	if not Remotes:FindFirstChild(name) then
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
@@ -42,6 +42,7 @@ local InboxService = require(Services.InboxService)
 local OrderService = require(Services.OrderService)
 local CreditService = require(Services.CreditService)
 local LoanService = require(Services.LoanService)
+local TutorialService = require(Services.TutorialService)
 
 DataService.StartAutosave()
 GamepassService.Start()
@@ -52,8 +53,9 @@ DevService.Start() -- Studio only
 
 -- 3. Player lifecycle
 local function onPlayerAdded(player)
-	local data = DataService.Load(player)
+	local data, isNew = DataService.Load(player)
 	if not data then return end -- load failed (kicked) or player left mid-load
+	TutorialService.OnLoaded(player, isNew) -- new saves start the tutorial (old saves skip it)
 	InventoryService.Reconcile(player)
 	PayoutService.OnLoaded(player)
 	BuildService.OnLoaded(player)
@@ -76,8 +78,10 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 -- 4. Remote handlers (server validates everything)
+-- Every successful action also counts toward the tutorial step it belongs to
 local function reply(player, action, ok, err)
 	Remotes.ActionResult:FireClient(player, action, ok, err)
+	if ok then TutorialService.OnAction(player, action) end
 end
 
 -- Launch: skuId, quality ("Budget" | "Standard" | "Premium"), name ("" = catalog name), shelfUid (optional)
@@ -240,6 +244,12 @@ Remotes.RepayLoan.OnServerEvent:Connect(function(player)
 	reply(player, "RepayLoan", LoanService.RepayNow(player))
 end)
 
+-- Tutorial: "skip" / "next" (replays only) / "replay" (Settings)
+Remotes.TutorialCommand.OnServerEvent:Connect(function(player, command)
+	if type(command) ~= "string" then return end
+	reply(player, "TutorialCommand", TutorialService.Command(player, command))
+end)
+
 Remotes.RequestSync.OnServerEvent:Connect(function(player)
 	DataService.Sync(player)
 	LeaderboardService.SendTo(player)
@@ -261,6 +271,7 @@ RunService.Heartbeat:Connect(function(dt)
 			InventoryService.AutoRestockTick(player)
 			BuildService.Tick(player, tick)
 			CustomerService.Tick(player)
+			TutorialService.Tick(player) -- keeps the current step supplied (first order, first DM)
 			DataService.Sync(player)
 		end
 	end

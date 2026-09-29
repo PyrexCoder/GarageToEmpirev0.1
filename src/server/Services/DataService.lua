@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
 local PlayerDataSchema = require(ReplicatedStorage.Shared.PlayerDataSchema)
 local ProfileStore = require(ServerScriptService.Packages.ProfileStore)
 
@@ -142,8 +143,9 @@ function DataService.Get(player)
 	return cache[player.UserId]
 end
 
--- Starts the player's profile session and returns their data, or nil if the load failed
--- (player is kicked) or they left mid-load.
+-- Starts the player's profile session and returns their data and whether it's a brand-new
+-- save (no profile and no old PlayerData_v1 save), or nil if the load failed (player is
+-- kicked) or they left mid-load.
 function DataService.Load(player)
 	local userId = player.UserId
 	local profile = PlayerStore:StartSessionAsync(keyFor(userId), {
@@ -178,7 +180,13 @@ function DataService.Load(player)
 		end
 	end
 
+	-- A new profile's Data is empty; anything else (or a migrated legacy save) is an old save
+	local isNew = next(source) == nil
 	local data = merge(PlayerDataSchema, source)
+	-- Saves from before the tutorial existed skip it
+	if not isNew and source.tutorialStep == nil then
+		data.tutorialStep = Tutorial.DONE
+	end
 	applyInventoryDefaults(data)
 	migrate(data)
 	data.migratedV1 = true
@@ -210,8 +218,8 @@ function DataService.Load(player)
 	if migrated then
 		print(("[DataService] Migrated %s from %s (cash=%s)"):format(player.Name, LEGACY_STORE_NAME, tostring(profile.Data.cash)))
 	end
-	print(("[DataService] Loaded %s (cash=%s, saving=%s)"):format(player.Name, tostring(profile.Data.cash), tostring(ProfileStore.DataStoreState == "Access")))
-	return profile.Data
+	print(("[DataService] Loaded %s (cash=%s, new=%s, saving=%s)"):format(player.Name, tostring(profile.Data.cash), tostring(isNew), tostring(ProfileStore.DataStoreState == "Access")))
+	return profile.Data, isNew
 end
 
 -- Replaces the player's data with fresh defaults (Studio dev tools only)

@@ -2,7 +2,7 @@ return {
 	SELL_TICK_SECONDS = 5,
 	-- Products every new player (and every rebirth) starts with
 	STARTER_SKUS = { "basic_tshirt" },
-	STARTING_CASH = 500,
+	STARTING_CASH = 1000, -- covers every tutorial purchase (restock, tile, Shelf, any Garage product) with the restock reserve kept
 
 	-- This run's revenue required to move to each tier (index = tier)
 	TIER_THRESHOLDS = { 0, 4000, 40000, 400000 },

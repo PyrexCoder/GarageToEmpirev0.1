@@ -8,6 +8,8 @@
 --   * Accepted deals live in data.deals and resolve later (also after rejoining).
 --   * InboxUpdated(feed) sends the player's feed: pending offers + recent notes.
 --     isScam never leaves the server.
+--   * Tutorial step 5 (TutorialOffer): one safe Small creator DM, even before ads unlock
+--     the inbox; never a scam and its post always lands.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local Constants = require(ReplicatedStorage.Shared.Constants)
@@ -15,6 +17,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local ProductCatalog = require(ReplicatedStorage.Shared.ProductCatalog)
 local CreatorPool = require(ReplicatedStorage.Shared.CreatorPool)
 local NumberFormat = require(ReplicatedStorage.Shared.NumberFormat)
+local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
 local DataService = require(script.Parent.DataService)
 local OrderService = require(script.Parent.OrderService)
 
@@ -207,6 +210,7 @@ local function resolveCreator(player, data, deal)
 	-- Creator Network perk: +10% success per stack (taken from the dud share)
 	local creatorBonus = Economy.PerkStacks(data, "creator") * Constants.PERK_EFFECT.creator
 	local result = if deal.isScam then "dud"
+		elseif deal.tutorial then "good"
 		elseif roll < outcomes.good + creatorBonus then "good"
 		elseif roll < outcomes.good + creatorBonus + outcomes.viral then "viral"
 		else "dud"
@@ -308,7 +312,7 @@ function InboxService.Respond(player, id, accepted)
 		end
 		table.insert(data.deals.creator, {
 			id = offer.id, handle = offer.sender, followers = offer.senderFollowers, size = offer.size,
-			skuId = offer.skuId, isScam = offer.isScam, units = if ships then units else 0,
+			skuId = offer.skuId, isScam = offer.isScam, units = if ships then units else 0, tutorial = offer.tutorial,
 			shipped = not ships,
 			resolveAt = if ships then 0 else os.time() + rng:NextInteger(Constants.CREATOR_RESOLVE_MIN, Constants.CREATOR_RESOLVE_MAX),
 		})
@@ -423,6 +427,46 @@ function InboxService.OnRebirth(player, data)
 	data.badRep = {}
 	local s = getState(player)
 	s.offers = {}
+	send(player)
+end
+
+-- Tutorial step 5: a safe Small creator asking for one free sample (or nothing if no
+-- stock is free). Does nothing while one is already waiting.
+function InboxService.TutorialOffer(player)
+	local data = DataService.Get(player)
+	if not data then return end
+	local s = getState(player)
+	for _, offer in pairs(s.offers) do
+		if offer.tutorial then return end
+	end
+	local skuId
+	for id in pairs(data.inventory) do
+		if ProductCatalog[id] and (not skuId or id < skuId) then skuId = id end
+	end
+	local samples = if skuId and Economy.FreeStock(data, skuId) > 0 then 1 else 0
+	local productName = skuId and Economy.ProductName(data, skuId)
+	local range = Tutorial.CREATOR_FOLLOWERS
+	local followers = rng:NextInteger(range[1], range[2])
+	if followers % 1000 == 0 then followers += 7 end -- round numbers are a scam tell
+	local now = os.time()
+	local offer = {
+		offerType = "CreatorOffer",
+		sender = CreatorPool.Handle(rng),
+		senderFollowers = followers,
+		size = "Small",
+		skuId = if samples > 0 then skuId else nil,
+		isScam = false,
+		tutorial = true,
+		askType = "None",
+		askAmount = 0,
+		askText = if samples > 0 then ("1× %s (sample)"):format(productName) else "Nothing",
+		samples = samples,
+		text = CreatorPool.OfferText(rng, productName, "None", "", {}),
+		id = nextId(s),
+		at = now,
+		expiresAt = now + Tutorial.OFFER_SECONDS,
+	}
+	s.offers[offer.id] = offer
 	send(player)
 end
 

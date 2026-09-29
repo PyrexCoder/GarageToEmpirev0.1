@@ -369,4 +369,29 @@ function OrderService.DevSpecial(player, kind)
 	return true
 end
 
+-- Tutorial step 2: if nothing is waiting, a friendly Normal order for 1–2 free units
+-- (4/5, so accepting it leaves a first review). False if there's nothing to order.
+function OrderService.TutorialOrder(player)
+	local data = DataService.Get(player)
+	if not data then return false end
+	for _, order in ipairs(data.orderQueue) do
+		if order.type == "Normal" then return false end
+	end
+	local skuId
+	for id in pairs(data.inventory) do
+		if ProductCatalog[id] and Economy.FreeStock(data, id) > 0 and (not skuId or id < skuId) then skuId = id end
+	end
+	if not skuId then return false end
+	local units = math.min(2, Economy.FreeStock(data, skuId))
+	local quality = sellingQuality(data, skuId)
+	local order = {
+		type = "Normal", skuId = skuId, units = units, total = orderValue(data, skuId, units, quality),
+		quality = quality, big = false, expiresAt = os.time() + Constants.ORDER_EXPIRY_SECONDS,
+		customer = CUSTOMERS[rng:NextInteger(1, #CUSTOMERS)], stars = 4,
+	}
+	order.total *= Constants.STAR_MULTIPLIER[order.stars]
+	push(data, order)
+	return true
+end
+
 return OrderService

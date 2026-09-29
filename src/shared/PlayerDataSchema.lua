@@ -15,6 +15,11 @@ return {
 	-- Save system: true once the old PlayerData_v1 save was brought into ProfileStore
 	migratedV1 = false,
 
+	-- Onboarding (shared/Tutorial.lua): 1..6 = active step, Tutorial.DONE = finished or skipped.
+	-- Old saves without this field are set to DONE on load. tutorialReplay = started from Settings.
+	tutorialStep = 1,
+	tutorialReplay = false,
+
 	cash = Constants.STARTING_CASH,
 	facilityTier = 1,
 	rebirths = 0,

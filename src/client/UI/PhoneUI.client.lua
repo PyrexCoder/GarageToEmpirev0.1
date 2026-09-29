@@ -19,6 +19,7 @@ local Panels = require(script.Parent.Panels)
 local UIEvents = require(script.Parent.UIEvents)
 local Format = require(script.Parent.Format)
 local Theme = require(script.Parent.Theme)
+local TutorialTargets = require(script.Parent.TutorialTargets)
 
 local C = Theme.Colors
 local WIDTH, HEIGHT = 340, 500
@@ -37,6 +38,7 @@ local button = Theme.Button(gui, "Phone", "Secondary", UDim2.new(0, 120, 0, 40))
 button.AnchorPoint = Vector2.new(1, 1)
 button.Position = UDim2.new(1, -Theme.Margin, 1, -Theme.Margin)
 button.TextSize = 16
+TutorialTargets.Tag(button, "PhoneButton")
 local buttonStroke = Instance.new("UIStroke")
 buttonStroke.Color = C.Stroke
 buttonStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
@@ -103,8 +105,11 @@ end
 
 local open = false
 local app = "Feed"
+local render -- forward
 local function setOpen(value)
 	open = value
+	gui:SetAttribute("Open", value) -- the tutorial card moves aside while the Phone is open
+	TutorialTargets.Tag(button, "PhoneButton", value)
 	if value then Panels.Opened("Phone") end
 	if value then
 		phone.Visible = true
@@ -184,6 +189,7 @@ local function acceptDecline(parent, order, onAccept, onDecline, acceptText, dis
 	accept.TextSize, decline.TextSize = 13, 13
 	if not disabled then accept.Activated:Connect(onAccept) end
 	decline.Activated:Connect(onDecline)
+	return accept
 end
 
 -- "4/5" chip coloured by rating (the font has no star glyph)
@@ -278,6 +284,7 @@ local function renderOrders(data)
 	if #queue == 0 then
 		empty("No orders waiting. Customers order as your products sell — more followers and ads bring more.")
 	end
+	local tagged = false
 	for i, o in ipairs(queue) do
 		local c = card(i, if o.big then GOLD else TYPE_COLORS[o.type])
 		local top = Theme.Group(c, 18)
@@ -316,11 +323,15 @@ local function renderOrders(data)
 		local inv = data.inventory[o.skuId]
 		local inv2 = o.skuId2 and data.inventory[o.skuId2]
 		local short = o.type ~= "Return" and ((not inv or inv.stock < o.units) or (o.skuId2 ~= nil and (not inv2 or inv2.stock < o.units2)))
-		acceptDecline(c, 4, function()
+		local accept = acceptDecline(c, 4, function()
 			Remotes.AcceptOrder:FireServer(o.id)
 		end, function()
 			Remotes.DeclineOrder:FireServer(o.id)
 		end, if short then "Not enough stock" elseif o.type == "Return" then "Refund" else "Accept", short)
+		if not short and o.type == "Normal" and not tagged then
+			tagged = true
+			TutorialTargets.Tag(accept, "OrderAccept")
+		end
 	end
 end
 
@@ -345,11 +356,12 @@ local function offerCard(order, item, followersText)
 	local data = ClientState.data
 	local need = item.units or 0
 	local short = need > 0 and data ~= nil and item.skuId ~= nil and Economy.FreeStock(data, item.skuId) < need
-	acceptDecline(c, 5, function()
+	local accept = acceptDecline(c, 5, function()
 		Remotes.InboxRespond:FireServer(item.id, true)
 	end, function()
 		Remotes.InboxRespond:FireServer(item.id, false)
 	end, if short then ("Need %d in stock"):format(need) else nil, short)
+	if order == 1 and item.offerType == "CreatorOffer" then TutorialTargets.Tag(accept, "DMAccept") end
 end
 
 local function renderDMs(data)
@@ -409,7 +421,7 @@ end
 
 local TITLES = { Feed = "Brand Feed", Storefront = "Storefront", DMs = "DMs", Retail = "Retail", Store = "Store" }
 
-local function render()
+function render()
 	local data = ClientState.data
 	local orders, dms, retail = counts(data)
 	setBadge(apps.Storefront.badge, orders)
@@ -418,7 +430,9 @@ local function render()
 	setBadge(buttonBadge, orders + dms + retail)
 	for name, a in pairs(apps) do
 		Theme.SetVariant(a.button, if name == app then "Primary" else "Secondary")
+		TutorialTargets.Tag(a.button, "PhoneApp_" .. name, open and name == app)
 	end
+	TutorialTargets.Tag(button, "PhoneButton", open)
 	title.Text = TITLES[app]
 	if not open or not data then return end
 	local scroll = list.CanvasPosition

@@ -56,6 +56,7 @@ local ERROR_TEXT = {
 	cant_sell = "The Ops Computer can't be sold",
 	shelf_not_empty = "Sell that Shelf's stock first",
 	invalid_sku = "Unknown product",
+	tutorial_off = "The tutorial isn't running",
 }
 
 local gui = Instance.new("ScreenGui")

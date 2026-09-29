@@ -8,6 +8,8 @@
 
 **Since Phase 3.5** the Ops Computer only has Ads and Analytics. Where an older step says Ops → Inventory / Products / Shelves, use the **Shelf's prompt**; Ops → Staff → the **Desk's prompt**; Ops → Store → **Phone → Store**. Wholesale (F4) is replaced by Retail (P15).
 
+**Since Phase 6** new saves start with **$1,000** and the tutorial (section T); older steps that quote $500 mean $1,000. To skip the tutorial while testing other sections: Settings (top right) → Skip tutorial.
+
 **Since the balance pass** (section R) move goals are $4K / $40K / $400K, move costs $1K / $12K / $120K and Sell the Brand needs $2.5M; older steps that quote $5K / $2K / $1M mean these.
 
 **Report back like this:** `B3 FAIL — saw X instead of Y` (plus any red Output text). You only need to list fails; say "all others pass".
@@ -21,7 +23,7 @@
 
 | ID | Do | Pass | Fail |
 |---|---|---|---|
-| A1 | Join after Reset save | Cash $500. Left: Stats card (cash, pending + van bar, Ship Now, income, followers 100, Credits) and Facility card (Garage, rating bar) | Missing card, cash ≠ $500, red Output |
+| A1 | Join after Reset save | Cash $1,000. Left: Stats card (cash, pending + van bar, Ship Now, income, followers 100, Credits) and Facility card (Garage, rating bar) | Missing card, cash ≠ $500, red Output |
 | A2 | Look at the Facility card | Rating ~35% with "Floors 10/50 · Decor 0/25 · Operations 25/25" | Rating 20%, no breakdown line |
 | A3 | Look at your facility | Packing Table at the yellow Dock, Shelf beside it full of blue boxes labelled "Basic Tee · 20/20 · Wire", Ops Computer centred behind them | Anything missing, Ops Computer in a corner, empty shelf |
 | A4 | ~4s after joining | Toast "Daily reward: +2 Credits (day 1 streak)"; Stats card shows 2 Credits | No toast or 0 Credits |
@@ -164,6 +166,35 @@
 | P17 | Pick one (Head Start if offered) | Toast "Founder Perk: …"; Head Start adds a free empty Shelf | Picker stays, no effect |
 | P18 | Facility card → "Rebuild saved layout · N items" → DEV +$10K → click | Your old Garage layout is re-bought; toast "Rebuilt N items" | Nothing placed |
 | P19 | Stop → Play | Product names, quality, hires (still at their desks), perks and reviews kept | Anything reset |
+
+## T. Tutorial (Phase 6)
+Needs **Enable Studio Access to API Services** on — with it off every Play is a brand-new save, so the tutorial always starts.
+
+**Old save first** (do T1 before T2, or you'll lose the old save to Reset):
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| T1 | With a save made **before** this update: pull, `rojo serve`, Play | No tutorial card. Output "[DataService] Loaded … new=false". Cash, products, layout as before | Tutorial card shows, progress lost |
+| T2 | Settings (top right, DEV is left of it) | Window: "Getting started · Finished or skipped" + **Replay tutorial** | No Settings pill, or it says "On step 1" |
+| T3 | Replay tutorial | Card "GETTING STARTED · 1/6", toast "Tutorial restarted…". A **Next step** button is on the card (replays only) | No card |
+| T4 | Press Next step until done (or Skip tutorial twice) | Card goes away; Skip shows "Tutorial skipped. Replay it any time from Settings." | Card stuck |
+
+**Fresh save** — DEV **Reset save** (it restarts the tutorial like a new player; no need to Stop):
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| T5 | Look at the screen | Cash $1,000. Tip card top right: "1/6 · Restock your shelf", tip "No stock, no sales…", 6-segment bar. Gold arrow + glow over your Shelf. Shelf label "Basic Tee · 8/20". No "Next step" button | Card missing, shelf full (20/20), Next button shows |
+| T6 | Walk to the Shelf, press E | Shelf screen opens; gold ring + arrow on the Restock button ("Only room for 12 — restock 12?") | Ring somewhere else |
+| T7 | Click Restock twice | ~$44 charged; card → "2/6 · Take your first order", "Every brand starts with one sale." Ring on the **Phone** button; an order appears within 5s | Step doesn't advance, no order |
+| T8 | Open Phone | Ring on the **Orders** app, then on the newest order's **Accept**. If no order was waiting when step 2 began, the tutorial adds a 4/5 one ("will leave a review"). The tip card sits left of the Phone | Card covers the Phone |
+| T9 | Accept | Card → "3/6 · Ship it"; gold arrow over the yellow Dock with parcels on it | — |
+| T10 | Wait for the van | Van loads, drives off, cash counts up. Card shows "Paid. That's the loop…" with segment 3 green, then moves to "4/6 · Grow the floor" | Step 4 appears before the van leaves |
+| T11 | Follow the ring: Build → Floor → "Buy / upgrade tiles" → click a faint tile | Ring moves Build > Floor tab > tiles card, then disappears while the tool is on. Buying one tile ($10) → "5/6 · Answer your first DM" | Ring on the "Done" button or the selected tab |
+| T12 | (DM step) | Within 5s the Phone buzzes and opens on DMs: a creator with 4K–15K followers, "No charge, I just like the product", asks "1× Basic Tee (sample)". Ring on Accept. No round follower number, no "guaranteed" | No DM (the inbox is still reach-locked), scam tells |
+| T13 | Accept (or Decline — both count) | Card → "6/6 · Launch product #2": "Open Build, go to Stations, pick Shelf…". After the next van + 20–60s, Feed: "@… posted your Basic Tee — +N followers" (always a good result) | Scam / dud result |
+| T14 | Build → Stations → Shelf ($400) → place it | Card text switches to "Walk to your new Shelf, press E…"; gold arrow over the new Shelf | Arrow on the old Shelf |
+| T15 | Press E → ring on the first **Choose** (Stickers) → then on **Launch · $150** → Launch | "Launched!" toast, then "Tutorial done. You're in business. Now build the empire." Card and arrows gone | Can't afford it ("keep cash for restocks") |
+| T16 | Cash check: Reset save, go through again but accept only the one order step 2 needs, and in T15 pick **Snapback Hat ($400)** (the priciest Garage product) | Launch still affordable (Stats card still shows ≥ $90 kept for restocks) | "You need to keep enough cash for a restock" |
+| T17 | Reset save → at step 3 Stop → Play | Card resumes at 3/6 (progress saved) | Back to 1/6 or gone |
+| T18 | Reset save → Skip tutorial (click twice) | "Tutorial skipped…" toast, card and arrows gone; Settings says "Finished or skipped" | Card comes back |
 
 ## S. Save system (ProfileStore, Phase 5)
 Needs **Enable Studio Access to API Services** on (a published place). Do S1 **before** pulling the update.

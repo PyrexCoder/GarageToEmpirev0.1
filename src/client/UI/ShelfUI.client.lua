@@ -16,6 +16,7 @@ local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast)
 local Modal = require(script.Parent.Modal)
 local Prompts = require(script.Parent.Prompts)
+local TutorialTargets = require(script.Parent.TutorialTargets)
 
 local C = Theme.Colors
 local QUALITY_TEXT = {
@@ -118,6 +119,7 @@ local function renderLaunch(data, shelf)
 	go.Activated:Connect(function()
 		Remotes.BuyProduct:FireServer(launching, pickedQuality, nameText, shelf.uid)
 	end)
+	TutorialTargets.Tag(go, "LaunchGo")
 end
 
 local function upgradeRow(order, data, shelf)
@@ -155,11 +157,12 @@ local function renderEmpty(data, shelf)
 		end
 	end
 	m.section(nextOrder(), "LAUNCH A NEW PRODUCT  ·  YOUR BRAND, YOUR NAME")
+	local tagged = false
 	for _, skuId in ipairs(SKU_ORDER) do
 		if not data.inventory[skuId] then
 			local sku = ProductCatalog[skuId]
 			local locked = data.facilityTier < sku.unlockTier
-			m.actionRow(nextOrder(), sku.name, ("%s each  ·  earns ~%s  ·  %s space per unit"):format(
+			local _, choose = m.actionRow(nextOrder(), sku.name, ("%s each  ·  earns ~%s  ·  %s space per unit"):format(
 				Format.Money(sku.sellPrice), Format.Rate(Economy.RevenuePerSecond(sku, 0, data)), tostring(sku.unitSize)
 			), if locked then "Needs " .. Constants.TIER_NAMES[sku.unlockTier] else "Choose", if locked then "Disabled" else "Primary", function()
 				if locked then return end
@@ -168,6 +171,11 @@ local function renderEmpty(data, shelf)
 				nameText = ""
 				render(true)
 			end)
+			-- The tutorial points at the first (cheapest) product you can launch
+			if not locked and not tagged then
+				tagged = true
+				TutorialTargets.Tag(choose, "LaunchChoose")
+			end
 		end
 	end
 	m.section(nextOrder(), "SHELF")
@@ -240,6 +248,7 @@ local function renderStocked(data, shelf)
 	restock.AnchorPoint = Vector2.new(1, 0)
 	restock.Position = UDim2.new(1, 0, 0, 16)
 	restock.TextSize = 13
+	TutorialTargets.Tag(restock, "ShelfRestock")
 	if inv.incoming > 0 then
 		local deliveries = 0
 		for _, delivery in ipairs(data.deliveries) do

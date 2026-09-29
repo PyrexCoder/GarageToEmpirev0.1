@@ -22,6 +22,7 @@ local Format = require(script.Parent.Format)
 local Toast = require(script.Parent.Toast)
 local Theme = require(script.Parent.Theme)
 local Panels = require(script.Parent.Panels)
+local TutorialTargets = require(script.Parent.TutorialTargets)
 
 local player = Players.LocalPlayer
 local TILE_NAMES = { "Concrete", "Epoxy", "Polished" }
@@ -127,6 +128,7 @@ local toggle = textButton(gui, "Build", UDim2.new(0, 120, 0, 40))
 toggle.AnchorPoint = Vector2.new(0.5, 1)
 toggle.Position = UDim2.new(0.5, 0, 1, -16)
 toggle.TextSize = 16
+TutorialTargets.Tag(toggle, "BuildButton")
 
 -- Sits right of the left Stats/Facility column (16 + 280 + 12) so it never covers it
 local panel = Instance.new("Frame")
@@ -266,6 +268,7 @@ local function setActive(on)
 	active = on
 	panel.Visible = on
 	toggle.Text = if on then "Done" else "Build"
+	TutorialTargets.Tag(toggle, "BuildButton", on)
 	setTool(nil)
 	if on then
 		Panels.Opened("Build")
@@ -353,7 +356,8 @@ local function itemCards(data, ids, catalog)
 		if def.description then table.insert(lines, def.description) end
 		if def.appeal then table.insert(lines, ("+%d appeal (Facility Rating: Decor)"):format(def.appeal)) end
 		table.insert(lines, ("Sells back for %d%%"):format(Constants.SELL_REFUND * 100))
-		card(i, def.name, lines, selectedId == itemId and tool == "place", function()
+		local picked = selectedId == itemId and tool == "place"
+		local b = card(i, def.name, lines, picked, function()
 			if lock then
 				Toast.Show(def.name .. ": " .. lock)
 				return
@@ -362,6 +366,7 @@ local function itemCards(data, ids, catalog)
 			setTool("place", itemId)
 			renderContent()
 		end)
+		TutorialTargets.Tag(b, "Build_" .. itemId, picked)
 	end
 end
 
@@ -372,10 +377,11 @@ local function floorCards(data)
 		table.insert(lines, ("%s %s"):format(TILE_NAMES[level], Format.Money(BuildRules.TileCost(tier, level))))
 	end
 	table.insert(lines, "Rating: concrete 1 pt, epoxy 2, polished 3")
-	card(1, "Buy / upgrade tiles", lines, tool == "tiles", function()
+	local tiles = card(1, "Buy / upgrade tiles", lines, tool == "tiles", function()
 		setTool(if tool == "tiles" then nil else "tiles")
 		renderContent()
 	end)
+	TutorialTargets.Tag(tiles, "BuildTiles", tool == "tiles")
 	local sellLines = { ("Refunds %d%% of an upgrade"):format(Constants.SELL_REFUND * 100) }
 	for level = 2, Constants.MAX_TILE_LEVEL do
 		table.insert(sellLines, ("%s: +%s"):format(TILE_NAMES[level], Format.Money(math.floor(BuildRules.TileCost(tier, level) * Constants.SELL_REFUND))))
@@ -498,6 +504,7 @@ function renderContent()
 	for name, b in pairs(tabButtons) do
 		b.BackgroundColor3 = if name == tab then COLORS.Primary else COLORS.Card
 		b.TextColor3 = if name == tab then Color3.new(1, 1, 1) else COLORS.Text
+		TutorialTargets.Tag(b, "BuildTab_" .. name, name == tab)
 	end
 	clearContent()
 	if tab == "Stations" then

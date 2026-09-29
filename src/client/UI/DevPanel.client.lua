@@ -26,7 +26,7 @@ local gui = Theme.Screen("DevPanel", Players.LocalPlayer:WaitForChild("PlayerGui
 
 local pill = Instance.new("TextButton")
 pill.AnchorPoint = Vector2.new(1, 0)
-pill.Position = UDim2.new(1, -Theme.Margin, 0, Theme.Margin)
+pill.Position = UDim2.new(1, -(Theme.Margin + 84 + 8), 0, Theme.Margin) -- left of the Settings pill
 pill.Size = UDim2.new(0, 64, 0, 28)
 pill.BackgroundColor3 = ORANGE
 pill.TextColor3 = Color3.new(1, 1, 1)
