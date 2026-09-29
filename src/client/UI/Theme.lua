@@ -2,6 +2,7 @@
 -- component helpers (cards, labels, buttons, progress bars). Change the style
 -- here, not in individual panels.
 local GuiService = game:GetService("GuiService")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Theme = {}
@@ -87,9 +88,10 @@ local function viewport()
 	return if camera then camera.ViewportSize else Vector2.new(1280, 800)
 end
 
--- Phone / tablet without a mouse: tap controls, bigger minimum UI scale, clear of the jump button
+-- Phone / tablet without a mouse: tap controls, bigger minimum UI scale, clear of the jump button.
+-- Studio's device emulator reports touch but keeps the mouse, so in Studio touch alone counts.
 function Theme.IsTouch()
-	return UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+	return UserInputService.TouchEnabled and (not UserInputService.MouseEnabled or RunService:IsStudio())
 end
 
 -- UI scale for the current screen: 1 at 1280×800 and above, down to 0.7 on small screens
@@ -119,6 +121,9 @@ function Theme.TouchReserve()
 	local px = if math.min(size.X, size.Y) <= 500 then Vector2.new(95, 90) else Vector2.new(170, 210)
 	return px / Theme.ScreenScale()
 end
+
+-- Top-right Settings / DEV pills: panels that reach the top of the screen stay below them
+Theme.TOP_PILLS = 52 -- margin 16 + pill 28 + gap 8
 
 -- fn() now (deferred) and whenever the screen size changes
 function Theme.OnResize(fn)

@@ -164,4 +164,12 @@ function Modal.new(name, options)
 	return m
 end
 
+-- True while any Modal window is open (the tutorial card steps aside)
+function Modal.AnyOpen()
+	for _, m in ipairs(all) do
+		if m.isOpen() then return true end
+	end
+	return false
+end
+
 return Modal

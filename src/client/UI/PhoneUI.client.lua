@@ -131,7 +131,8 @@ local function layout()
 		button.Position = UDim2.new(1, -Theme.Margin, 1, -Theme.Margin)
 	end
 	local width = math.min(WIDTH, view.X - 2 * Theme.Margin)
-	local height = math.max(200, math.min(HEIGHT, view.Y - bottom - Theme.Margin))
+	-- Top stays below the Settings / DEV pills
+	local height = math.max(200, math.min(HEIGHT, view.Y - bottom - Theme.TOP_PILLS))
 	phone.Size = UDim2.new(0, width, 0, height)
 	OPEN_POS = UDim2.new(1, -right, 1, -bottom)
 	CLOSED_POS = UDim2.new(1, -right, 1, height + 20)

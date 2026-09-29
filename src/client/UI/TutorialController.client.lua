@@ -1,7 +1,7 @@
 -- Guided first five minutes (shared/Tutorial.lua; the server advances data.tutorialStep).
 --   * Tip card (top right): step n/6, what to do, a one-line hustle tip, Skip (and Next on replays).
---     It moves left of an open Phone; on phone-sized screens it hides while the Phone is open
---     (no room) and the ring still shows what to press.
+--     It moves left of an open Phone; it hides while a window (Shelf, Store…) is open, and on
+--     phone-sized screens while the Phone is open (no room) — the ring still shows what to press.
 --   * Screen pointer: a pulsing ring + bouncing arrow on the button to press next. Panels tag
 --     their buttons with TutorialTargets; each step lists targets in priority order and the
 --     first one that's on screen (and not marked skip, e.g. an already-selected tab) wins.
@@ -20,6 +20,7 @@ local Toast = require(script.Parent.Toast)
 local TutorialTargets = require(script.Parent.TutorialTargets)
 local ShippingSignals = require(script.Parent.ShippingSignals)
 local UIEvents = require(script.Parent.UIEvents)
+local Modal = require(script.Parent.Modal)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -170,6 +171,7 @@ local worldBoard = Instance.new("BillboardGui")
 worldBoard.Name = "TutorialWorldArrow"
 worldBoard.AlwaysOnTop = true
 worldBoard.Size = UDim2.new(0, 34, 0, 70)
+worldBoard.SizeOffset = Vector2.new(0, 0.75) -- sits above the name label (24 px) rather than on it
 worldBoard.LightInfluence = 0
 worldBoard.Enabled = false
 worldBoard.Parent = playerGui
@@ -280,8 +282,10 @@ local function setWorldTarget(target)
 	worldBoard.Adornee = adornee
 	worldBoard.Enabled = adornee ~= nil
 	if adornee then
+		-- Level with the Shelf's name label (ShelfStockController: top + 1.2), shifted up by
+		-- most of the arrow's own height so it points down at the label instead of covering it
 		local height = if target:IsA("Model") then target:GetExtentsSize().Y else adornee.Size.Y
-		worldBoard.StudsOffsetWorldSpace = Vector3.new(0, height / 2 + 4, 0)
+		worldBoard.StudsOffsetWorldSpace = Vector3.new(0, height / 2 + 1.2, 0)
 	end
 	if highlight and highlight.Parent ~= target then
 		highlight:Destroy()
@@ -298,7 +302,7 @@ local function setWorldTarget(target)
 	end
 end
 
-local cardHidden = false -- compact screen with the Phone open
+local cardHidden = false -- a window is open, or a compact screen with the Phone open
 
 local function renderCard(data)
 	local active = shownStep ~= nil
@@ -394,7 +398,7 @@ RunService.RenderStepped:Connect(function()
 	local phoneOpen = phoneGui ~= nil and phoneGui:GetAttribute("Open") == true and phonePanel ~= nil
 	local compact = Theme.Compact()
 	card.Size = UDim2.new(0, if compact then COMPACT_CARD_WIDTH else CARD_WIDTH, 0, 0)
-	local hide = compact and phoneOpen
+	local hide = Modal.AnyOpen() or (compact and phoneOpen)
 	if hide ~= cardHidden then
 		cardHidden = hide
 		renderCard(data)

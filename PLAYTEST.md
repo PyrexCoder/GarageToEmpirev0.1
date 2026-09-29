@@ -212,6 +212,9 @@ Studio → **Test** tab → **Device** (emulator) → pick an **iPhone** (e.g. i
 | U10 | Settings → Replay tutorial | Card top right, narrower. Step text says "**tap the prompt**" (step 1) and "**tap**" (step 4). Open the Phone: the card hides and the gold ring stays on the button to press; close the Phone: card is back | "press E", card over the Phone |
 | U11 | Step 4 on touch | Ring: Build → Floor tab → tiles card → the bar's **Buy** button | Ring stuck on a hidden card |
 | U12 | Ops Computer, Store, Desk hiring, Sell the Brand modal | Windows fit the screen; X closes; content scrolls | Buttons off screen |
+| U14 | Replay tutorial, walk to the Shelf, open it | Tip card hides while the Shelf screen is open (ring + arrow still on Restock); comes back when you close it | Card covers the Restock button |
+| U15 | Step 6 world arrow over the new Shelf | Arrow sits above the "Empty Shelf · Wire" label, pointing down at it; label readable | Arrow on top of the label text |
+| U16 | Open the Phone (compact screen) | Panel top stays below the DEV / Settings pills | Pills sit on the phone's header |
 | U13 | Switch back to desktop (Device off) | Layout as before: Phone button bottom-right, full Facility card, click-to-place Build | Touch layout on desktop |
 
 ## S. Save system (ProfileStore, Phase 5)
