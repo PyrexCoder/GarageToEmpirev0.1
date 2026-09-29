@@ -227,7 +227,7 @@ Sound on. Settings → Skip tutorial first (or Reset save → Skip). Have the DE
 | V2 | DEV **Rush order** twice quickly (0:15) | Phone buzzes with a notification sound | No sound |
 | V3 | Wait for the van (0:45) | Cha-ching as the cash counts up; green "+$X" and the cash number bumps | No sound, pop before the van leaves |
 | V4 | Restock on the Shelf screen (1:00) | Purchase click; cash pops red "−$X" | No pop |
-| V5 | Walk to the Shelf and click Restock on a full Shelf / buy with no cash | Short error buzz + the usual toast | Silent fail |
+| V5 | Phone → Store → Small loan **Unlock · 10 Credits** with fewer than 10 Credits (fresh save has 2) | Short error buzz + "Not enough Credits" toast | Silent fail |
 | V6 | Build → Floor → buy a tile, then Sell upgrades on it after upgrading | Thud on buy/upgrade, rating pops "+1%"; recycle sound on sell | — |
 | V7 | DEV **+$10K** ×3, then **Ship now** after 3+ normal vans with a big pending (DEV Bulk order via Event now helps) | Big cha-ching with coins; if it's 10× your usual van, the camera shakes briefly | Shake on every payout |
 | V8 | Settings → Sound: SFX to 0%, accept an order | Silent. Master back up doesn't help while SFX is 0; set SFX 100%, Master 30%: quieter ding. Stop → Play: levels kept | Sound still plays at 0% |
