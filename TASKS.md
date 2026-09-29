@@ -103,7 +103,7 @@
 - [x] `SellTileUpgrade`: refund 50% of an epoxy/polished upgrade ("Sell upgrades" tool in the Floor tab); concrete can't be sold
 - [x] Emergency restock: fully stuck players get their cheapest restock free
 - [x] Restock reserve replaces the warning: tiles, stations, decor, launches and moving can't take cash below the cheapest restock; Stats card shows spendable cash
-- [ ] Phase 4: small-screen / mobile scaling
+- [x] Phase 4: small-screen / mobile scaling (see Phase 4 below)
 
 ## Later
 - [ ] Tier 4 Flagship Store — retail storefront station where walk-in customers visit and buy directly, bonus revenue on top of online sales (reuse the disabled walk-in customer code / `ReplicatedStorage/Customers`)
@@ -263,6 +263,12 @@ Packing stays automatic; AutoRestock gamepass and Buyer staff stay the automated
 - [x] InventoryPanel with restock buttons + incoming timer (done in Phase 1)
 - [x] Leaderboard — Ops Computer → Analytics + world Top Brands board
 - [x] Rebirth confirm modal (shows "You keep X followers")
+### Mobile / touch
+- [x] Touch detection + screen helpers in `Theme` (IsTouch, ViewSize, Compact, TouchReserve, OnResize); minimum UI scale 0.8 on touch
+- [x] Prompts: tutorial says "tap the prompt" / "tap" on touch ("press X" on gamepad); Build hints have no keyboard keys on touch; Shelf / Desk / Ops prompts are tappable (Roblox default)
+- [x] Build ghost on touch: tap to aim (starts mid-screen), tap again or Place/Buy to confirm, Rotate and Cancel buttons, tap an item for Move / Sell; panel clear of the jump button
+- [x] Phone on narrow screens: fits the height, clear of the jump button; Phone button bottom centre on touch; Facility card collapses on phones
+- [ ] Verify with Studio's device emulator, iPhone and a small Android (PLAYTEST.md section U)
 
 ## Phase 6 — Onboarding (built — test with PLAYTEST.md section T)
 - [x] Guided first 5 minutes, one step at a time with an arrow/highlight on the thing to click: restock the Shelf, accept an order, watch the van, buy a floor tile, answer a creator DM (forced safe Small creator), launch a second product on a new Shelf

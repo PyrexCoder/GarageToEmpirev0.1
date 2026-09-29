@@ -7,6 +7,8 @@
 --   Retail     — Retail Placement offers and running contracts (Warehouse+)
 --   Store      — opens the Store screen (StoreUI)
 -- Buzzes and opens on new DMs / retail offers; buzzes on new special orders.
+-- Small / touch screens: the panel shrinks to fit the height; on touch the button sits at the
+-- bottom centre (right of Build) and the panel stays clear of the jump button.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -22,7 +24,8 @@ local Theme = require(script.Parent.Theme)
 local TutorialTargets = require(script.Parent.TutorialTargets)
 
 local C = Theme.Colors
-local WIDTH, HEIGHT = 340, 500
+local WIDTH, HEIGHT = 340, 500 -- largest size; smaller screens get less
+local LEFT_COLUMN = 312 -- Stats/Facility cards (16 + 280 + gap); the panel never covers them if it can help it
 local GOLD = Color3.fromRGB(234, 179, 8)
 local TYPE_COLORS = {
 	Rush = Color3.fromRGB(220, 38, 38),
@@ -62,10 +65,11 @@ local function badgeLabel(parent, position)
 end
 local buttonBadge = badgeLabel(button, UDim2.new(1, -4, 0, 4))
 
--- Phone panel (slides up from off-screen)
+-- Phone panel (slides up from off-screen; positions set by layout())
 local OPEN_POS = UDim2.new(1, -Theme.Margin, 1, -(Theme.Margin + 48))
 local CLOSED_POS = UDim2.new(1, -Theme.Margin, 1, HEIGHT + 20)
 local phone = Theme.Card(gui, UDim.new(0, WIDTH), HEIGHT)
+phone.Name = "PhonePanel"
 phone.AnchorPoint = Vector2.new(1, 1)
 phone.Position = CLOSED_POS
 phone.Visible = false
@@ -106,6 +110,35 @@ end
 local open = false
 local app = "Feed"
 local render -- forward
+
+-- Fit the button and panel to the screen (runs on every resize)
+local function layout()
+	local view = Theme.ViewSize()
+	local reserve = Theme.TouchReserve()
+	local right, bottom = Theme.Margin, Theme.Margin + 48
+	if Theme.IsTouch() then
+		-- The jump button owns the bottom-right corner: Phone button goes right of Build
+		button.AnchorPoint = Vector2.new(0, 1)
+		button.Position = UDim2.new(0.5, 68, 1, -Theme.Margin)
+		-- Panel: step left of the jump button if there's room beside the left cards, else sit above it
+		if view.X - reserve.X - 8 - WIDTH >= LEFT_COLUMN then
+			right = reserve.X + 8
+		else
+			bottom = math.max(bottom, reserve.Y + 8)
+		end
+	else
+		button.AnchorPoint = Vector2.new(1, 1)
+		button.Position = UDim2.new(1, -Theme.Margin, 1, -Theme.Margin)
+	end
+	local width = math.min(WIDTH, view.X - 2 * Theme.Margin)
+	local height = math.max(200, math.min(HEIGHT, view.Y - bottom - Theme.Margin))
+	phone.Size = UDim2.new(0, width, 0, height)
+	OPEN_POS = UDim2.new(1, -right, 1, -bottom)
+	CLOSED_POS = UDim2.new(1, -right, 1, height + 20)
+	phone.Position = if open then OPEN_POS else CLOSED_POS
+end
+Theme.OnResize(layout)
+
 local function setOpen(value)
 	open = value
 	gui:SetAttribute("Open", value) -- the tutorial card moves aside while the Phone is open

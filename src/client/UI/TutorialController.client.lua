@@ -1,5 +1,7 @@
 -- Guided first five minutes (shared/Tutorial.lua; the server advances data.tutorialStep).
---   * Tip card (top right): step n/6, what to do, a one-line hustle tip, Skip (and Next on replays)
+--   * Tip card (top right): step n/6, what to do, a one-line hustle tip, Skip (and Next on replays).
+--     It moves left of an open Phone; on phone-sized screens it hides while the Phone is open
+--     (no room) and the ring still shows what to press.
 --   * Screen pointer: a pulsing ring + bouncing arrow on the button to press next. Panels tag
 --     their buttons with TutorialTargets; each step lists targets in priority order and the
 --     first one that's on screen (and not marked skip, e.g. an already-selected tab) wins.
@@ -24,8 +26,7 @@ local playerGui = player:WaitForChild("PlayerGui")
 local C = Theme.Colors
 local GOLD = Color3.fromRGB(250, 204, 21)
 local DARK = Color3.fromRGB(15, 23, 42)
-local CARD_WIDTH = 320
-local PHONE_WIDTH = 340 -- PhoneUI; the card sits left of an open Phone
+local CARD_WIDTH, COMPACT_CARD_WIDTH = 320, 280
 local VAN_HOLD_SECONDS = 6 -- step 3 stays up until the cash lands (or this long)
 
 -- Input words ------------------------------------------------------------------------
@@ -219,7 +220,7 @@ local function stepTargets(step, data): Targets
 		local plot = myPlot()
 		return { gui = {}, world = plot and plot:FindFirstChild("Dock", true) }
 	elseif step == 4 then
-		return { gui = { "BuildTiles", "BuildTab_Floor", "BuildButton" } }
+		return { gui = { "BuildConfirm", "BuildTiles", "BuildTab_Floor", "BuildButton" } }
 	elseif step == 5 then
 		return { gui = { "DMAccept", "PhoneApp_DMs", "PhoneButton" } }
 	elseif step == 6 then
@@ -227,7 +228,7 @@ local function stepTargets(step, data): Targets
 		if empty then
 			return { gui = { "LaunchGo", "LaunchChoose" }, world = itemModel(empty.uid) }
 		end
-		return { gui = { "Build_Shelf", "BuildTab_Stations", "BuildButton" }, alt = true }
+		return { gui = { "BuildConfirm", "Build_Shelf", "BuildTab_Stations", "BuildButton" }, alt = true }
 	end
 	return { gui = {} }
 end
@@ -297,9 +298,11 @@ local function setWorldTarget(target)
 	end
 end
 
+local cardHidden = false -- compact screen with the Phone open
+
 local function renderCard(data)
 	local active = shownStep ~= nil
-	card.Visible = active
+	card.Visible = active and not cardHidden
 	if not active then return end
 	local def = Tutorial.Steps[shownStep]
 	local holding = shownStep < (data.tutorialStep or 0)
@@ -385,9 +388,23 @@ RunService.RenderStepped:Connect(function()
 			arrowDown.Position = UDim2.fromOffset(x, pos.Y - 48 - bob)
 		end
 	end
+	-- Beside an open Phone (or out of the way on small screens)
 	local phoneGui = playerGui:FindFirstChild("Phone")
-	local phoneOpen = phoneGui ~= nil and phoneGui:GetAttribute("Open") == true
-	card.Position = UDim2.new(1, -Theme.Margin - (if phoneOpen then PHONE_WIDTH + 12 else 0), 0, 56)
+	local phonePanel = phoneGui and phoneGui:FindFirstChild("PhonePanel")
+	local phoneOpen = phoneGui ~= nil and phoneGui:GetAttribute("Open") == true and phonePanel ~= nil
+	local compact = Theme.Compact()
+	card.Size = UDim2.new(0, if compact then COMPACT_CARD_WIDTH else CARD_WIDTH, 0, 0)
+	local hide = compact and phoneOpen
+	if hide ~= cardHidden then
+		cardHidden = hide
+		renderCard(data)
+	end
+	if phoneOpen and not compact then
+		local left = phonePanel.AbsolutePosition.X / Theme.ScreenScale() -- scaled screen: convert to UI units
+		card.Position = UDim2.new(0, left - 12, 0, 56)
+	else
+		card.Position = UDim2.new(1, -Theme.Margin, 0, 56)
+	end
 
 	if worldBoard.Enabled then
 		worldArrow.Position = UDim2.fromOffset(0, 10 + 8 * math.sin(t * 4))

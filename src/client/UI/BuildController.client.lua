@@ -4,11 +4,16 @@
 --   Floor: click tiles to buy (concrete) or upgrade (epoxy → polished).
 --   Style: wall/floor paint and your brand name.
 -- Esc, Q or right-click cancels the current tool; Esc/Q with no tool exits build mode.
+-- Touch (no mouse): picking a tool hides the item cards and shows a bar (Rotate · Place · Cancel).
+-- The ghost starts in the middle of the screen; a tap moves it, tapping the same cell again
+-- (or Place) confirms. Tap a placed item (no tool) for Move / Sell. The panel stays clear of
+-- the jump button.
 -- The ghost preview uses shared BuildRules, the same checks the server runs.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local Grid = require(ReplicatedStorage.Shared.Grid)
@@ -60,6 +65,11 @@ local selectedId = nil -- item being placed
 local movingUid = nil -- placed item being moved
 local rotation = 0
 local tab = "Stations"
+local aimScreen = nil -- touch: screen point the tool aims at (below the top bar inset)
+
+local function touchMode()
+	return Theme.IsTouch()
+end
 
 -- Plot helpers -----------------------------------------------------------------
 local function myPlot()
@@ -84,14 +94,20 @@ local function onOwnPlot()
 	return math.abs(p.X) <= plot.Size.X / 2 + 2 and math.abs(p.Z) <= plot.Size.Z / 2 + 2
 end
 
-local function mouseRay()
-	local pos = UserInputService:GetMouseLocation()
-	return workspace.CurrentCamera:ViewportPointToRay(pos.X, pos.Y)
+-- Where the tool points, in screen coordinates below the top bar inset (like InputObject.Position):
+-- the mouse on desktop, the last tapped spot on touch
+local function pointerPosition()
+	if touchMode() then
+		local camera = workspace.CurrentCamera
+		return aimScreen or (camera.ViewportSize - GuiService:GetGuiInset()) / 2
+	end
+	return UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
 end
 
--- Cell under the mouse on the BuildArea's top surface
-local function cellUnderMouse(buildArea, tier)
-	local ray = mouseRay()
+-- Cell under the pointer on the BuildArea's top surface
+local function cellUnderPointer(buildArea, tier)
+	local at = pointerPosition()
+	local ray = workspace.CurrentCamera:ScreenPointToRay(at.X, at.Y)
 	local planePoint = (buildArea.CFrame * CFrame.new(0, buildArea.Size.Y / 2, 0)).Position
 	local normal = buildArea.CFrame.UpVector
 	local denom = ray.Direction:Dot(normal)
@@ -138,6 +154,10 @@ panel.Size = UDim2.new(1, -324, 0, 170)
 local panelLimit = Instance.new("UISizeConstraint")
 panelLimit.MaxSize = Vector2.new(760, 170)
 panelLimit.Parent = panel
+-- On touch the right end stops short of the jump button
+Theme.OnResize(function()
+	panel.Size = UDim2.new(1, -(324 + Theme.TouchReserve().X), 0, 170)
+end)
 panel.BackgroundColor3 = COLORS.Panel
 panel.Visible = false
 panel.Parent = gui
@@ -232,6 +252,30 @@ sellBtn.LayoutOrder = 3
 sellBtn.ZIndex = 6
 local popupUid = nil
 
+-- Touch action bar (above the Build button while a tool is active)
+local touchBar = Instance.new("Frame")
+touchBar.AnchorPoint = Vector2.new(0.5, 1)
+touchBar.Position = UDim2.new(0.5, 0, 1, -64)
+touchBar.Size = UDim2.new(0, 420, 0, 44)
+touchBar.BackgroundTransparency = 1
+touchBar.Visible = false
+touchBar.Parent = gui
+local touchLayout = Instance.new("UIListLayout")
+touchLayout.FillDirection = Enum.FillDirection.Horizontal
+touchLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+touchLayout.Padding = UDim.new(0, 8)
+touchLayout.SortOrder = Enum.SortOrder.LayoutOrder
+touchLayout.Parent = touchBar
+local rotateBtn = textButton(touchBar, "Rotate", UDim2.new(0, 90, 1, 0), Theme.Colors.SubText)
+rotateBtn.LayoutOrder = 1
+local confirmBtn = textButton(touchBar, "Place", UDim2.new(0, 210, 1, 0), COLORS.Valid)
+confirmBtn.LayoutOrder = 2
+confirmBtn.TextWrapped = true
+confirmBtn.TextSize = 13
+TutorialTargets.Tag(confirmBtn, "BuildConfirm")
+local cancelBtn = textButton(touchBar, "Cancel", UDim2.new(0, 90, 1, 0), COLORS.Invalid)
+cancelBtn.LayoutOrder = 3
+
 -- Ghost preview
 local ghost = Instance.new("Part")
 ghost.Name = "BuildGhost"
@@ -250,12 +294,21 @@ end
 local function setTool(newTool, itemId, uid)
 	tool, selectedId, movingUid = newTool, itemId, uid
 	popup.Visible = false
+	aimScreen = nil -- touch: the ghost starts in the middle of the screen
 	if not newTool then hideGhost() end
-	hint.Text = if newTool == "place" then "Click to place · R rotate · Q / right-click cancel"
-		elseif newTool == "move" then "Click to move here · R rotate · Q / right-click cancel"
-		elseif newTool == "tiles" then "Click a tile to buy or upgrade · Q / right-click cancel"
-		elseif newTool == "sellTiles" then "Click an epoxy/polished tile to sell its upgrade · Q / right-click cancel"
-		else "Click a placed item to move or sell it"
+	-- Touch: the cards make way for the floor while a tool is active (the bar has Cancel)
+	panel.Visible = active and not (touchMode() and newTool ~= nil)
+	touchBar.Visible = active and touchMode() and newTool ~= nil
+	if touchMode() then
+		hint.Text = if newTool then "Tap the floor to aim · tap again or use the button to confirm"
+			else "Tap a placed item to move or sell it"
+	else
+		hint.Text = if newTool == "place" then "Click to place · R rotate · Q / right-click cancel"
+			elseif newTool == "move" then "Click to move here · R rotate · Q / right-click cancel"
+			elseif newTool == "tiles" then "Click a tile to buy or upgrade · Q / right-click cancel"
+			elseif newTool == "sellTiles" then "Click an epoxy/polished tile to sell its upgrade · Q / right-click cancel"
+			else "Click a placed item to move or sell it"
+	end
 end
 
 local renderContent -- forward declaration
@@ -556,16 +609,16 @@ local function openPopup(entry, screenPos)
 	end
 	sellBtn.Visible = not (def and def.locked)
 	sellBtn.Text = ("Sell for %s"):format(Format.Money(math.floor((entry.paid or 0) * Constants.SELL_REFUND)))
-	local k = Theme.ScreenScale() -- the Build screen is scaled; mouse positions are not
+	local k = Theme.ScreenScale() -- the Build screen is scaled; screen positions are not
 	popup.Position = UDim2.new(0, screenPos.X / k + 12, 0, screenPos.Y / k - 20)
 	popup.Visible = true
 end
 
--- Placed item under the mouse (only on your own plot)
-local function itemUnderMouse()
+-- Placed item under a screen point (only on your own plot)
+local function itemAt(screenPos)
 	local plot = myPlot()
-	if not plot then return nil end
-	local ray = mouseRay()
+	if not plot or not screenPos then return nil end
+	local ray = workspace.CurrentCamera:ScreenPointToRay(screenPos.X, screenPos.Y)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { plot }
@@ -579,38 +632,15 @@ local function itemUnderMouse()
 	return nil
 end
 
--- Per-frame preview ------------------------------------------------------------
-local hoverCell = nil -- { key, valid }
-
-RunService.RenderStepped:Connect(function()
-	hoverCell = nil
-	if not active then return end
-	if not onOwnPlot() then
-		setActive(false)
-		Toast.Show("Build mode closed — you left your plot")
-		return
-	end
-	local data = ClientState.data
-	local buildArea = myBuildArea()
-	if not data or not buildArea or not tool then
-		hideGhost()
-		return
-	end
+-- Preview -----------------------------------------------------------------------
+-- What the current tool would do at the pointer: { key, valid, text, size, cframe } or nil
+local function evaluate(data, buildArea)
 	local tier = data.facilityTier
-	local cx, cz = cellUnderMouse(buildArea, tier)
-	if not cx then
-		hideGhost()
-		return
-	end
-	local mouse = UserInputService:GetMouseLocation()
-	local k = Theme.ScreenScale()
-	cursorLabel.Position = UDim2.new(0, mouse.X / k + 16, 0, mouse.Y / k - 36)
+	local cx, cz = cellUnderPointer(buildArea, tier)
+	if not cx then return nil end
 
 	if tool == "tiles" or tool == "sellTiles" then
-		if not Grid.InBounds(tier, cx, cz) then
-			hideGhost()
-			return
-		end
+		if not Grid.InBounds(tier, cx, cz) then return nil end
 		local key = Grid.Key(cx, cz)
 		local level = data.tiles[key] or 0
 		local text, valid
@@ -634,22 +664,16 @@ RunService.RenderStepped:Connect(function()
 				text ..= " · not enough cash"
 			end
 		end
-		ghost.Size = Vector3.new(Grid.CELL - 0.1, 0.5, Grid.CELL - 0.1)
-		ghost.CFrame = Grid.FootprintCFrame(buildArea, tier, { 1, 1 }, cx, cz, 0) * CFrame.new(0, 0.3, 0)
-		ghost.Color = if valid then COLORS.Valid else COLORS.Invalid
-		ghost.Parent = workspace
-		cursorLabel.Text = text
-		cursorLabel.Visible = true
-		hoverCell = { key = key, valid = valid }
-		return
+		return {
+			key = key, valid = valid, text = text,
+			size = Vector3.new(Grid.CELL - 0.1, 0.5, Grid.CELL - 0.1),
+			cframe = Grid.FootprintCFrame(buildArea, tier, { 1, 1 }, cx, cz, 0) * CFrame.new(0, 0.3, 0),
+		}
 	end
 
 	-- place / move
 	local def = BuildRules.Item(selectedId)
-	if not def then
-		hideGhost()
-		return
-	end
+	if not def then return nil end
 	local w, d = Grid.Dims(def.footprint, rotation)
 	local ax, az = cx - math.floor((w - 1) / 2), cz - math.floor((d - 1) / 2)
 	local key = Grid.Key(ax, az)
@@ -672,16 +696,55 @@ RunService.RenderStepped:Connect(function()
 			restock_reserve = ("keeping %s for restocks"):format(Format.Money(Economy.RestockReserve(data))),
 		})[err] or "can't place")
 	end
-
-	local cf = Grid.FootprintCFrame(buildArea, tier, def.footprint, ax, az, rotation)
 	local height = math.max(def.height, 0.5)
-	ghost.Size = Vector3.new(def.footprint[1] * Grid.CELL - 0.3, height, def.footprint[2] * Grid.CELL - 0.3)
-	ghost.CFrame = cf * CFrame.new(0, height / 2, 0)
-	ghost.Color = if ok then COLORS.Valid else COLORS.Invalid
+	return {
+		key = key, valid = ok, text = text,
+		size = Vector3.new(def.footprint[1] * Grid.CELL - 0.3, height, def.footprint[2] * Grid.CELL - 0.3),
+		cframe = Grid.FootprintCFrame(buildArea, tier, def.footprint, ax, az, rotation) * CFrame.new(0, height / 2, 0),
+	}
+end
+
+local hoverCell = nil -- latest evaluate() result
+
+-- Touch action bar: "Place · $400" / "Buy Concrete $10" etc. for the aimed cell
+local function refreshTouchBar()
+	touchBar.Visible = active and touchMode() and tool ~= nil
+	if not touchBar.Visible then return end
+	rotateBtn.Visible = tool == "place" or tool == "move"
+	local label = if tool == "move" then "Move here" elseif tool == "sellTiles" then "Sell upgrade" elseif tool == "tiles" then "Buy / upgrade" else "Place"
+	if hoverCell then
+		label = if hoverCell.valid then hoverCell.text else "Can't: " .. hoverCell.text
+	end
+	confirmBtn.Text = label
+	confirmBtn.BackgroundColor3 = if hoverCell and hoverCell.valid then COLORS.Valid else Theme.Colors.Disabled
+end
+
+RunService.RenderStepped:Connect(function()
+	hoverCell = nil
+	if not active then return end
+	if not onOwnPlot() then
+		setActive(false)
+		Toast.Show("Build mode closed — you left your plot")
+		return
+	end
+	local data = ClientState.data
+	local buildArea = myBuildArea()
+	if data and buildArea and tool then hoverCell = evaluate(data, buildArea) end
+	refreshTouchBar()
+	if not hoverCell then
+		hideGhost()
+		return
+	end
+	ghost.Size = hoverCell.size
+	ghost.CFrame = hoverCell.cframe
+	ghost.Color = if hoverCell.valid then COLORS.Valid else COLORS.Invalid
 	ghost.Parent = workspace
-	cursorLabel.Text = text
+	-- Cost label next to the pointer (the Build screen is scaled; screen points are not)
+	local at = pointerPosition()
+	local k = Theme.ScreenScale()
+	cursorLabel.Position = UDim2.new(0, at.X / k + 16, 0, at.Y / k - 36)
+	cursorLabel.Text = hoverCell.text
 	cursorLabel.Visible = true
-	hoverCell = { key = key, valid = ok }
 end)
 
 -- Input ------------------------------------------------------------------------
@@ -691,6 +754,46 @@ local function cancelOrExit()
 		renderContent()
 	else
 		setActive(false)
+	end
+end
+
+-- Click (desktop) or Place button / second tap on the aimed cell (touch)
+local function confirm()
+	local data = ClientState.data
+	if not data then return end
+	if tool == "sellTiles" then
+		if hoverCell and hoverCell.valid then
+			Remotes.SellTileUpgrade:FireServer(hoverCell.key)
+		end
+	elseif tool == "tiles" then
+		if hoverCell then
+			local level = (data.tiles[hoverCell.key] or 0)
+			if level == 0 then
+				Remotes.BuyTile:FireServer(hoverCell.key)
+			elseif level < Constants.MAX_TILE_LEVEL then
+				Remotes.UpgradeTile:FireServer(hoverCell.key)
+			end
+		end
+	elseif tool == "place" then
+		if hoverCell and hoverCell.valid then
+			Remotes.PlaceItem:FireServer(selectedId, hoverCell.key, rotation)
+		end
+	elseif tool == "move" then
+		if hoverCell and hoverCell.valid then
+			Remotes.MoveItem:FireServer(movingUid, hoverCell.key, rotation)
+			setTool(nil)
+			renderContent()
+		end
+	end
+end
+
+-- With no tool: click / tap a placed item for Move / Sell
+local function selectAt(screenPos)
+	local entry = itemAt(screenPos)
+	if entry then
+		openPopup(entry, screenPos)
+	else
+		popup.Visible = false
 	end
 end
 
@@ -709,38 +812,37 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		end
 	elseif input.KeyCode == Enum.KeyCode.R and (tool == "place" or tool == "move") then
 		rotation = (rotation + 1) % 4
-	elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
-		if tool == "sellTiles" then
-			if hoverCell and hoverCell.valid then
-				Remotes.SellTileUpgrade:FireServer(hoverCell.key)
-			end
-		elseif tool == "tiles" then
-			if hoverCell then
-				local level = (ClientState.data.tiles[hoverCell.key] or 0)
-				if level == 0 then
-					Remotes.BuyTile:FireServer(hoverCell.key)
-				elseif level < Constants.MAX_TILE_LEVEL then
-					Remotes.UpgradeTile:FireServer(hoverCell.key)
-				end
-			end
-		elseif tool == "place" then
-			if hoverCell and hoverCell.valid then
-				Remotes.PlaceItem:FireServer(selectedId, hoverCell.key, rotation)
-			end
-		elseif tool == "move" then
-			if hoverCell and hoverCell.valid then
-				Remotes.MoveItem:FireServer(movingUid, hoverCell.key, rotation)
-				setTool(nil)
-			end
-		else
-			local entry = itemUnderMouse()
-			if entry then
-				openPopup(entry, UserInputService:GetMouseLocation())
-			else
-				popup.Visible = false
-			end
-		end
+	elseif input.UserInputType == Enum.UserInputType.MouseButton1 and not touchMode() then
+		if tool then confirm() else selectAt(pointerPosition()) end
 	end
+end)
+
+-- Touch: a tap aims the tool at that spot (tapping the aimed cell again confirms);
+-- with no tool it selects a placed item. Drags turn the camera as usual.
+UserInputService.TouchTap:Connect(function(positions, processed)
+	if not active or processed or not touchMode() or #positions == 0 then return end
+	local at = Vector2.new(positions[1].X, positions[1].Y)
+	if not tool then
+		selectAt(at)
+		return
+	end
+	local data = ClientState.data
+	local buildArea = myBuildArea()
+	if not data or not buildArea then return end
+	local before = hoverCell
+	aimScreen = at
+	local after = evaluate(data, buildArea)
+	hoverCell = after
+	if before and after and before.key == after.key then confirm() end
+end)
+
+rotateBtn.Activated:Connect(function()
+	rotation = (rotation + 1) % 4
+end)
+confirmBtn.Activated:Connect(confirm)
+cancelBtn.Activated:Connect(function()
+	setTool(nil)
+	renderContent()
 end)
 
 -- Feedback for sells

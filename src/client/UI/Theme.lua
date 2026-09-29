@@ -1,6 +1,9 @@
 -- Shared look for every client panel: colours, type, spacing, and small
 -- component helpers (cards, labels, buttons, progress bars). Change the style
 -- here, not in individual panels.
+local GuiService = game:GetService("GuiService")
+local UserInputService = game:GetService("UserInputService")
+
 local Theme = {}
 
 Theme.Colors = {
@@ -78,14 +81,53 @@ function Theme.Row(parent, gap, align)
 	return layout
 end
 
--- ScreenGui with the shared defaults
--- TODO (Phase 4): small-screen / mobile scaling
--- UI scale for the current screen: 1 at 1280×800 and above, down to 0.7 on small screens
-function Theme.ScreenScale()
+-- Screen size + device --------------------------------------------------------------
+local function viewport()
 	local camera = workspace.CurrentCamera
-	local size = if camera then camera.ViewportSize else Vector2.new(1280, 800)
-	return math.clamp(math.min(size.X / 1280, size.Y / 800), 0.7, 1)
+	return if camera then camera.ViewportSize else Vector2.new(1280, 800)
 end
+
+-- Phone / tablet without a mouse: tap controls, bigger minimum UI scale, clear of the jump button
+function Theme.IsTouch()
+	return UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+end
+
+-- UI scale for the current screen: 1 at 1280×800 and above, down to 0.7 on small screens
+-- (0.8 on touch, so buttons stay big enough for a thumb)
+function Theme.ScreenScale()
+	local size = viewport()
+	return math.clamp(math.min(size.X / 1280, size.Y / 800), if Theme.IsTouch() then 0.8 else 0.7, 1)
+end
+
+-- Usable screen area in UI units (below the Roblox top bar, after the UI scale)
+function Theme.ViewSize()
+	local inset = GuiService:GetGuiInset()
+	return (viewport() - inset) / Theme.ScreenScale()
+end
+
+-- Phone-sized screen: compact layouts (collapsed Facility card, Phone fitted to the height)
+function Theme.Compact()
+	local view = Theme.ViewSize()
+	return view.Y < 600 or view.X < 900
+end
+
+-- Bottom-right area the touch jump button covers, in UI units (zero without touch controls).
+-- Matches Roblox's TouchGui: 70 px button at (right − 95, bottom − 90) on small screens.
+function Theme.TouchReserve()
+	if not UserInputService.TouchEnabled then return Vector2.zero end
+	local size = viewport()
+	local px = if math.min(size.X, size.Y) <= 500 then Vector2.new(95, 90) else Vector2.new(170, 210)
+	return px / Theme.ScreenScale()
+end
+
+-- fn() now (deferred) and whenever the screen size changes
+function Theme.OnResize(fn)
+	task.defer(fn)
+	local camera = workspace.CurrentCamera
+	if camera then camera:GetPropertyChangedSignal("ViewportSize"):Connect(fn) end
+end
+
+-- ScreenGui with the shared defaults
 
 function Theme.Screen(name, playerGui, displayOrder)
 	local gui = Instance.new("ScreenGui")

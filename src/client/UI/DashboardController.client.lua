@@ -3,6 +3,8 @@
 -- Cash only moves on payouts. For a payout / Ship Now the number holds still while the
 -- parcels load and the van leaves (ShippingController), then counts up with a "+$X" pop.
 -- Sell the Brand opens a confirm modal listing what you keep and lose.
+-- Compact (phone) screens: the Facility card starts collapsed to tier + rating (tap its
+-- title row to expand); Move / Sell the Brand / Rebuild stay visible either way.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -82,6 +84,18 @@ facility.LayoutOrder = 2
 Theme.Stack(facility, 6)
 
 local tierName, tierChip = splitRow(facility, 1, "Title", "Caption")
+-- Tapping the title row shows / hides the details (defaults: open on big screens, closed on phones)
+local expanded = nil -- nil = follow the screen size
+local function isExpanded()
+	if expanded == nil then return not Theme.Compact() end
+	return expanded
+end
+local detailsToggle = Instance.new("TextButton")
+detailsToggle.Name = "DetailsToggle"
+detailsToggle.BackgroundTransparency = 1
+detailsToggle.Text = ""
+detailsToggle.Size = UDim2.fromScale(1, 1)
+detailsToggle.Parent = tierName.Parent
 local ratingLabel, ratingValue = splitRow(facility, 2, "Label", "Caption")
 ratingLabel.Text = "FACILITY RATING"
 local ratingTrack, ratingFill = Theme.Bar(facility, 8, C.Primary)
@@ -355,6 +369,7 @@ local function render(data)
 	-- Facility
 	tierName.Text = Constants.TIER_NAMES[data.facilityTier]
 	tierChip.Text = ("Tier %d  ·  x%.1f"):format(data.facilityTier, data.rebirthMultiplier)
+		.. (if Theme.Compact() then (if isExpanded() then "  ·  Less" else "  ·  More") else "")
 	local parts = Economy.RatingBreakdown(data)
 	local w = Constants.RATING_WEIGHTS
 	ratingParts.Text = ("Floors %d/%d · Decor %d/%d · Operations %d/%d"):format(
@@ -362,13 +377,15 @@ local function render(data)
 		math.floor(parts.decor * w.decor * 100), w.decor * 100,
 		math.floor(parts.operations * w.operations * 100), w.operations * 100
 	)
+	local open = isExpanded()
+	ratingParts.Visible = open
 	local rating = parts.total
 	ratingValue.Text = ("%d%%"):format(math.floor(rating * 100))
 	ratingFill.Size = UDim2.fromScale(rating, 1)
 	ratingFill.BackgroundColor3 = if rating >= Constants.MOVE_RATING_REQUIRED then C.Success else C.Primary
 
 	local req = Economy.MoveRequirements(data)
-	reqGroup.Visible = req ~= nil
+	reqGroup.Visible = req ~= nil and open
 	moveBtn.Visible = req ~= nil and req.ready
 	if req then
 		local nextName = Constants.TIER_NAMES[req.nextTier]
@@ -394,6 +411,13 @@ ClientState.Changed.Event:Connect(render)
 if ClientState.data then
 	render(ClientState.data)
 end
+detailsToggle.Activated:Connect(function()
+	expanded = not isExpanded()
+	if ClientState.data then render(ClientState.data) end
+end)
+Theme.OnResize(function()
+	if ClientState.data then render(ClientState.data) end
+end)
 
 local function showPop(amount)
 	popLabel.Text = "+" .. Format.Money(amount)

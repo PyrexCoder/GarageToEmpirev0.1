@@ -196,6 +196,24 @@ Needs **Enable Studio Access to API Services** on — with it off every Play is 
 | T17 | Reset save → at step 3 Stop → Play | Card resumes at 3/6 (progress saved) | Back to 1/6 or gone |
 | T18 | Reset save → Skip tutorial (click twice) | "Tutorial skipped…" toast, card and arrows gone; Settings says "Finished or skipped" | Card comes back |
 
+## U. Mobile / touch (Phase 4)
+Studio → **Test** tab → **Device** (emulator) → pick an **iPhone** (e.g. iPhone X or iPhone SE) in **landscape**, then Play. Repeat with the **smallest Android phone** in the list. Clicks act as taps in the emulator. Settings → Skip tutorial first unless the step says otherwise.
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| U1 | Look at the whole screen | Touch mode is on: **Phone** button sits bottom centre just right of **Build**, not in the bottom-right corner (that's the jump button's). Thumbstick bottom-left doesn't cover the Stats card's Ship now button. Settings pill top right | Phone button in the corner (touch not detected — tell me), anything cut off |
+| U2 | Facility card | Collapsed: tier, "Tier 1 · x1.0 · More", rating bar. Tap the title row: breakdown + move requirements appear, "Less"; tap again to hide | Full card runs off the bottom |
+| U3 | Open the Phone | Panel fits between the bottom and the top bar, left of the jump button (its app bar isn't under the jump button). Orders / DMs / Store apps all tappable; list scrolls | Panel top cut off, apps under the jump button |
+| U4 | Walk to the Shelf | Roblox's tap prompt "Restock Basic Tee" shows; tapping it opens the Shelf screen; X closes it | Prompt not tappable |
+| U5 | Build → Floor → Buy / upgrade tiles | Cards hide; a bar shows Cancel and "Buy Concrete $10"; a green/red tile ghost sits mid-screen with the cost label beside it | Nothing happens, no ghost |
+| U6 | Tap a faint tile, then tap it again | First tap moves the ghost exactly under where you tapped (not a row off); second tap buys it. Tapping the bar button also buys. Dragging turns the camera without buying | Buys on the first tap, drags buy tiles |
+| U7 | Cancel → Stations → Shelf | Bar: Rotate · "Shelf · $400" · Cancel. Rotate turns the ghost; place it with a second tap or the button | Rotate missing, can't place |
+| U8 | Cancel, then tap a placed Shelf | Move / Sell popup next to your finger | Popup far away or missing |
+| U9 | Build panel with no tool | Right end stops before the jump button; Stations / Decor / Floor / Style tabs all tappable | Cards under the jump button |
+| U10 | Settings → Replay tutorial | Card top right, narrower. Step text says "**tap the prompt**" (step 1) and "**tap**" (step 4). Open the Phone: the card hides and the gold ring stays on the button to press; close the Phone: card is back | "press E", card over the Phone |
+| U11 | Step 4 on touch | Ring: Build → Floor tab → tiles card → the bar's **Buy** button | Ring stuck on a hidden card |
+| U12 | Ops Computer, Store, Desk hiring, Sell the Brand modal | Windows fit the screen; X closes; content scrolls | Buttons off screen |
+| U13 | Switch back to desktop (Device off) | Layout as before: Phone button bottom-right, full Facility card, click-to-place Build | Touch layout on desktop |
+
 ## S. Save system (ProfileStore, Phase 5)
 Needs **Enable Studio Access to API Services** on (a published place). Do S1 **before** pulling the update.
 | ID | Do | Pass | Fail |
