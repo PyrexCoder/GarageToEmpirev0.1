@@ -14,7 +14,7 @@ for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRe
 	"InboxUpdated", "InboxRespond",
 	"AcceptOrder", "DeclineOrder", "AssignShelf", "UpgradeShelf",
 	"InstantDelivery", "UnlockDecor", "SetSignStyle", "UnlockLoan", "TakeLoan", "RepayLoan",
-	"RelaunchProduct", "RebuildLayout", "ChoosePerk", "TutorialCommand" }) do
+	"RelaunchProduct", "RebuildLayout", "ChoosePerk", "TutorialCommand", "SetVolume" }) do
 	if not Remotes:FindFirstChild(name) then
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
@@ -242,6 +242,16 @@ end)
 
 Remotes.RepayLoan.OnServerEvent:Connect(function(player)
 	reply(player, "RepayLoan", LoanService.RepayNow(player))
+end)
+
+-- Settings: master and SFX volume (0–1, saved with the player)
+Remotes.SetVolume.OnServerEvent:Connect(function(player, master, sfx)
+	local data = DataService.Get(player)
+	if not data or type(master) ~= "number" or type(sfx) ~= "number" then return end
+	if master ~= master or sfx ~= sfx then return end -- NaN
+	data.settings.master = math.clamp(math.round(master * 20) / 20, 0, 1)
+	data.settings.sfx = math.clamp(math.round(sfx * 20) / 20, 0, 1)
+	DataService.Sync(player)
 end)
 
 -- Tutorial: "skip" / "next" (replays only) / "replay" (Settings)

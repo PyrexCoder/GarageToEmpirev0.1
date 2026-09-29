@@ -219,6 +219,23 @@ Studio → **Test** tab → **Device** (emulator) → pick an **iPhone** (e.g. i
 | U18 | Stand on an empty floor spot, Build → Shelf → place it right where you stand | You're moved out to the front of the plot, not trapped inside | Stuck in the new Shelf |
 | U13 | Switch back to desktop (Device off) | Layout as before: Phone button bottom-right, full Facility card, click-to-place Build | Touch layout on desktop |
 
+## V. Feel — 2-minute check (Phase 7)
+Sound on. Settings → Skip tutorial first (or Reset save → Skip). Have the DEV panel open.
+| ID | Do (~time) | Pass | Fail |
+|---|---|---|---|
+| V1 | Accept an order (0:10) | Soft bell ding; cash doesn't pop (it's pending) | Silence |
+| V2 | DEV **Rush order** twice quickly (0:15) | Phone buzzes with a notification sound | No sound |
+| V3 | Wait for the van (0:45) | Cha-ching as the cash counts up; green "+$X" and the cash number bumps | No sound, pop before the van leaves |
+| V4 | Restock on the Shelf screen (1:00) | Purchase click; cash pops red "−$X" | No pop |
+| V5 | Walk to the Shelf and click Restock on a full Shelf / buy with no cash | Short error buzz + the usual toast | Silent fail |
+| V6 | Build → Floor → buy a tile, then Sell upgrades on it after upgrading | Thud on buy/upgrade, rating pops "+1%"; recycle sound on sell | — |
+| V7 | DEV **+$10K** ×3, then **Ship now** after 3+ normal vans with a big pending (DEV Bulk order via Event now helps) | Big cha-ching with coins; if it's 10× your usual van, the camera shakes briefly | Shake on every payout |
+| V8 | Settings → Sound: SFX to 0%, accept an order | Silent. Master back up doesn't help while SFX is 0; set SFX 100%, Master 30%: quieter ding. Stop → Play: levels kept | Sound still plays at 0% |
+| V9 | DEV **Next tier** (1:40) | Fanfare + party horn, confetti falls, "WELCOME TO THE STORAGE UNIT" banner for ~3s | No banner |
+| V10 | DEV **Rebirth ready** → Sell the Brand → confirm (2:00) | Fanfare + applause, confetti, "BRAND SOLD · All revenue now x1.5" banner, then the perk picker | — |
+| V11 | Hire Customer Service, let it auto-accept several orders in one tick | One ding, not a burst | Machine-gun dings |
+| V12 | (Anytime) creator DM result (Message now → accept → wait) | Bright sting on "posted your…", low decline tone on a scam/dud; followers pop | — |
+
 ## S. Save system (ProfileStore, Phase 5)
 Needs **Enable Studio Access to API Services** on (a published place). Do S1 **before** pulling the update.
 | ID | Do | Pass | Fail |

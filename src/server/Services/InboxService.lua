@@ -215,6 +215,8 @@ local function resolveCreator(player, data, deal)
 		elseif roll < outcomes.good + creatorBonus + outcomes.viral then "viral"
 		else "dud"
 	local productName = deal.skuId and ProductCatalog[deal.skuId] and ProductCatalog[deal.skuId].name or "brand"
+	-- Client plays the good / bad creator sound
+	ReplicatedStorage.Remotes.EventFired:FireClient(player, "CreatorResult", { good = result == "good" or result == "viral" })
 
 	if result == "good" or result == "viral" then
 		local gain = math.floor(deal.followers * range(Constants.CREATOR_GAIN[result]))

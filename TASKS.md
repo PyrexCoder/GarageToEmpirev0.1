@@ -270,6 +270,14 @@ Packing stays automatic; AutoRestock gamepass and Buyer staff stay the automated
 - [x] Phone on narrow screens: fits the height, clear of the jump button; Phone button bottom centre on touch; Facility card collapses on phones
 - [ ] Verify with Studio's device emulator, iPhone and a small Android (PLAYTEST.md section U)
 
+## Phase 7 — Feel (built — test with PLAYTEST.md section V)
+- [x] Sounds (ids in `shared/Sounds.lua`): payout cha-ching sized by payout, order ding, phone buzz, creator good/bad, tier-up fanfare, Sell the Brand fanfare, purchase click, build place/sell, error buzz
+- [x] Settings → Sound: Master + SFX volume, saved; every sound respects it
+- [x] Camera shake on van payouts over 10× your average; confetti + banner on tier-up and Sell the Brand
+- [x] Number pops on cash, followers and rating
+- [x] Nothing plays more than once per 0.2s
+- [ ] Verify in Studio (PLAYTEST.md section V) — listen to each sound and swap any you don't like in `shared/Sounds.lua`
+
 ## Phase 6 — Onboarding (built — test with PLAYTEST.md section T)
 - [x] Guided first 5 minutes, one step at a time with an arrow/highlight on the thing to click: restock the Shelf, accept an order, watch the van, buy a floor tile, answer a creator DM (forced safe Small creator), launch a second product on a new Shelf
 - [x] One-line hustle tip per step; skippable; progress in `data.tutorialStep`; replayable from Settings

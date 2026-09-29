@@ -22,6 +22,7 @@ local UIEvents = require(script.Parent.UIEvents)
 local Format = require(script.Parent.Format)
 local Theme = require(script.Parent.Theme)
 local TutorialTargets = require(script.Parent.TutorialTargets)
+local Audio = require(script.Parent.Audio)
 
 local C = Theme.Colors
 local WIDTH, HEIGHT = 340, 500 -- largest size; smaller screens get less
@@ -166,6 +167,7 @@ local buzzing = false
 local function buzz()
 	if buzzing then return end
 	buzzing = true
+	Audio.Play("phoneBuzz")
 	local base = button.Position
 	for i = 1, 6 do
 		button.Position = base + UDim2.new(0, if i % 2 == 0 then -3 else 3, 0, 0)

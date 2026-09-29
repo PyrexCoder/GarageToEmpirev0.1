@@ -3,6 +3,8 @@
 -- Cash only moves on payouts. For a payout / Ship Now the number holds still while the
 -- parcels load and the van leaves (ShippingController), then counts up with a "+$X" pop.
 -- Sell the Brand opens a confirm modal listing what you keep and lose.
+-- Number pops (Feel): cash (−$X when you spend; +$X for cash that doesn't come by van),
+-- followers and Facility Rating float their change up from the number and bump it.
 -- Compact (phone) screens: the Facility card starts collapsed to tier + rating (tap its
 -- title row to expand); Move / Sell the Brand / Rebuild stay visible either way.
 local Players = game:GetService("Players")
@@ -18,6 +20,7 @@ local Format = require(script.Parent.Format)
 local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast) -- also shows failed-action messages from the server
 local ShippingSignals = require(script.Parent.ShippingSignals)
+local Feel = require(script.Parent.Feel)
 
 local C = Theme.Colors
 local COUNT_UP_SECONDS = 1
@@ -343,6 +346,31 @@ local shownCash = nil
 local countFrom, countStartedAt = 0, nil
 local holdUntil = 0 -- while > now, cash stays at shownCash (shipping animation playing)
 local lastTier = nil
+local lastCash, lastFollowers, lastRatingPct = nil, nil, nil
+
+-- Floating +/− pops when a number changes (not on the first snapshot)
+local function pops(data, ratingPct)
+	local counting = countStartedAt ~= nil or os.clock() < holdUntil
+	if lastCash and data.cash ~= lastCash and not counting then
+		-- Payouts pop from CashArrived; this covers spending (and cash that arrives some other way)
+		local delta = data.cash - lastCash
+		if math.abs(delta) >= 1 then
+			Feel.Pop(cashLabel, (if delta > 0 then "+" else "−") .. Format.Money(math.abs(delta)), if delta > 0 then C.Success else C.Danger, "cash")
+			Feel.Bump(cashLabel)
+		end
+	end
+	if lastFollowers and math.floor(data.followers) ~= math.floor(lastFollowers) then
+		local delta = math.floor(data.followers) - math.floor(lastFollowers)
+		Feel.Pop(followersRight, (if delta > 0 then "+" else "−") .. Format.Count(math.abs(delta)), if delta > 0 then C.Success else C.Danger, "followers")
+		Feel.Bump(followersRight)
+	end
+	if lastRatingPct and ratingPct ~= lastRatingPct then
+		local delta = ratingPct - lastRatingPct
+		Feel.Pop(ratingValue, ("%s%d%%"):format(if delta > 0 then "+" else "−", math.abs(delta)), if delta > 0 then C.Success else C.Danger, "rating")
+		Feel.Bump(ratingValue)
+	end
+	lastCash, lastFollowers, lastRatingPct = data.cash, data.followers, ratingPct
+end
 
 local function render(data)
 	if not countStartedAt and os.clock() >= holdUntil then
@@ -381,6 +409,7 @@ local function render(data)
 	ratingParts.Visible = open
 	local rating = parts.total
 	ratingValue.Text = ("%d%%"):format(math.floor(rating * 100))
+	pops(data, math.floor(rating * 100))
 	ratingFill.Size = UDim2.fromScale(rating, 1)
 	ratingFill.BackgroundColor3 = if rating >= Constants.MOVE_RATING_REQUIRED then C.Success else C.Primary
 
@@ -440,6 +469,7 @@ end)
 
 -- Fired by ShippingController once the parcels are loaded (immediately for other sources)
 ShippingSignals.CashArrived.Event:Connect(function(amount)
+	Feel.Bump(cashLabel)
 	holdUntil = 0
 	countFrom = shownCash or 0
 	countStartedAt = os.clock()

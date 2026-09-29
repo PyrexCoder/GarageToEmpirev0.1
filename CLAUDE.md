@@ -15,7 +15,7 @@ Roblox business tycoon. Player starts in a garage, launches products (SKUs), set
 
 ## Layout
 ```
-src/shared   -> ReplicatedStorage/Shared   (Constants, ProductCatalog, PlayerDataSchema, Economy, Grid, BuildRules, StationCatalog, DecorCatalog, StaffCatalog, NumberFormat, CreatorPool, Tutorial)
+src/shared   -> ReplicatedStorage/Shared   (Constants, ProductCatalog, PlayerDataSchema, Economy, Grid, BuildRules, StationCatalog, DecorCatalog, StaffCatalog, NumberFormat, CreatorPool, Tutorial, Sounds)
 (Studio)     -> ReplicatedStorage/Vehicles (DeliveryVan model, client-visible)
 (Studio)     -> ReplicatedStorage/Customers (optional customer models; walk-ins disabled for now)
 (Studio)     -> ReplicatedStorage/ProductModels (optional per-SKU models named by skuId; shown on Shelves)
@@ -219,6 +219,12 @@ A guided first five minutes, one step at a time, with a gold arrow on the thing 
 - **Money:** `STARTING_CASH` $1,000 covers the worst case with zero income: restock 12 Tees ($44) + a tile ($10) + Shelf ($400) + the priciest Garage product (Snapback $400) with the $90 restock reserve kept.
 - **Client:** `TutorialController` — tip card top-right (step n/6, what to do, the tip, Skip with a second-click confirm, "Next step" on replays; moves left of an open Phone), a pulsing gold ring + bouncing arrow on the next button, and a Highlight + floating arrow in the world (step 1 Shelf, step 3 Dock, step 6 the new empty Shelf). Panels tag buttons with `TutorialTargets.Tag(object, name, skip)` (CollectionService tag `TutorialTarget`); each step lists names in priority order and the first visible, non-skipped one wins (e.g. `OrderAccept` > `PhoneApp_Storefront` > `PhoneButton`). "{press}"/"{click}" in step text become "press E"/"click", "tap the prompt"/"tap" on touch, "press X"/"select" on gamepad. Step 3 stays up until the cash lands. Toasts: "Tutorial done. You're in business. Now build the empire." / "Tutorial skipped. Replay it any time from Settings."
 - **Settings** (`SettingsUI`): top-right pill → window with Replay tutorial / Restart from step 1 and Skip tutorial.
+
+## Phase 7 — Feel (built — see PLAYTEST.md section V)
+- **Sounds:** every id lives in `shared/Sounds.lua` (free Roblox / ProSoundEffects Creator Store audio; `volume`, optional `pitch`, `layers` = extra sounds played with it). Client `Audio.lua` plays them through one `SoundService.SFX` SoundGroup at Master × SFX volume; `Audio.Play(name, { volume, pitch })` is throttled to once per 0.2s per sound. Nothing else in the game makes sound — new sounds go through `Audio`.
+- **Volume:** `data.settings = { master, sfx }` (0–1, 5% resolution), remote `SetVolume(master, sfx)`; Settings → Sound has − / + rows (10% steps). The client applies a change at once (`Audio.SetLocal`) and follows the saved value after the server confirms.
+- **FeelController:** cash landing (`ShippingSignals.CashArrived`) → payoutSmall / payout / payoutBig (+coins) by the payout ÷ running average of van payouts (weight 0.2, needs 3 payouts first); a van payout (or Ship Now) ≥ 10× that average also shakes the camera (`Feel.Shake`). `OrderPlaced` → orderDing. `EventFired "CreatorResult" { good }` (fired by `InboxService.resolveCreator`) → creatorGood / creatorBad. Tier up → tierUp + `Feel.Celebrate` (confetti + "WELCOME TO THE …" banner); `data.rebirths` up → brandSold + "BRAND SOLD" banner. `ActionResult` ok → purchase (buys, restocks, hires, unlocks, loans) / buildPlace (place, move, tiles) / buildSell; not ok → error buzz. PhoneUI's buzz plays phoneBuzz.
+- **Number pops** (`Feel.Pop` + `Feel.Bump`, Dashboard): cash (payouts keep the green "+$X"; spending pops red "−$X"; other cash green), followers and Facility Rating pop their change and bump. Every Feel effect is also throttled per key to once per 0.2s.
 
 ## Style
 Clean, bright, modern startup/e-commerce dashboard. Not cartoonish.
