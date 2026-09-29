@@ -97,14 +97,158 @@ local function part(parent, name, size, cframe, color)
 	return p
 end
 
--- Open-fronted building sized to the tier's grid, with BuildArea, Dock, Sign and
--- the attachments other systems use. Built at the origin, pivot at base centre, front -Z.
+-- Placeholder buildings (Phase 8 art pass) ------------------------------------------
+-- Open-fronted building sized to the tier's grid, with BuildArea, Dock, Sign and the
+-- attachments other systems use. Built at the origin, pivot at base centre, front -Z.
+-- Every tier shares the shell (paintable Wall* parts, front header beam carrying the brand
+-- Sign, wall cap, concrete apron where the van parks) and gets its own dressing:
+--   Garage       brick, rolled-up garage door, side windows, porch light
+--   Storage Unit ribbed steel, orange roll-up door, wall ribs, yellow bollards
+--   Warehouse    concrete panels, steel columns, roof trusses with high-bay lights, dock bumpers
+--   HQ           glass curtain wall with mullions over a low base, parapet, lit entrance canopy, planters
+-- Decorative parts are never named "Wall…" (those take the wall paint) or "Sign". Overhead
+-- pieces don't collide and aren't raycast (CanQuery off), so the camera doesn't snap to them.
+local FACILITY_LOOK = {
+	{ wall = Enum.Material.Brick, trim = Color3.fromRGB(51, 65, 85), accent = Color3.fromRGB(250, 204, 21) },
+	{ wall = Enum.Material.Metal, trim = Color3.fromRGB(71, 85, 105), accent = Color3.fromRGB(234, 88, 12) },
+	{ wall = Enum.Material.Concrete, trim = Color3.fromRGB(71, 85, 105), accent = Color3.fromRGB(250, 204, 21) },
+	{ wall = Enum.Material.SmoothPlastic, trim = Color3.fromRGB(17, 24, 39), accent = Color3.fromRGB(56, 189, 248) },
+}
+local APRON_LENGTH = 10
+
+-- Non-structural dressing: optional collision, never raycast
+local function deco(model, name, size, cframe, color, material, collide)
+	local p = part(model, name, size, cframe, color)
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.CanCollide = collide == true
+	p.CanQuery = false
+	p.CanTouch = false
+	return p
+end
+
+-- Evenly spaced positions from -half to half (inclusive ends), about `step` apart
+local function spaced(half, step)
+	local count = math.max(1, math.floor(half * 2 / step))
+	local out = {}
+	for i = 0, count do
+		table.insert(out, -half + i * (half * 2 / count))
+	end
+	return out
+end
+
+local function dressGarage(model, w, d, h, look)
+	-- Rolled-up door drum under the header, porch light, two windows per side wall
+	local drum = deco(model, "DoorRoll", Vector3.new(w - 3, 1.8, 1.8), CFrame.new(0, h - 1.4, -d / 2 + 1.6), look.trim, Enum.Material.Metal)
+	drum.Shape = Enum.PartType.Cylinder
+	deco(model, "PorchLight", Vector3.new(3, 0.4, 0.6), CFrame.new(0, h - 2.6, -d / 2 + 1.2), Color3.fromRGB(254, 243, 199), Enum.Material.Neon)
+	for _, side in ipairs({ -1, 1 }) do
+		for _, z in ipairs({ -d / 5, d / 5 }) do
+			local x = side * (w / 2 + 0.05)
+			deco(model, "WindowFrame", Vector3.new(0.3, 4.4, 6.4), CFrame.new(x, h * 0.55 + 1, z), Color3.fromRGB(255, 255, 255))
+			deco(model, "Window", Vector3.new(0.35, 3.6, 5.6), CFrame.new(x, h * 0.55 + 1, z), Color3.fromRGB(125, 211, 252), Enum.Material.Glass).Transparency = 0.2
+		end
+	end
+end
+
+local function dressStorage(model, w, d, h, look)
+	-- Orange roll-up door band, vertical ribs outside the side/back walls, yellow bollards
+	deco(model, "DoorRoll", Vector3.new(w - 3, 3.2, 0.5), CFrame.new(0, h - 1.8, -d / 2 + 1.3), look.accent, Enum.Material.Metal)
+	for _, z in ipairs(spaced(d / 2 - 1, 10)) do
+		for _, side in ipairs({ -1, 1 }) do
+			deco(model, "Rib", Vector3.new(0.5, h, 0.8), CFrame.new(side * (w / 2 + 0.2), h / 2 + 1, z), look.trim, Enum.Material.Metal)
+		end
+	end
+	for _, x in ipairs(spaced(w / 2 - 1, 10)) do
+		deco(model, "Rib", Vector3.new(0.8, h, 0.5), CFrame.new(x, h / 2 + 1, d / 2 + 0.2), look.trim, Enum.Material.Metal)
+	end
+	for _, x in ipairs({ -w / 2 + 2, w / 2 - 2 }) do
+		local post = deco(model, "Bollard", Vector3.new(3, 1.2, 1.2), CFrame.new(x, 2.5, -d / 2 - 1.5) * CFrame.Angles(0, 0, math.rad(90)), look.accent, Enum.Material.SmoothPlastic, true)
+		post.Shape = Enum.PartType.Cylinder
+	end
+end
+
+local function dressWarehouse(model, w, d, h, look)
+	-- Panel joints outside, steel columns inside the wall margin, trusses + high-bay lights, dock bumpers
+	for _, z in ipairs(spaced(d / 2, 8)) do
+		for _, side in ipairs({ -1, 1 }) do
+			deco(model, "PanelJoint", Vector3.new(0.2, h, 0.3), CFrame.new(side * (w / 2 + 0.05), h / 2 + 1, z), look.trim)
+		end
+	end
+	for _, x in ipairs(spaced(w / 2, 8)) do
+		deco(model, "PanelJoint", Vector3.new(0.3, h, 0.2), CFrame.new(x, h / 2 + 1, d / 2 + 0.05), look.trim)
+	end
+	local steel = Color3.fromRGB(30, 64, 175)
+	for _, z in ipairs(spaced(d / 2 - 3, 16)) do
+		for _, side in ipairs({ -1, 1 }) do
+			deco(model, "Column", Vector3.new(1.4, h, 1.4), CFrame.new(side * (w / 2 - 1.8), h / 2 + 1, z), steel, Enum.Material.Metal, true)
+		end
+		deco(model, "Truss", Vector3.new(w - 2, 1, 0.6), CFrame.new(0, h + 0.2, z), steel, Enum.Material.Metal)
+		deco(model, "TrussWeb", Vector3.new(w - 2, 0.3, 0.3), CFrame.new(0, h - 1.4, z), steel, Enum.Material.Metal)
+		deco(model, "HighBayLight", Vector3.new(3, 0.3, 1.2), CFrame.new(0, h - 1.8, z), Color3.fromRGB(254, 249, 195), Enum.Material.Neon)
+	end
+	deco(model, "RidgeBeam", Vector3.new(0.6, 1, d - 2), CFrame.new(0, h + 0.4, 0), steel, Enum.Material.Metal)
+	-- Rubber bumpers either side of the Dock and a striped threshold
+	local _, dockStart = Grid.DockCells(3)
+	local areaW = Grid.Size(3) * Grid.CELL
+	local dockX = (dockStart + Constants.DOCK_WIDTH / 2) * Grid.CELL - areaW / 2
+	for _, side in ipairs({ -1, 1 }) do
+		local x = dockX + side * (Constants.DOCK_WIDTH * Grid.CELL / 2 + 0.8)
+		deco(model, "DockBumper", Vector3.new(1.2, 2.4, 0.8), CFrame.new(x, 2.2, -d / 2 - 0.4), Color3.fromRGB(17, 17, 17), Enum.Material.Rubber, true)
+		deco(model, "SafetyPost", Vector3.new(0.8, 5, 0.8), CFrame.new(x + side * 1.6, 3.5, -d / 2 - 0.6), look.accent, Enum.Material.SmoothPlastic, true)
+	end
+end
+
+local function dressHQ(model, w, d, h, look, walls)
+	-- Walls become a 5-stud base (still paintable); glass curtain wall above with mullions
+	local base = 5
+	for _, wall in ipairs(walls) do
+		local size, cf = wall.Size, wall.CFrame
+		local vertical = size.Y
+		wall.Size = Vector3.new(size.X, base, size.Z)
+		wall.CFrame = CFrame.new(cf.Position.X, base / 2 + 1, cf.Position.Z)
+		local glass = deco(model, "Glass", Vector3.new(size.X, vertical - base, size.Z), CFrame.new(cf.Position.X, base + 1 + (vertical - base) / 2, cf.Position.Z),
+			Color3.fromRGB(125, 211, 252), Enum.Material.Glass, true)
+		glass.Transparency = 0.45
+	end
+	local metal = Color3.fromRGB(30, 41, 59)
+	for _, z in ipairs(spaced(d / 2, 6)) do
+		for _, side in ipairs({ -1, 1 }) do
+			deco(model, "Mullion", Vector3.new(1.2, h - base, 0.4), CFrame.new(side * (w / 2 - 0.5), base + 1 + (h - base) / 2, z), metal, Enum.Material.Metal)
+		end
+	end
+	for _, x in ipairs(spaced(w / 2, 6)) do
+		deco(model, "Mullion", Vector3.new(0.4, h - base, 1.2), CFrame.new(x, base + 1 + (h - base) / 2, d / 2 - 0.5), metal, Enum.Material.Metal)
+	end
+	for y = base + 1 + 8, h, 8 do
+		for _, side in ipairs({ -1, 1 }) do
+			deco(model, "Transom", Vector3.new(1.2, 0.4, d), CFrame.new(side * (w / 2 - 0.5), y, 0), metal, Enum.Material.Metal)
+		end
+		deco(model, "Transom", Vector3.new(w, 0.4, 1.2), CFrame.new(0, y, d / 2 - 0.5), metal, Enum.Material.Metal)
+	end
+	-- Parapet around the top
+	for _, side in ipairs({ -1, 1 }) do
+		deco(model, "Parapet", Vector3.new(1.4, 2, d + 1.4), CFrame.new(side * (w / 2 - 0.3), h + 2, 0), look.trim, Enum.Material.Metal)
+	end
+	deco(model, "Parapet", Vector3.new(w + 1.4, 2, 1.4), CFrame.new(0, h + 2, d / 2 - 0.3), look.trim, Enum.Material.Metal)
+	-- Entrance canopy over the open front with a light strip under its edge
+	deco(model, "Canopy", Vector3.new(w + 2, 1, 6), CFrame.new(0, h - 4, -d / 2 - 2.4), look.trim, Enum.Material.Metal)
+	deco(model, "CanopyLight", Vector3.new(w, 0.3, 0.5), CFrame.new(0, h - 4.6, -d / 2 - 5.1), look.accent, Enum.Material.Neon)
+	-- Planters at the front corners of the apron (clear of the van path)
+	for _, side in ipairs({ -1, 1 }) do
+		local x = side * (w / 2 - 4)
+		deco(model, "Planter", Vector3.new(5, 2.4, 5), CFrame.new(x, 2.2, -d / 2 - APRON_LENGTH + 3.5), Color3.fromRGB(226, 232, 240), Enum.Material.Concrete, true)
+		local bush = deco(model, "Bush", Vector3.new(4.4, 4.4, 4.4), CFrame.new(x, 4.6, -d / 2 - APRON_LENGTH + 3.5), Color3.fromRGB(34, 139, 34), Enum.Material.Grass)
+		bush.Shape = Enum.PartType.Ball
+	end
+end
+
 local function buildPlaceholder(tier)
 	local cols, rows = Grid.Size(tier)
 	local cell = Grid.CELL
 	local areaW, areaD = cols * cell, rows * cell
 	local width, depth = areaW + 8, areaD + 8
 	local height = PLACEHOLDER_WALL_HEIGHT[tier] or 12
+	local look = FACILITY_LOOK[tier] or FACILITY_LOOK[1]
 	local wallColor = Color3.fromRGB(241, 245, 249)
 	local wall = 1
 
@@ -112,9 +256,29 @@ local function buildPlaceholder(tier)
 	model.Name = Constants.TIER_NAMES[tier] .. " (placeholder)"
 
 	local floor = part(model, "Floor", Vector3.new(width, 1, depth), CFrame.new(0, 0.5, 0), Color3.fromRGB(71, 85, 105))
-	part(model, "WallBack", Vector3.new(width, height, wall), CFrame.new(0, height / 2 + 1, depth / 2 - wall / 2), wallColor)
-	part(model, "WallLeft", Vector3.new(wall, height, depth), CFrame.new(-width / 2 + wall / 2, height / 2 + 1, 0), wallColor)
-	part(model, "WallRight", Vector3.new(wall, height, depth), CFrame.new(width / 2 - wall / 2, height / 2 + 1, 0), wallColor)
+	floor.Material = Enum.Material.Concrete
+	local walls = {
+		part(model, "WallBack", Vector3.new(width, height, wall), CFrame.new(0, height / 2 + 1, depth / 2 - wall / 2), wallColor),
+		part(model, "WallLeft", Vector3.new(wall, height, depth), CFrame.new(-width / 2 + wall / 2, height / 2 + 1, 0), wallColor),
+		part(model, "WallRight", Vector3.new(wall, height, depth), CFrame.new(width / 2 - wall / 2, height / 2 + 1, 0), wallColor),
+	}
+	for _, w in ipairs(walls) do w.Material = look.wall end
+
+	-- Shared shell: front posts + header beam (carries the Sign), wall cap, apron, base kerb
+	for _, side in ipairs({ -1, 1 }) do
+		deco(model, "FrontPost", Vector3.new(1.4, height, 1.4), CFrame.new(side * (width / 2 - 0.7), height / 2 + 1, -depth / 2 + 0.7), look.trim, Enum.Material.Metal, true)
+		deco(model, "Cap", Vector3.new(1.4, 0.6, depth + 0.4), CFrame.new(side * (width / 2 - 0.5), height + 1.3, 0), look.trim, Enum.Material.Metal)
+		deco(model, "Kerb", Vector3.new(0.6, 1, depth), CFrame.new(side * (width / 2 + 0.3), 1.5, 0), Color3.fromRGB(100, 116, 139), Enum.Material.Concrete)
+	end
+	deco(model, "Cap", Vector3.new(width + 0.4, 0.6, 1.4), CFrame.new(0, height + 1.3, depth / 2 - 0.5), look.trim, Enum.Material.Metal)
+	deco(model, "HeaderBeam", Vector3.new(width, 2, 1.4), CFrame.new(0, height, -depth / 2 + 0.7), look.trim, Enum.Material.Metal)
+	local apron = part(model, "Apron", Vector3.new(width, 1, APRON_LENGTH), CFrame.new(0, 0.5, -depth / 2 - APRON_LENGTH / 2), Color3.fromRGB(148, 163, 184))
+	apron.Material = Enum.Material.Concrete
+
+	if tier == 1 then dressGarage(model, width, depth, height, look)
+	elseif tier == 2 then dressStorage(model, width, depth, height, look)
+	elseif tier == 3 then dressWarehouse(model, width, depth, height, look)
+	else dressHQ(model, width, depth, height, look, walls) end
 
 	local buildArea = part(model, "BuildArea", Vector3.new(areaW, 0.2, areaD), CFrame.new(0, 1.1, 0), Color3.new(1, 1, 1))
 	buildArea.Transparency = 1
@@ -124,10 +288,16 @@ local function buildPlaceholder(tier)
 	local _, dockStart = Grid.DockCells(tier)
 	local dockX = (dockStart + Constants.DOCK_WIDTH / 2) * cell - areaW / 2
 	local dockZ = -areaD / 2 - cell / 2
-	local dock = part(model, "Dock", Vector3.new(Constants.DOCK_WIDTH * cell, 0.4, cell), CFrame.new(dockX, 1.2, dockZ), Color3.fromRGB(250, 204, 21))
+	local dock = part(model, "Dock", Vector3.new(Constants.DOCK_WIDTH * cell, 0.4, cell), CFrame.new(dockX, 1.2, dockZ), look.accent)
 	dock.Material = Enum.Material.DiamondPlate
 
-	part(model, "Sign", Vector3.new(math.min(width * 0.6, 40), 5, 0.6), CFrame.new(0, height + 3.5, -depth / 2 + 0.3), Color3.fromRGB(15, 23, 42))
+	-- Brand sign sits on the header beam (bigger with a lit border at HQ)
+	local signW = math.min(width * (if tier == 4 then 0.7 else 0.6), if tier == 4 then 52 else 40)
+	local signH = if tier == 4 then 7 else 5
+	part(model, "Sign", Vector3.new(signW, signH, 0.6), CFrame.new(0, height + 1 + signH / 2, -depth / 2 + 0.4), Color3.fromRGB(15, 23, 42))
+	if tier == 4 then
+		deco(model, "SignGlow", Vector3.new(signW + 1, signH + 1, 0.3), CFrame.new(0, height + 1 + signH / 2, -depth / 2 + 0.8), look.accent, Enum.Material.Neon)
+	end
 
 	local function attach(name, position)
 		local a = Instance.new("Attachment")
