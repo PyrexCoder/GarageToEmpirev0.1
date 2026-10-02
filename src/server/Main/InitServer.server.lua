@@ -14,7 +14,7 @@ for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRe
 	"InboxUpdated", "InboxRespond",
 	"AcceptOrder", "DeclineOrder", "AssignShelf", "UpgradeShelf",
 	"InstantDelivery", "UnlockDecor", "SetSignStyle", "UnlockLoan", "TakeLoan", "RepayLoan",
-	"RelaunchProduct", "RebuildLayout", "ChoosePerk", "TutorialCommand", "SetVolume", "SetShake", "SetItemColor" }) do
+	"RelaunchProduct", "RebuildLayout", "ChoosePerk", "TutorialCommand", "SetVolume", "SetShake", "SetItemColor", "RedealPerks" }) do
 	if not Remotes:FindFirstChild(name) then
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
@@ -192,9 +192,14 @@ Remotes.RebuildLayout.OnServerEvent:Connect(function(player)
 	reply(player, "RebuildLayout", BuildService.RebuildLayout(player))
 end)
 
-Remotes.ChoosePerk.OnServerEvent:Connect(function(player, perkId)
-	if type(perkId) ~= "string" then return end
-	reply(player, "ChoosePerk", RebirthService.ChoosePerk(player, perkId))
+-- Founder Perk rolodex: keep card `index`, or redeal for Credits
+Remotes.ChoosePerk.OnServerEvent:Connect(function(player, index)
+	if type(index) ~= "number" then return end
+	reply(player, "ChoosePerk", RebirthService.ChoosePerk(player, index))
+end)
+
+Remotes.RedealPerks.OnServerEvent:Connect(function(player)
+	reply(player, "RedealPerks", RebirthService.RedealPerks(player))
 end)
 
 Remotes.AcceptOrder.OnServerEvent:Connect(function(player, id)

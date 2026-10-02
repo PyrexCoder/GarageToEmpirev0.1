@@ -68,7 +68,7 @@ local lastTier, lastRebirths = nil, nil
 ClientState.Changed.Event:Connect(function(data)
 	if lastRebirths and data.rebirths > lastRebirths then
 		Audio.Play("brandSold")
-		Feel.Celebrate("BRAND SOLD", ("All revenue now x%.1f  ·  pick a Founder Perk"):format(data.rebirthMultiplier))
+		Feel.Celebrate("BRAND SOLD", ("All revenue now x%.1f  ·  spin the Founder Rolodex"):format(data.rebirthMultiplier))
 	elseif lastTier and data.facilityTier > lastTier then
 		Audio.Play("tierUp")
 		Feel.Celebrate(("WELCOME TO THE %s"):format(string.upper(Constants.TIER_NAMES[data.facilityTier])), "Bigger floor, bigger brand")

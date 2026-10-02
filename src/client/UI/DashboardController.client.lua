@@ -21,6 +21,8 @@ local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast) -- also shows failed-action messages from the server
 local ShippingSignals = require(script.Parent.ShippingSignals)
 local Feel = require(script.Parent.Feel)
+local Audio = require(script.Parent.Audio)
+local Perks = require(ReplicatedStorage.Shared.Perks)
 
 local C = Theme.Colors
 local COUNT_UP_SECONDS = 1
@@ -197,7 +199,7 @@ local function openModal()
 	local data = ClientState.data
 	if not data then return end
 	local nextMultiplier = 1 + (data.rebirths + 1) * Constants.REBIRTH_MULTIPLIER_STEP
-	local keep = Constants.REBIRTH_FOLLOWER_KEEP + Economy.PerkStacks(data, "followers") * Constants.PERK_EFFECT.followers
+	local keep = Constants.REBIRTH_FOLLOWER_KEEP + Economy.PerkTotal(data, "followers")
 	local keptFollowers = math.max(Constants.STARTING_FOLLOWERS, data.followers * math.min(1, keep))
 	modalBody.Text = table.concat({
 		("<b>Income multiplier:</b> x%.1f to <b>x%.1f</b>"):format(data.rebirthMultiplier, nextMultiplier),
@@ -226,7 +228,9 @@ confirmBtn.Activated:Connect(function()
 	Remotes.RequestRebirth:FireServer()
 end)
 
--- Founder Perk picker (after Sell the Brand, while data.perkChoices has entries) ----------
+-- Founder Perk rolodex (after Sell the Brand, while data.perkChoices has cards) ----------
+-- Three card slots flip through random perks like a rolodex and stop one by one on the cards
+-- the server dealt (Basic, Rare, Epic or Legendary). Keep one; Redeal costs Credits.
 local perkGui = Theme.Screen("PerkPicker", playerGui, 21)
 perkGui.Enabled = false
 local perkOverlay = Instance.new("Frame")
@@ -235,71 +239,193 @@ perkOverlay.BackgroundColor3 = C.Overlay
 perkOverlay.BackgroundTransparency = 0.45
 perkOverlay.Active = true
 perkOverlay.Parent = perkGui
-local perkCard = Theme.Card(perkGui, UDim.new(0, 560))
+local perkCard = Theme.Card(perkGui, UDim.new(0, 640))
 perkCard.AnchorPoint = Vector2.new(0.5, 0.5)
 perkCard.Position = UDim2.fromScale(0.5, 0.5)
 Theme.Stack(perkCard, 10)
-Theme.Label(perkCard, "Pick a Founder Perk", "Title", { LayoutOrder = 1, TextSize = 20 })
-local perkNote = Theme.Label(perkCard, "", "Caption", { LayoutOrder = 2, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y })
-local perkRow = Theme.Group(perkCard, 150)
+Theme.Label(perkCard, "The Founder Rolodex", "Title", { LayoutOrder = 1, TextSize = 20 })
+Theme.Label(perkCard, "Keep one card. Perks stack across every Sell the Brand and never reset.", "Caption", {
+	LayoutOrder = 2, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y,
+})
+local perkRow = Theme.Group(perkCard, 210)
 perkRow.LayoutOrder = 3
-local shownChoices = ""
+local oddsParts = {}
+for _, r in ipairs(Perks.RARITIES) do
+	table.insert(oddsParts, ("%s %d%%"):format(r.id, r.weight))
+end
+Theme.Label(perkCard, "Odds per card: " .. table.concat(oddsParts, " · "), "Caption", { LayoutOrder = 4 })
+local perkFooter = Theme.Group(perkCard, 34)
+perkFooter.LayoutOrder = 5
+local redealBtn = Theme.Button(perkFooter, "", "Secondary", UDim2.new(0, 190, 1, 0))
+local perkOwned = Theme.Label(perkFooter, "", "Caption", {
+	Position = UDim2.new(0, 202, 0, 0), Size = UDim2.new(1, -202, 1, 0), TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd,
+})
+redealBtn.Activated:Connect(function()
+	Remotes.RedealPerks:FireServer()
+end)
 
-local function perkDef(id)
-	for _, perk in ipairs(Constants.FOUNDER_PERKS) do
-		if perk.id == id then return perk end
-	end
-	return nil
+local shownChoices = ""
+local spinning = false
+local slots = {} -- { frame, stroke, rarity, name, text, keep, gradient }
+
+local function newSlot(i, count)
+	local c = Instance.new("Frame")
+	c.Size = UDim2.new(1 / count, -8, 1, 0)
+	c.Position = UDim2.new((i - 1) / count, 4, 0, 0)
+	c.BackgroundColor3 = C.Inset
+	c.ClipsDescendants = true
+	c.Parent = perkRow
+	Theme.Corner(c, 12)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = c
+	local gradient = Instance.new("UIGradient") -- Legendary shimmer
+	gradient.Enabled = false
+	gradient.Parent = c
+	-- The flipping face: rarity chip, name, effect
+	local face = Instance.new("Frame")
+	face.BackgroundTransparency = 1
+	face.Size = UDim2.new(1, 0, 1, -46)
+	face.Parent = c
+	Theme.Pad(face, 10)
+	local rarity = Theme.Label(face, "", "Label", { Size = UDim2.new(1, 0, 0, 16), TextSize = 12 })
+	local name = Theme.Label(face, "", "Title", { Position = UDim2.new(0, 0, 0, 22), Size = UDim2.new(1, 0, 0, 24), TextSize = 17, TextTruncate = Enum.TextTruncate.AtEnd })
+	local text = Theme.Label(face, "", "Body", {
+		Position = UDim2.new(0, 0, 0, 52), Size = UDim2.new(1, 0, 0, 80),
+		TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 15,
+	})
+	local keep = Theme.Button(c, "Keep", "Primary", UDim2.new(1, -20, 0, 34))
+	keep.AnchorPoint = Vector2.new(0.5, 1)
+	keep.Position = UDim2.new(0.5, 0, 1, -10)
+	keep.Activated:Connect(function()
+		if not spinning then Remotes.ChoosePerk:FireServer(i) end
+	end)
+	return { frame = c, face = face, stroke = stroke, gradient = gradient, rarity = rarity, name = name, text = text, keep = keep }
 end
 
-local function renderPerks(data)
-	local choices = data.perkChoices or {}
-	perkGui.Enabled = #choices > 0
-	local key = table.concat(choices, ",")
-	if key == shownChoices then return end
-	shownChoices = key
-	for _, child in ipairs(perkRow:GetChildren()) do
-		if child:IsA("GuiObject") then child:Destroy() end
+local function showCard(slot, card, final)
+	local def = Perks.Def(card.id)
+	local r = Perks.RARITIES[card.rarity] or Perks.RARITIES[1]
+	slot.rarity.Text = string.upper(r.id)
+	slot.rarity.TextColor3 = r.color
+	slot.name.Text = def and def.name or card.id
+	slot.text.Text = Perks.Describe(card.id, Perks.Value(card))
+	slot.stroke.Color = r.color
+	slot.stroke.Transparency = if final then 0 else 0.5
+	slot.gradient.Enabled = final and card.rarity == #Perks.RARITIES
+	slot.frame.BackgroundColor3 = if final then r.color:Lerp(Color3.new(1, 1, 1), 0.88) else C.Inset
+end
+
+-- A random card for the flipping blur
+local spinRng = Random.new()
+local function randomCard()
+	local def = Perks.LIST[spinRng:NextInteger(1, #Perks.LIST)]
+	local rarity = spinRng:NextInteger(1, #Perks.RARITIES)
+	while def.values[rarity] == nil do rarity += 1 end
+	return { id = def.id, rarity = rarity }
+end
+
+-- One flip: the face slides up out of the slot and the next card slides in from below
+local function flip(slot, card, seconds, final)
+	slot.face.Position = UDim2.fromScale(0, 0)
+	TweenService:Create(slot.face, TweenInfo.new(seconds * 0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(0, -1) }):Play()
+	task.wait(seconds * 0.5)
+	showCard(slot, card, final)
+	slot.face.Position = UDim2.fromScale(0, 1)
+	TweenService:Create(slot.face, TweenInfo.new(seconds * 0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0, 0) }):Play()
+	task.wait(seconds * 0.5)
+end
+
+local function spin(choices)
+	spinning = true
+	local landed = 0
+	for i, slot in ipairs(slots) do
+		slot.keep.Visible = false
+		task.spawn(function()
+			-- Each slot flips a little longer than the one before, slowing down as it goes
+			local flips = 10 + i * 4
+			for f = 1, flips do
+				local t = f / flips
+				flip(slot, randomCard(), 0.06 + 0.22 * t * t, false)
+				Audio.Play("perkTick", { pitch = 0.9 + t * 0.3 })
+			end
+			local card = choices[i]
+			flip(slot, card, 0.3, true)
+			Feel.Bump(slot.name)
+			Audio.Play(if card.rarity >= #Perks.RARITIES then "perkLegendary" elseif card.rarity >= 3 then "perkEpic" else "perkLand")
+			landed += 1
+			if landed == #slots then
+				spinning = false
+				for _, s2 in ipairs(slots) do s2.keep.Visible = true end
+			end
+		end)
 	end
-	local owned = {}
-	for id, stacks in pairs(data.perks or {}) do
-		local def = perkDef(id)
-		if def and stacks > 0 then table.insert(owned, ("%s x%d"):format(def.name, stacks)) end
-	end
-	perkNote.Text = "Perks stack across every Sell the Brand and never reset."
-		.. (if #owned > 0 then "  You have: " .. table.concat(owned, ", ") else "")
-	for i, id in ipairs(choices) do
-		local def = perkDef(id)
-		if def then
-			local c = Instance.new("Frame")
-			c.Size = UDim2.new(1 / #choices, -8, 1, 0)
-			c.Position = UDim2.new((i - 1) / #choices, 4, 0, 0)
-			c.BackgroundColor3 = C.Inset
-			c.Parent = perkRow
-			Theme.Corner(c, 10)
-			Theme.Pad(c, 10)
-			Theme.Label(c, def.name, "Title", { Size = UDim2.new(1, 0, 0, 22), TextSize = 16 })
-			Theme.Label(c, def.text, "Body", {
-				Position = UDim2.new(0, 0, 0, 26), Size = UDim2.new(1, 0, 0, 60),
-				TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 14,
+end
+
+-- Legendary cards shimmer
+RunService.RenderStepped:Connect(function()
+	if not perkGui.Enabled then return end
+	local t = os.clock()
+	for _, slot in ipairs(slots) do
+		if slot.gradient.Enabled then
+			slot.gradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 236, 170)),
+				ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1)),
 			})
-			local pick = Theme.Button(c, "Pick", "Primary", UDim2.new(1, 0, 0, 34))
-			pick.AnchorPoint = Vector2.new(0, 1)
-			pick.Position = UDim2.new(0, 0, 1, 0)
-			pick.Activated:Connect(function()
-				Remotes.ChoosePerk:FireServer(id)
-			end)
+			slot.gradient.Offset = Vector2.new(math.sin(t * 2) * 0.6, 0)
+			slot.gradient.Rotation = 25
 		end
 	end
+end)
+
+local function renderPerks(data)
+	local choices = {}
+	for _, c in ipairs(data.perkChoices or {}) do
+		if type(c) == "table" and Perks.Def(c.id) then table.insert(choices, c) end
+	end
+	perkGui.Enabled = #choices > 0
+	-- Redeal button and the perks you already have (refreshed every snapshot)
+	local canRedeal = (data.credits or 0) >= Constants.PERK_REDEAL_CREDITS
+	redealBtn.Text = ("Redeal · %d Credits"):format(Constants.PERK_REDEAL_CREDITS)
+	Theme.SetVariant(redealBtn, if canRedeal then "Secondary" else "Disabled")
+	redealBtn.Visible = not spinning
+	local owned = {}
+	for _, def in ipairs(Perks.LIST) do
+		local total = Perks.Total(data, def.id)
+		if total > 0 and def.id ~= "credits" then table.insert(owned, Perks.Describe(def.id, total)) end
+	end
+	perkOwned.Text = if #owned > 0 then "You have: " .. table.concat(owned, " · ") else "No perks yet."
+	local keyParts = {}
+	for _, c in ipairs(choices) do table.insert(keyParts, c.id .. c.rarity) end
+	local key = table.concat(keyParts, ",")
+	if key == shownChoices or #choices == 0 then
+		shownChoices = key
+		return
+	end
+	shownChoices = key
+	for _, slot in ipairs(slots) do slot.frame:Destroy() end
+	table.clear(slots)
+	for i = 1, #choices do
+		table.insert(slots, newSlot(i, #choices))
+	end
+	redealBtn.Visible = false
+	task.spawn(function()
+		spin(choices)
+		while spinning do task.wait(0.1) end
+		redealBtn.Visible = true
+	end)
 end
 
 Remotes.ActionResult.OnClientEvent:Connect(function(action, ok, value)
 	if not ok then return end
 	if action == "RequestRebirth" then
 		Toast.Show(("Brand sold! All revenue now x%.1f"):format(value or 1))
-	elseif action == "ChoosePerk" then
-		local def = perkDef(value)
-		Toast.Show(("Founder Perk: %s"):format(def and def.name or "picked"))
+	elseif action == "ChoosePerk" and type(value) == "table" then
+		local def = Perks.Def(value.id)
+		local r = Perks.RARITIES[value.rarity] or Perks.RARITIES[1]
+		Toast.Show(("%s %s · %s"):format(r.id, def and def.name or "perk", Perks.Describe(value.id, value.value or 0)))
 	elseif action == "RebuildLayout" and type(value) == "table" then
 		Toast.Show(if (value.skipped or 0) > 0
 			then ("Rebuilt %d items · %d skipped (not enough cash)"):format(value.placed or 0, value.skipped)

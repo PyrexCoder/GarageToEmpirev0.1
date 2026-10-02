@@ -82,8 +82,9 @@ return {
 
 	-- Kept across Sell the Brand
 	savedLayouts = {}, -- [tostring(tier)] = { tiles = { [key] = level }, items = { { itemId, cell, rotation, level, assignedSku } } }
-	perks = {}, -- [perkId] = stacks
-	perkChoices = {}, -- perk ids offered after Sell the Brand, waiting for a pick (empty = none)
+	perks = {}, -- [perkId] = total of the Founder Perk values picked (shared/Perks.lua)
+	perkChoices = {}, -- cards dealt after Sell the Brand { { id, rarity } }, waiting for a pick (empty = none)
+	perkVersion = 2, -- 2 = perks hold totals; saves without the field had stack counts (Perks.Migrate)
 
 	-- Random event state (CustomerService); "" / 0 / false = inactive
 	events = { nextEventAt = 0, bulkOrderSku = "", viralUntil = 0, supplierDelay = false },

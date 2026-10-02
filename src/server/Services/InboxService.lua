@@ -207,8 +207,8 @@ end
 local function resolveCreator(player, data, deal)
 	local outcomes = Constants.CREATOR_OUTCOMES[deal.size]
 	local roll = rng:NextNumber()
-	-- Creator Network perk: +10% success per stack (taken from the dud share)
-	local creatorBonus = Economy.PerkStacks(data, "creator") * Constants.PERK_EFFECT.creator
+	-- Creator Network perk: its total is added to the success share (taken from the dud share)
+	local creatorBonus = Economy.PerkTotal(data, "creator")
 	local result = if deal.isScam then "dud"
 		elseif deal.tutorial then "good"
 		elseif roll < outcomes.good + creatorBonus then "good"

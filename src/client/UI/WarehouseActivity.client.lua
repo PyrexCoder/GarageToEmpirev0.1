@@ -4,10 +4,13 @@
 --     Packing Table
 --   * Packers: one walking figure per Packer hire. They take jobs from a queue:
 --       pack   — order with no conveyor route: Shelf → Packing Table (pack) → Dock
---       carry  — a box that arrived at a Packing Table by conveyor → Dock
+--       carry  — a parcel that arrived at a Packing Table by conveyor → Dock (without
+--                Packers it hops onto the Dock pile by itself)
 --       unload — restock crates the van drops at the Dock → their Shelf
 --     Paths come from PathfindingService (they walk around the item colliders); idle Packers
 --     wait next to their Desk. Without Packers, ShippingController flies the crates as before.
+--   * Parcels on their way are held off the Dock pile (ShippingSignals.Hold) and set down on
+--     it when they arrive (Land), so the pile grows as the boxes get there
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -132,6 +135,27 @@ local function dropBox(part)
 	tween:Play()
 end
 
+-- Set a parcel down on the Dock pile: it moves onto the pile's next slot, then the pile takes
+-- over (ShippingSignals.Land grows it by the order's units)
+local PARCEL = Vector3.new(1.6, 1.6, 1.6) -- ShippingController's pile box
+local function landOnPile(part, token)
+	local slot = ShippingSignals.NextSlot()
+	if not slot then
+		dropBox(part)
+		ShippingSignals.Land(token)
+		return
+	end
+	local tween = TweenService:Create(part, TweenInfo.new(0.25, Enum.EasingStyle.Quad), { CFrame = slot, Size = PARCEL })
+	tween.Completed:Connect(function()
+		if ShippingSignals.Land(token) then
+			part:Destroy()
+		else
+			dropBox(part) -- the van already took this one
+		end
+	end)
+	tween:Play()
+end
+
 -- Packer figures ---------------------------------------------------------------------------
 local workers = {} -- [deskUid] = worker
 local jobs = {} -- queue of job step lists
@@ -189,11 +213,13 @@ local function pose(w, dt)
 	p.torso.CFrame = root * CFrame.new(0, 2.7, 0)
 	p.apron.CFrame = root * CFrame.new(0, 2.55, -0.48)
 	p.head.CFrame = root * CFrame.new(0, 4.2, 0)
-	local armAngle = if w.carry then math.rad(-75) else -swing
+	-- Carrying: both arms reach forward (−Z) under the box. A positive X rotation swings the
+	-- hanging arm forward
+	local armAngle = if w.carry then math.rad(70) else -swing
 	p.armL.CFrame = root * CFrame.new(-1.03, 3.45, 0) * CFrame.Angles(armAngle, 0, 0) * CFrame.new(0, -0.75, 0)
 	p.armR.CFrame = root * CFrame.new(1.03, 3.45, 0) * CFrame.Angles(if w.carry then armAngle else swing, 0, 0) * CFrame.new(0, -0.75, 0)
 	if w.carry then
-		w.carry.CFrame = root * CFrame.new(0, 3.1, -1.2)
+		w.carry.CFrame = root * CFrame.new(0, 3.2, -1.25)
 	end
 end
 
@@ -239,7 +265,9 @@ local function startStep(w)
 		if step.onStart then step.onStart(w) end
 		table.remove(w.steps, 1)
 	elseif step.kind == "drop" then
-		if w.carry then dropBox(w.carry) end
+		if w.carry then
+			if step.token then landOnPile(w.carry, step.token) else dropBox(w.carry) end
+		end
 		w.carry = nil
 		table.remove(w.steps, 1)
 	end
@@ -282,7 +310,7 @@ local function update(dt)
 end
 
 local function queue(steps)
-	if #jobs >= MAX_JOBS then return end
+	if #jobs >= MAX_JOBS then return false end
 	table.insert(jobs, steps)
 	for _, w in pairs(workers) do
 		if w.idle then
@@ -292,6 +320,7 @@ local function queue(steps)
 			w.token = (w.token or 0) + 1
 		end
 	end
+	return true
 end
 
 local function syncWorkers(data)
@@ -327,9 +356,9 @@ local function packerCount()
 end
 
 -- Jobs ------------------------------------------------------------------------------------
-local function packJob(data, shelfUid, color)
+local function packJob(data, shelfUid, color, units)
 	local dock = dockPoint()
-	if not dock then return end
+	if not dock or #jobs >= MAX_JOBS then return end
 	local steps = {
 		{ kind = "goto", target = function() return accessPoint(shelfUid, dock) end },
 		{ kind = "pickup", make = function() return box(color, Vector3.new(0.9, 0.7, 0.9)) end },
@@ -343,17 +372,45 @@ local function packJob(data, shelfUid, color)
 		end })
 	end
 	table.insert(steps, { kind = "goto", target = dockPoint })
-	table.insert(steps, { kind = "drop" })
+	table.insert(steps, { kind = "drop", token = ShippingSignals.Hold(units) })
 	queue(steps)
 end
 
-local function carryJob(tableUid)
-	queue({
+-- A parcel waiting on a Packing Table (it came by Conveyor): a Packer walks it to the Dock
+local function carryJob(tableUid, parcel, token)
+	return queue({
 		{ kind = "goto", target = function() return accessPoint(tableUid) end },
-		{ kind = "pickup", make = function() return box(KRAFT) end },
+		{ kind = "pickup", make = function()
+			if parcel.Parent then parcel:Destroy() end
+			return box(KRAFT)
+		end },
 		{ kind = "goto", target = dockPoint },
-		{ kind = "drop" },
+		{ kind = "drop", token = token },
 	})
+end
+
+-- No Packers: the parcel hops off the Packing Table onto the Dock pile by itself
+local function slideToDock(part, token)
+	local slot = ShippingSignals.NextSlot()
+	local dock = dockPoint()
+	if not slot and not dock then
+		dropBox(part)
+		ShippingSignals.Land(token)
+		return
+	end
+	local goal = if slot then slot.Position else dock + Vector3.new(0, 1, 0)
+	local from = part.Position
+	local mid = (from + goal) / 2 + Vector3.new(0, 3, 0)
+	local seconds = math.clamp((goal - from).Magnitude / 14, 0.35, 1.2)
+	local first = TweenService:Create(part, TweenInfo.new(seconds / 2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = CFrame.new(mid) })
+	first.Completed:Connect(function()
+		local land = TweenService:Create(part, TweenInfo.new(seconds / 2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = CFrame.new(goal) })
+		land.Completed:Connect(function()
+			landOnPile(part, token)
+		end)
+		land:Play()
+	end)
+	first:Play()
 end
 
 local function unloadJob(shelfUid, crate)
@@ -378,7 +435,7 @@ local function cellPoint(data, key)
 	return (Grid.FootprintCFrame(area, data.facilityTier, { 1, 1 }, x, z, 0) * CFrame.new(0, 1.95, 0)).Position
 end
 
-local function ride(data, shelfUid, route, color)
+local function ride(data, shelfUid, route, color, units)
 	if riding >= MAX_RIDING then return false end
 	local points = {}
 	local start = topOf(shelfUid, -1.5)
@@ -391,6 +448,7 @@ local function ride(data, shelfUid, route, color)
 	if not finish or #points == 0 then return false end
 	table.insert(points, finish)
 	riding += 1
+	local token = ShippingSignals.Hold(units)
 	local part = box(color, Vector3.new(0.9, 0.7, 0.9))
 	part.CFrame = CFrame.new(points[1])
 	task.spawn(function()
@@ -400,14 +458,18 @@ local function ride(data, shelfUid, route, color)
 			tween:Play()
 			tween.Completed:Wait()
 		end
+		-- Packed at the table: a kraft parcel, then off to the Dock
 		part.Color = KRAFT
+		part.Size = Vector3.new(1, 0.8, 1)
 		task.wait(0.4)
 		riding -= 1
-		if packerCount() > 0 then
-			carryJob(route.table)
-			dropBox(part)
+		if packerCount() > 0 and carryJob(route.table, part, token) then
+			-- Waits on the table for a Packer; cleared if nobody comes (Packer fired, tier move)
+			task.delay(45, function()
+				if part.Parent then part:Destroy() end
+			end)
 		else
-			dropBox(part)
+			slideToDock(part, token)
 		end
 	end)
 	return true
@@ -421,19 +483,20 @@ local function productColor(skuId)
 	return p and p.Color or KRAFT
 end
 
-Remotes:WaitForChild("OrderPlaced").OnClientEvent:Connect(function(skuId)
+Remotes:WaitForChild("OrderPlaced").OnClientEvent:Connect(function(skuId, units)
 	local data = ClientState.data
 	if not data or type(skuId) ~= "string" then return end
+	units = if type(units) == "number" then units else 1
 	local shelves = Economy.ShelvesFor(data, skuId)
 	if #shelves == 0 then return end
 	local layout = Economy.Layout(data)
 	local color = productColor(skuId)
 	for _, shelf in ipairs(shelves) do
 		local route = layout.routes and layout.routes[shelf.uid]
-		if route and #route.cells > 0 and ride(data, shelf.uid, route, color) then return end
+		if route and #route.cells > 0 and ride(data, shelf.uid, route, color, units) then return end
 	end
 	if packerCount() > 0 then
-		packJob(data, shelves[math.random(1, #shelves)].uid, color)
+		packJob(data, shelves[math.random(1, #shelves)].uid, color, units)
 	end
 end)
 

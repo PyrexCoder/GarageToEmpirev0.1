@@ -269,7 +269,8 @@ end
 -- In-world prompts (only the owner's client enables them):
 --   Shelf: "Launch product" when empty, "Restock <name>" when set to a product
 --   Desk:  "Post Job" when empty, "Manage <name>" when someone works there
-local function addPrompt(model, entry, data, ownerUserId)
+--   Colourable decor (Couch, Rug): "Colour: <next>" cycles the fabric colour
+local function addPrompt(model, entry, data, ownerUserId, def)
 	local name, action, object
 	if entry.itemId == "Shelf" then
 		name = "ShelfAction"
@@ -290,6 +291,12 @@ local function addPrompt(model, entry, data, ownerUserId)
 		object = "Desk"
 		-- Packers don't sit: they walk the floor packing and unloading (client WarehouseActivity)
 		if hire and hire.role ~= "Packer" then addStaff(model, hire) end
+	elseif def and def.colorable then
+		-- Couch / Rug: each press switches to the next fabric colour
+		name = "ColorAction"
+		local next = (entry.color or 1) % #Constants.FABRIC_COLORS + 1
+		action = "Colour: " .. Constants.FABRIC_COLORS[next].name
+		object = def.name
 	else
 		return
 	end
@@ -422,8 +429,9 @@ function FacilityService.RenderLayout(player)
 			end
 			m:SetAttribute("ItemUid", entry.uid)
 			m:SetAttribute("ItemId", entry.itemId)
-			m:PivotTo(Grid.FootprintCFrame(buildArea, data.facilityTier, def.footprint, x, z, rotation))
-			addPrompt(m, entry, data, player.UserId)
+			-- On top of the floor tiles (a Rug at BuildArea height would be hidden inside them)
+			m:PivotTo(Grid.FootprintCFrame(buildArea, data.facilityTier, def.footprint, x, z, rotation) * CFrame.new(0, TILE_THICKNESS, 0))
+			addPrompt(m, entry, data, player.UserId, def)
 			m.Parent = folder
 			boxes[index] = { m:GetBoundingBox() }
 		end

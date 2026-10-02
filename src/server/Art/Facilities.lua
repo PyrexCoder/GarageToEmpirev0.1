@@ -267,30 +267,36 @@ local function hq(m, s)
 	for y = y0 + 9, H, 9 do
 		Kit.deco(m, "Transom", Vector3.new(W, 0.3, 1), CFrame.new(0, y, D / 2 - 0.5), Kit.BLACK)
 	end
-	-- Roof edge: thick white fascia with a black shadow line
+	-- Roof edge: thick fascia with a black shadow line. Above the glass it's the HQ's only solid
+	-- wall, so it takes the wall paint too (Paint = "walls")
+	local function fascia(size, cf)
+		Kit.deco(m, "Fascia", size, cf, Kit.WHITE):SetAttribute("Paint", "walls")
+	end
 	for _, side in ipairs({ -1, 1 }) do
-		Kit.deco(m, "Fascia", Vector3.new(1.6, 2.4, D + 1.6), CFrame.new(side * (W / 2 - 0.2), H + 1.2, 0.2), Kit.WHITE)
+		fascia(Vector3.new(1.6, 2.4, D + 1.6), CFrame.new(side * (W / 2 - 0.2), H + 1.2, 0.2))
 		Kit.deco(m, "FasciaLine", Vector3.new(1.7, 0.3, D + 1.7), CFrame.new(side * (W / 2 - 0.2), H - 0.15, 0.2), Kit.BLACK)
 	end
-	Kit.deco(m, "Fascia", Vector3.new(W + 1.6, 2.4, 1.6), CFrame.new(0, H + 1.2, D / 2 - 0.2), Kit.WHITE)
+	fascia(Vector3.new(W + 1.6, 2.4, 1.6), CFrame.new(0, H + 1.2, D / 2 - 0.2))
 	Kit.deco(m, "FasciaLine", Vector3.new(W + 1.7, 0.3, 1.7), CFrame.new(0, H - 0.15, D / 2 - 0.2), Kit.BLACK)
-	-- Entrance canopy over the apron (outside the building, so it never hides the floor)
-	local cy = 13
-	Kit.deco(m, "Canopy", Vector3.new(W + 2, 0.8, 7), CFrame.new(0, cy, -D / 2 - 3.5), Kit.WHITE)
-	Kit.deco(m, "CanopySoffit", Vector3.new(W + 1.6, 0.2, 6.6), CFrame.new(0, cy - 0.5, -D / 2 - 3.5), Kit.WOOD, Kit.Wood)
-	Kit.deco(m, "CanopyLight", Vector3.new(W, 0.15, 0.3), CFrame.new(0, cy - 0.65, -D / 2 - 6.3), Kit.WARM_LIGHT, Kit.Neon)
-	-- Two slim posts hold the canopy's outer corners (at the apron edges, clear of the van bay)
+	-- Entrance canopy over the apron (outside the building, so it never hides the floor). It
+	-- stops 4.5 studs out, so the trees in front of it grow in the open
+	local cy, depth = 13, 4.5
+	Kit.deco(m, "Canopy", Vector3.new(W + 2, 0.8, depth), CFrame.new(0, cy, -D / 2 - depth / 2), Kit.WHITE)
+	Kit.deco(m, "CanopySoffit", Vector3.new(W + 1.6, 0.2, depth - 0.4), CFrame.new(0, cy - 0.5, -D / 2 - depth / 2), Kit.WOOD, Kit.Wood)
+	Kit.deco(m, "CanopyLight", Vector3.new(W, 0.15, 0.3), CFrame.new(0, cy - 0.65, -D / 2 - depth + 0.5), Kit.WARM_LIGHT, Kit.Neon)
+	-- Two slim posts hold the canopy's outer corners (outside the side walls, clear of the van bay)
 	for _, side in ipairs({ -1, 1 }) do
-		Kit.box(m, "CanopyPost", Vector3.new(0.5, cy - 1.4, 0.5), CFrame.new(side * (W / 2 + 0.4), (cy - 1.4) / 2 + 1, -D / 2 - 6.6), Kit.BLACK)
+		Kit.box(m, "CanopyPost", Vector3.new(0.5, cy - 1.4, 0.5), CFrame.new(side * (W / 2 + 0.4), (cy - 1.4) / 2 + 1, -D / 2 - depth + 0.3), Kit.BLACK)
 	end
-	-- Planters: oak boxes with a tree, at the outer corners of the apron (clear of the van bay)
+	-- Planters: oak boxes with a tree, at the outer corners of the apron in front of the canopy
+	-- (clear of the van bay; the crowns stay out from under it)
 	for _, side in ipairs({ -1, 1 }) do
-		local x, z = side * (W / 2 - 4.5), -D / 2 - APRON_LENGTH + 3.5
+		local x, z = side * (W / 2 - 4.5), -D / 2 - APRON_LENGTH + 2.6
 		Kit.box(m, "Planter", Vector3.new(6, 2.6, 5), CFrame.new(x, 2.3, z), Kit.WOOD, Kit.Wood)
 		Kit.deco(m, "PlanterSoil", Vector3.new(5.4, 0.1, 4.4), CFrame.new(x, 3.62, z), Kit.CHARCOAL)
 		Kit.cyl(m, "TreeTrunk", 6, 0.6, Kit.up(CFrame.new(x, 6.6, z)), Kit.WOOD, Kit.Wood, { collide = false, query = false })
 		Kit.ball(m, "TreeCrown", 5.2, CFrame.new(x, 10.8, z), Kit.GREEN, Kit.Grass, { collide = false, query = false })
-		Kit.ball(m, "TreeCrown", 3.6, CFrame.new(x + side * 1.3, 9.6, z + 0.8), Kit.GREEN, Kit.Grass, { collide = false, query = false })
+		Kit.ball(m, "TreeCrown", 3.6, CFrame.new(x + side * 1.3, 9.6, z - 0.6), Kit.GREEN, Kit.Grass, { collide = false, query = false })
 	end
 	slatWall(m, D, 32, base + glassH * 0.45, (base + glassH * 0.45) / 2 + 1, 1)
 	-- Accent glow behind the sign

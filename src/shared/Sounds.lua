@@ -24,4 +24,10 @@ return {
 	buildPlace = { id = 9120880067, volume = 0.6 }, -- Wood Grab Muted Thuds 15
 	buildSell = { id = 17208389987, volume = 0.5 }, -- Roblox GUI - Recycle
 	error = { id = 9113085764, volume = 0.25 }, -- Alarm Buzzer 5
+
+	-- Founder Perk rolodex (Dashboard): a soft click per flip, then a sting when a card lands
+	perkTick = { id = 17208380755, volume = 0.18, pitch = 1.6 }, -- the purchase click, higher and quieter
+	perkLand = { id = 9126073001, volume = 0.4 }, -- the order ding
+	perkEpic = { id = 15675043410, volume = 0.6 }, -- the creator-good stinger
+	perkLegendary = { id = 12222253, volume = 0.6, layers = { "coins", "partyHorn" } }, -- the fanfare
 }

@@ -265,6 +265,24 @@ Output on Play: `[ArtLibrary] Installed N models (M already there, kept)` with n
 | X11 | Build → click a Couch (and a Rug) | Popup has 8 colour swatches; picking one recolours the cushions/rug; kept after Stop → Play | No swatches |
 | X12 | Play a few minutes | The camera only shakes on a payout at least 10× your usual van (with a "Huge payout!" toast); Settings → Camera shake Off stops it | Random shakes |
 
+## Y. Second playtest fixes + Founder Perk rolodex
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| Y1 | Build → click the starter Shelf, the starter Packing Table and the Ops Computer (stand right next to them too) | Move / Sell popup each time (Ops Computer: Move only); no Shelf/Ops window opens while Build is on; prompts come back after Done | Nothing happens, or the Shelf / Ops window opens |
+| Y2 | Wait for a van | It drives in and parks with its wheels on the road/apron, not hovering | Floating |
+| Y3 | No Packers. Warehouse: Shelf → Conveyors → Packing Table, accept an order | The box rides the rollers, turns kraft at the Table, then hops onto the Dock pile (the pile grows when it lands) | The box vanishes at the Table |
+| Y4 | Hire a Packer, accept orders | Arms reach forward under the box; at the Dock the box is set down onto the pile and stays there until the van takes it | Arms behind the back; box vanishes at the Dock |
+| Y5 | HQ: Build → Style → Wall paint | The thick roof edge changes colour with the low walls | Roof edge stays white |
+| Y6 | HQ from the road | Both planter trees stand in front of the entrance canopy, crowns fully visible | Crowns cut by the canopy |
+| Y7 | Place a Rug and a Neon Strip | Both visible on top of the floor tiles | Rug missing |
+| Y8 | Build → Decor → a locked premium item (Neon Strip) | Toast "Premium: unlock in Phone > Store (30 Credits)" and the Store opens | Mentions the Ops Computer |
+| Y9 | Walk up to a Couch (no Build) | Prompt "Colour: Charcoal"; E recolours it ("Colour changed"), next press the next colour; Build popup swatches work too | No prompt / nothing changes |
+| Y10 | DEV **Perk rolodex** | Three cards flip like a rolodex and stop one by one, with rarity colours (Basic grey, Rare blue, Epic purple, Legendary gold shimmer) and a sound per flip; Keep buttons only after all three land | Static cards |
+| Y11 | Keep a card | Toast "Rare Fast Couriers · −2s van cycle"; the rolodex closes; DEV Perk rolodex again shows "You have: …" with the total | Picks fail |
+| Y12 | DEV +100 Credits, open the rolodex, Redeal | 10 Credits spent, three new cards spin in | No change / free |
+| Y13 | Keep Angel Investor, Side Hustle or Head Start | Cash / Credits / free Shelves arrive right away | Nothing until next run |
+| Y14 | Old save with perks from before (e.g. 2× Creator Network) | They show as "+20% creator deal success" in "You have" | Lost or doubled |
+
 ## S. Save system (ProfileStore, Phase 5)
 Needs **Enable Studio Access to API Services** on (a published place). Do S1 **before** pulling the update.
 | ID | Do | Pass | Fail |

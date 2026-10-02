@@ -151,7 +151,7 @@ end
 -- Grow/shrink the pile toward the parcel count (one box per unit).
 -- If the Dock moved (new facility after a tier move), the pile is rebuilt on the new one.
 local pileDock, pileDockCFrame = nil, nil
-local function syncPile(parcels, tags)
+local function syncPile(parcels, tags, landed)
 	tags = tags or {}
 	if loading then return end
 	local _, _, dock = findPoints()
@@ -161,11 +161,14 @@ local function syncPile(parcels, tags)
 		table.clear(boxes)
 		pileDock, pileDockCFrame = dock, dock.CFrame
 	end
+	-- Boxes still riding a Conveyor or in a Packer's hands join the pile when they get here
+	local onPile = math.max(0, parcels - ShippingSignals.Held())
 	setPileLabel(dock, parcels, tags)
-	local target = math.min(MAX_BOXES, parcels)
+	local target = math.min(MAX_BOXES, onPile)
 	while #boxes < target do
 		local slot = slotCFrame(dock, #boxes + 1)
-		local box = newBox(slot * CFrame.new(0, 3, 0))
+		-- A carried box was just set down on this slot: no drop-in
+		local box = newBox(if landed then slot else slot * CFrame.new(0, 3, 0))
 		table.insert(boxes, box)
 		-- Drop into place
 		local value = Instance.new("CFrameValue")
@@ -181,6 +184,16 @@ local function syncPile(parcels, tags)
 	end
 	paintBoxes(tags)
 end
+
+ShippingSignals.NextSlot = function()
+	local _, _, dock = findPoints()
+	if not dock or #boxes >= MAX_BOXES then return nil end
+	return slotCFrame(dock, #boxes + 1)
+end
+ShippingSignals.PileChanged.Event:Connect(function(landed)
+	local data = ClientState.data
+	if data then syncPile(data.parcels or 0, data.parcelTags, landed) end
+end)
 
 local van = nil
 
@@ -269,11 +282,31 @@ local function placeholderVan()
 	return model
 end
 
+-- The van's wheels stay on whatever is under it (apron, plot, road), whatever height the
+-- VanSpawn / VanDock attachments are at
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+groundParams.IgnoreWater = true
+local function onGround(model, cf)
+	local ignore = { model, pileFolder }
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other.Character then table.insert(ignore, other.Character) end
+	end
+	for _, name in ipairs({ "WarehouseActivity", "ShelfStock" }) do
+		local f = workspace:FindFirstChild(name)
+		if f then table.insert(ignore, f) end
+	end
+	groundParams.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(cf.Position + Vector3.new(0, 3, 0), Vector3.new(0, -30, 0), groundParams)
+	if not hit then return cf end
+	return cf + Vector3.new(0, hit.Position.Y - cf.Position.Y, 0)
+end
+
 local function drive(model, from, to, seconds, onDone)
 	local value = Instance.new("CFrameValue")
 	value.Value = from
 	value.Changed:Connect(function(cf)
-		if model.Parent then model:PivotTo(cf) end
+		if model.Parent then model:PivotTo(onGround(model, cf)) end
 	end)
 	local tween = TweenService:Create(value, TweenInfo.new(seconds, Enum.EasingStyle.Sine), { Value = to })
 	tween.Completed:Connect(function()
@@ -328,7 +361,7 @@ local function arrive(payoutAt, seconds, onParked)
 			end
 		end
 	end
-	van:PivotTo(spawnAt.WorldCFrame)
+	van:PivotTo(onGround(van, spawnAt.WorldCFrame))
 	van.Parent = workspace
 	vanForPayoutAt = payoutAt
 	vanParked = false
@@ -449,6 +482,7 @@ Remotes:WaitForChild("VanVisit").OnClientEvent:Connect(function(visit)
 	if not sequenceRunning then
 		loading = true -- freeze the pile before the parcels = 0 snapshot arrives
 	end
+	ShippingSignals.Clear() -- the van takes boxes still on their way too
 	shipSequence(visit)
 end)
 

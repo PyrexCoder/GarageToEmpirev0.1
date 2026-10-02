@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local Grid = require(ReplicatedStorage.Shared.Grid)
+local Perks = require(ReplicatedStorage.Shared.Perks)
 local DataService = require(script.Parent.DataService)
 local FacilityService = require(script.Parent.FacilityService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -73,6 +74,11 @@ local COMMANDS = {
 			data.stats.totalRevenue += missing
 			data.stats.lifetimeRevenue += missing
 		end
+	end,
+
+	-- Opens the Founder Perk rolodex without selling the brand
+	DealPerks = function(_player, data)
+		data.perkChoices = Perks.Deal(Constants.PERK_CHOICES, Random.new())
 	end,
 
 	-- Phone message / random event on the next tick (≤5s)

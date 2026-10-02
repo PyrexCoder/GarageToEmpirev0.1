@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local Grid = require(ReplicatedStorage.Shared.Grid)
@@ -28,6 +29,8 @@ local Toast = require(script.Parent.Toast)
 local Theme = require(script.Parent.Theme)
 local Panels = require(script.Parent.Panels)
 local TutorialTargets = require(script.Parent.TutorialTargets)
+local UIEvents = require(script.Parent.UIEvents)
+local Prompts = require(script.Parent.Prompts)
 
 local player = Players.LocalPlayer
 local TILE_NAMES = { "Concrete", "Epoxy", "Polished" }
@@ -333,6 +336,9 @@ local function setActive(on)
 		return
 	end
 	active = on
+	-- In-world prompts (Shelf, Desk, Ops Computer) sit right on the items and would eat the
+	-- click meant to select them; they come back when Build closes
+	ProximityPromptService.Enabled = not on
 	panel.Visible = on
 	toggle.Text = if on then "Done" else "Build"
 	TutorialTargets.Tag(toggle, "BuildButton", on)
@@ -403,7 +409,7 @@ end
 -- Why an item can't be bought right now, or nil
 local function lockReason(data, itemId, def)
 	if data.facilityTier < def.tierUnlock then return "Needs " .. Constants.TIER_NAMES[def.tierUnlock] end
-	if not BuildRules.DecorUnlocked(data, itemId) then return ("Unlock in Ops Computer > Store (%d Credits)"):format(def.credits or 0) end
+	if not BuildRules.DecorUnlocked(data, itemId) then return ("Premium: unlock in Phone > Store (%d Credits)"):format(def.credits or 0) end
 	if def.max and BuildRules.OwnedCount(data, itemId) >= def.max and not BuildRules.StoredEntry(data, itemId) then
 		return ("Max %d owned"):format(def.max)
 	end
@@ -427,6 +433,11 @@ local function itemCards(data, ids, catalog)
 		local b = card(i, def.name, lines, picked, function()
 			if lock then
 				Toast.Show(def.name .. ": " .. lock)
+				-- Premium decor: straight to the Store, where it's unlocked
+				if data.facilityTier >= def.tierUnlock and not BuildRules.DecorUnlocked(data, itemId) then
+					setActive(false)
+					UIEvents.OpenStore:Fire()
+				end
 				return
 			end
 			rotation = 0
@@ -655,20 +666,43 @@ local function openPopup(entry, screenPos)
 	popup.Visible = true
 end
 
--- Placed item under a screen point (only on your own plot)
+-- Placed item under a screen point (only on your own plot). The ray only looks at the placed
+-- items (walls, beams and the roof can't get in the way); if it slips through a gap (wire
+-- shelves, chair legs) the item covering the grid cell under the pointer is used.
 local function itemAt(screenPos)
 	local plot = myPlot()
 	if not plot or not screenPos then return nil end
+	local items = plot:FindFirstChild("Items", true)
 	local ray = workspace.CurrentCamera:ScreenPointToRay(screenPos.X, screenPos.Y)
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { plot }
-	local hit = workspace:Raycast(ray.Origin, ray.Direction * 500, params)
-	local node = hit and hit.Instance
-	while node and node ~= plot do
-		local uid = node:GetAttribute("ItemUid")
-		if uid then return placedEntry(uid) end
-		node = node.Parent
+	if items then
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { items }
+		local hit = workspace:Raycast(ray.Origin, ray.Direction * 500, params)
+		local node = hit and hit.Instance
+		while node and node ~= items do
+			local uid = node:GetAttribute("ItemUid")
+			if uid then return placedEntry(uid) end
+			node = node.Parent
+		end
+	end
+	local data, buildArea = ClientState.data, myBuildArea()
+	if not data or not buildArea then return nil end
+	local planePoint = (buildArea.CFrame * CFrame.new(0, buildArea.Size.Y / 2, 0)).Position
+	local normal = buildArea.CFrame.UpVector
+	local denom = ray.Direction:Dot(normal)
+	if math.abs(denom) < 1e-4 then return nil end
+	local t = (planePoint - ray.Origin):Dot(normal) / denom
+	if t < 0 then return nil end
+	local cx, cz = Grid.CellAt(buildArea, data.facilityTier, ray.Origin + ray.Direction * t)
+	for _, entry in ipairs(data.placed) do
+		local def = BuildRules.Item(entry.itemId)
+		local x, z = Grid.Parse(entry.cell)
+		if def and x then
+			for _, c in ipairs(Grid.Cells(def.footprint, x, z, entry.rotation)) do
+				if c[1] == cx and c[2] == cz then return entry end
+			end
+		end
 	end
 	return nil
 end
@@ -886,10 +920,20 @@ cancelBtn.Activated:Connect(function()
 	renderContent()
 end)
 
+-- Couch / Rug prompt (outside Build too): next fabric colour
+Prompts.On("ColorAction", function(prompt)
+	local entry = placedEntry(prompt:GetAttribute("ItemUid"))
+	if entry then
+		Remotes.SetItemColor:FireServer(entry.uid, (entry.color or 1) % #Constants.FABRIC_COLORS + 1)
+	end
+end)
+
 -- Feedback for sells
 Remotes.ActionResult.OnClientEvent:Connect(function(action, ok, value)
 	if (action == "SellItem" or action == "SellTileUpgrade") and ok then
 		Toast.Show(("Sold for %s"):format(Format.Money(value or 0)))
+	elseif action == "SetItemColor" and ok then
+		Toast.Show("Colour changed")
 	elseif action == "SetBrandName" and ok then
 		Toast.Show(("Brand renamed to %s"):format(tostring(value)))
 	end

@@ -6,6 +6,7 @@ local StationCatalog = require(script.Parent.StationCatalog)
 local ProductCatalog = require(script.Parent.ProductCatalog)
 local StaffCatalog = require(script.Parent.StaffCatalog)
 local DecorCatalog = require(script.Parent.DecorCatalog)
+local Perks = require(script.Parent.Perks)
 
 local Economy = {}
 
@@ -338,8 +339,9 @@ function Economy.UnitPrice(data, skuId, quality)
 	return sku.sellPrice * Economy.QualityDef(quality or Economy.QualityOf(data, skuId)).price
 end
 
-function Economy.PerkStacks(data, perkId)
-	return (data.perks and data.perks[perkId]) or 0
+-- Founder Perk total (shared/Perks.lua: the sum of the values picked, capped)
+function Economy.PerkTotal(data, perkId)
+	return Perks.Total(data, perkId)
 end
 
 -- Cost of restocking `units` (quality and the Supplier Friend perk apply), rounded up
@@ -347,7 +349,7 @@ function Economy.RestockCost(data, skuId, units)
 	local sku = ProductCatalog[skuId]
 	if not sku then return math.huge end
 	units = units or sku.restockUnits
-	local discount = math.max(0.3, 1 - Economy.PerkStacks(data, "restock") * Constants.PERK_EFFECT.restock)
+	local discount = math.max(0.3, 1 - Perks.Total(data, "restock"))
 	local cost = sku.restockCost * units / sku.restockUnits * Economy.QualityDef(Economy.QualityOf(data, skuId)).restock * discount
 	return math.max(1, math.ceil(cost))
 end
@@ -375,7 +377,7 @@ function Economy.StarWeights(data, quality)
 	shiftStars(w, Economy.QualityDef(quality).starShift)
 	local followers = math.max(1, data.followers or Constants.STARTING_FOLLOWERS)
 	shiftStars(w, Constants.STAR_FOLLOWER_SHIFT * math.clamp(math.log10(followers / 100) / 4, 0, 1))
-	local perk = math.min(w[1], Economy.PerkStacks(data, "stars") * Constants.PERK_EFFECT.stars)
+	local perk = math.min(w[1], Perks.Total(data, "stars"))
 	w[1] -= perk
 	w[5] += perk
 	return w
@@ -484,7 +486,7 @@ function Economy.WagesPerTick(data)
 	for _, hire in ipairs(data.hires or {}) do
 		total += hire.wage or 0
 	end
-	return total
+	return total * (1 - Perks.Total(data, "wages")) -- Great Culture perk
 end
 
 -- Wage per tick for a candidate of `role` at `speed`
@@ -509,6 +511,7 @@ local function rawSellRate(sku, adLevel, data)
 		local marketers = Economy.StaffPower(data, "Marketer")
 		rate *= Economy.Layout(data).sellMultiplier * (1 + marketers * Constants.MARKETER_SELL_BONUS)
 		rate *= Economy.FollowerMultiplier(data)
+		rate *= 1 + Perks.Total(data, "sales") -- Brand Buzz perk
 		if data.badRep and (data.badRep[sku.id] or 0) > os.time() then
 			rate *= 0.5 -- a Big creator called this product out
 		end
@@ -544,7 +547,12 @@ function Economy.ReachPerSecond(data)
 		local sku = ProductCatalog[skuId]
 		if sku then total += Economy.ActiveAdCostPerSecond(sku, inv) * Constants.REACH_PER_AD_DOLLAR end
 	end
-	return total
+	return total * Economy.ReachMultiplier(data)
+end
+
+-- Viral Founder perk: more people reached per ad dollar
+function Economy.ReachMultiplier(data)
+	return 1 + Perks.Total(data, "reach")
 end
 
 -- Demand before the customer ceiling (Retail Placement sells outside the ceiling)
@@ -618,7 +626,7 @@ function Economy.PayoutCycleSeconds(data)
 	local base = Constants.PAYOUT_CYCLE_SECONDS[data.facilityTier] or Constants.PAYOUT_CYCLE_SECONDS[1]
 	local packers = Economy.StaffPower(data, "Packer")
 	local reduction = packers * Constants.PACKER_PAYOUT_REDUCTION_SECONDS + Economy.Layout(data).payoutReduction
-		+ Economy.PerkStacks(data, "van") * Constants.PERK_EFFECT.van
+		+ Perks.Total(data, "van")
 	return math.max(Constants.PAYOUT_MIN_CYCLE_SECONDS, base - reduction)
 end
 
@@ -638,7 +646,7 @@ end
 function Economy.AdCostPerSecond(sku, adLevel, data)
 	local cost = sku.adCostPerLevel * adLevel * Constants.DEMAND_SCALE
 	if data and cost > 0 then
-		cost *= saturation(data, sku.id, adLevel)
+		cost *= saturation(data, sku.id, adLevel) * (1 - Perks.Total(data, "ads")) -- Ad Wizard perk
 	end
 	return cost
 end

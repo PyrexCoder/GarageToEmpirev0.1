@@ -3,6 +3,7 @@ local Constants = require(script.Parent.Constants)
 local Grid = require(script.Parent.Grid)
 local StationCatalog = require(script.Parent.StationCatalog)
 local DecorCatalog = require(script.Parent.DecorCatalog)
+local Perks = require(script.Parent.Perks)
 
 local BuildRules = {}
 
@@ -34,7 +35,7 @@ function BuildRules.ItemCost(data, itemId)
 	local def = BuildRules.Item(itemId)
 	if not def then return math.huge end
 	local owned = BuildRules.OwnedCount(data, itemId)
-	return math.floor(def.baseCost * def.costGrowth ^ (owned - 1))
+	return math.floor(def.baseCost * def.costGrowth ^ (owned - 1) * (1 - Perks.Total(data, "build"))) -- Contractor perk
 end
 
 function BuildRules.DecorUnlocked(data, itemId)

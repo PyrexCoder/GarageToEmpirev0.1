@@ -13,7 +13,7 @@ local Theme = require(script.Parent.Theme)
 
 local GROUPS = {
 	{ "Money", { { "AddCash", "+$10K" }, { "AddCredits", "+100 Credits" }, { "TogglePasses", "Toggle passes" }, { "NextDay", "Next day" } } },
-	{ "Progress", { { "NextTier", "Next tier" }, { "BuyAllTiles", "All tiles" }, { "RebirthReady", "Rebirth ready" }, { "DeliverNow", "Deliver now" } } },
+	{ "Progress", { { "NextTier", "Next tier" }, { "BuyAllTiles", "All tiles" }, { "RebirthReady", "Rebirth ready" }, { "DealPerks", "Perk rolodex" }, { "DeliverNow", "Deliver now" } } },
 	{ "Orders & events", { { "RushOrder", "Rush order" }, { "BundleOrder", "Bundle order" }, { "ReturnOrder", "Return order" }, { "EventNow", "Event now" }, { "MessageNow", "Message now" } } },
 	{ "Save", { { "ResetSave", "Reset save" } } },
 }

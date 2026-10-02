@@ -158,17 +158,10 @@ return {
 	CANDIDATE_REROLL_SHARE = 0.05, -- of the role's hire cost
 	STAFF_NAMES = { "Alex", "Sam", "Jordan", "Taylor", "Riley", "Casey", "Morgan", "Jamie", "Avery", "Quinn", "Drew", "Parker", "Reese", "Skyler", "Rowan", "Emery", "Hayden", "Kai", "Nico", "Remy" },
 
-	-- Founder Perks: pick 1 of PERK_CHOICES on every Sell the Brand; they stack and persist
+	-- Founder Perks (shared/Perks.lua): the rolodex deals PERK_CHOICES cards on every Sell the
+	-- Brand (Basic → Legendary); keep 1. Redealing costs PERK_REDEAL_CREDITS.
 	PERK_CHOICES = 3,
-	FOUNDER_PERKS = {
-		{ id = "creator", name = "Creator Network", text = "+10% creator deal success" },
-		{ id = "shelf", name = "Head Start", text = "+1 free Shelf in the starter kit" },
-		{ id = "van", name = "Fast Couriers", text = "−3s van cycle" },
-		{ id = "stars", name = "Loyal Customers", text = "+5% 5★ customer odds" },
-		{ id = "restock", name = "Supplier Friend", text = "−10% restock cost" },
-		{ id = "followers", name = "Loyal Fans", text = "+10% followers kept on Sell the Brand" },
-	},
-	PERK_EFFECT = { creator = 0.1, van = 3, stars = 5, restock = 0.1, followers = 0.1 },
+	PERK_REDEAL_CREDITS = 10,
 	-- Fabric colours for colourable decor (Couch, Rug); index 1 is the default
 	FABRIC_COLORS = {
 		{ name = "Oat", color = Color3.fromRGB(232, 228, 218) },

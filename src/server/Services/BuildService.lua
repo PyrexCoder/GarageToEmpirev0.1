@@ -123,7 +123,7 @@ local function starterLayout(data)
 	})
 	ensureOpsComputer(data, true)
 	-- Head Start perk: extra free empty Shelves
-	for _ = 1, Economy.PerkStacks(data, "shelf") do
+	for _ = 1, Economy.PerkTotal(data, "shelf") do
 		placeFreeShelf(data)
 	end
 	data.layoutVersion += 1

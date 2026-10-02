@@ -13,6 +13,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
+local Perks = require(ReplicatedStorage.Shared.Perks)
 local PlayerDataSchema = require(ReplicatedStorage.Shared.PlayerDataSchema)
 local ProfileStore = require(ServerScriptService.Packages.ProfileStore)
 
@@ -189,6 +190,9 @@ function DataService.Load(player)
 	end
 	applyInventoryDefaults(data)
 	migrate(data)
+	-- Founder Perks used to be stack counts of six perks; now they're totals (rolodex rarities)
+	if source.perkVersion == nil then data.perkVersion = 0 end
+	Perks.Migrate(data)
 	data.migratedV1 = true
 	data.stats.sessionRevenue = 0
 	-- Saves from before lifetimeRevenue existed: at least this run's revenue
