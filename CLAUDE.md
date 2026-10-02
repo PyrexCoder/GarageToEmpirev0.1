@@ -21,7 +21,8 @@ src/shared   -> ReplicatedStorage/Shared   (Constants, ProductCatalog, PlayerDat
 (Studio)     -> ReplicatedStorage/ProductModels (optional per-SKU models named by skuId; shown on Shelves)
 (Studio)     -> ServerStorage/PlayerFacilityModels (Garage, Storage Unit, Warehouse, HQ — need BuildArea + Dock)
 (Studio)     -> ServerStorage/StationModels (optional real models per station/decor id)
-src/server   -> ServerScriptService        (Main/InitServer, Services/*, Packages/ProfileStore)
+src/server   -> ServerScriptService        (Main/InitServer, Services/*, Art/* (code-built models), Packages/ProfileStore)
+tools/artpreview                           (renders the Art builders to PNGs without Studio; see ART.md)
 src/client   -> StarterPlayerScripts/UI    (dashboard controllers)
 ```
 Remotes live in `ReplicatedStorage/Remotes` and are created by `InitServer` at boot.
@@ -227,7 +228,10 @@ A guided first five minutes, one step at a time, with a gold arrow on the thing 
 - **Number pops** (`Feel.Pop` + `Feel.Bump`, Dashboard): cash (payouts keep the green "+$X"; spending pops red "−$X"; other cash green), followers and Facility Rating pop their change and bump. Every Feel effect is also throttled per key to once per 0.2s.
 
 ## Phase 8 — Art pass (in progress; plan in TASKS.md)
-- **Facilities (group 1):** `FacilityService.buildPlaceholder` builds each tier's look in code (`FACILITY_LOOK`, `dressGarage/Storage/Warehouse/HQ`): shared shell (paintable `Wall*` parts, `FrontPost`s, `HeaderBeam` carrying the `Sign`, wall `Cap`, `Kerb`, `Apron` where the van parks) plus per-tier dressing. Dressing parts use `deco()` (CanQuery off so the camera doesn't snap to them; only structural ones collide) and are never named `Wall…` or `Sign`. HQ walls are a 5-stud painted base with `Glass` (collides, 0.45 transparent) above. A real model in `ServerStorage/PlayerFacilityModels` still replaces the placeholder.
+**See ART.md** (style, contracts, bake command, previews, screenshot checklist, mesh wishlist).
+- Every facility, station, decor item, the van (+ gold VIP van) and all 15 products are part-based models built in `src/server/Art` (`ArtKit` palette/helpers; `Facilities`, `Stations`, `Decor`, `Vehicles`, `Products`). `InitServer` calls `ArtLibrary.Install()` first: missing models go into `ServerStorage/PlayerFacilityModels`, `ServerStorage/StationModels`, `ReplicatedStorage/Vehicles`, `ReplicatedStorage/ProductModels` (tagged `GeneratedArt`); existing models are kept. Baking into the place: `require(game.ServerScriptService.Art.ArtLibrary).Install({ replace = true })` in the command bar.
+- Style: soft white, light oak, matte black, one accent (the UI blue). 1 m ≈ 3 studs.
+- Hooks: `FacilityService` uses `Shelf_2` / `Shelf_3` for upgraded Shelves and `Facilities.Build` as its fallback building; `ShippingController` uses `DeliveryVanVIP` for VIP owners and writes the brand on every van `Sign` part.
 
 ## Style
 Clean, bright, modern startup/e-commerce dashboard. Not cartoonish.

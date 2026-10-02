@@ -22,7 +22,11 @@ for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRe
 	end
 end
 
--- 2. Services
+-- 2. Code-built art (facilities, stations, decor, van, products) into the model folders;
+-- models already there (made in Studio) are kept
+require(script.Parent.Parent.Art.ArtLibrary).Install()
+
+-- 3. Services
 local Services = script.Parent.Parent.Services
 local DataService = require(Services.DataService)
 local ProductService = require(Services.ProductService)

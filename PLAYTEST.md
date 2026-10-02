@@ -236,16 +236,18 @@ Sound on. Settings → Skip tutorial first (or Reset save → Skip). Have the DE
 | V11 | Hire Customer Service, let it auto-accept several orders in one tick | One ding, not a burst | Machine-gun dings |
 | V12 | (Anytime) creator DM result (Message now → accept → wait) | Bright sting on "posted your…", low decline tone on a scam/dud; followers pop | — |
 
-## W. Art pass checkpoints (Phase 8)
-Only applies when `ServerStorage/PlayerFacilityModels` has no model for the tier (the code-built building is used). Take a screenshot at each step from the front of the plot and one from inside, and send them.
+## W. Art pass (Phase 8)
+Output on Play: `[ArtLibrary] Installed N models (M already there, kept)` with no warnings. Screenshots per group are listed in ART.md → Screenshot checklist.
 | ID | Do | Pass | Fail |
 |---|---|---|---|
-| W1 | Reset save → look at the Garage from the road | Brick walls, dark header beam with the brand sign sitting on it, rolled-up door drum under the beam, porch light, windows on both side walls, concrete apron in front | Sign floating in the air, walls grey boxes |
-| W2 | DEV Next tier → Storage Unit | Ribbed steel walls, orange roll-up door band, orange Dock, two yellow bollards on the apron | Bollards on the van's path |
-| W3 | DEV Next tier → Warehouse | Concrete walls with panel lines, blue steel columns along the inside walls, trusses with lit high-bay lights overhead, black bumpers + yellow posts either side of the Dock | Camera snapping into trusses |
-| W4 | DEV Next tier → HQ | Low painted base with glass above, dark mullions and parapet, entrance canopy with a blue light strip, bigger sign with a blue glowing border, two planters with bushes | Can walk through the glass |
-| W5 | Build → Style → wall paint at each tier | Only the wall surfaces (HQ: the low base) change colour; trims keep theirs | Trim or glass repainted |
-| W6 | Wait for a van at each tier | Van parks on the apron at the Dock; parcels load; nothing clips through the canopy or bollards | Van inside a planter |
+| W1 | Reset save, look at the Garage, then DEV Next tier ×3 | White walls, black portal and header beam with your sign on it, blue Dock with a black edge, apron with two white bay lines. Garage: rolled door, oak joists, windows. Storage Unit: black roll-up door, black pilasters, oak band inside. Warehouse: glass band up top, black columns + trusses, pendant lights, oak slat wall. HQ: glass walls with black mullions, white roof edge, oak canopy + light line, planters with trees, blue glow behind the sign | Grey boxes (art didn't install), sign floating |
+| W2 | Build → Style → wall paint | Only the white wall surfaces change (HQ: the low base) | Trim, glass or posts repainted |
+| W3 | Place one of each station; upgrade a Shelf to Metal and (Warehouse) Pallet Rack | Wire = black wire rack, Metal = white frame + oak shelves, Pallet Rack = black uprights, blue beams, pallets; product sits on every level | Same model at every level, boxes floating |
+| W4 | Hire at a Desk | Staff figure sits in the black office chair facing the monitor | Figure inside the desk |
+| W5 | Ops Computer prompt | "Manage Business" still opens | No prompt |
+| W6 | Van at each tier; set a brand name; DEV Toggle passes | White van with blue stripe parks on the apron, brand on both sides; VIP: gold van, black trim | Van inside the building, no sign |
+| W7 | Stock a few products | Each shows as its own shape on the boards (folded tees, candle jars, sneakers…), flush on the board | Floating or sunk into the board |
+| W8 | Place every decor item | Snake plant, palm, easel print, sofa, rug, neon "#", floor light strip, gold planter with tree; nothing overlaps neighbouring cells badly | — |
 
 ## S. Save system (ProfileStore, Phase 5)
 Needs **Enable Studio Access to API Services** on (a published place). Do S1 **before** pulling the update.

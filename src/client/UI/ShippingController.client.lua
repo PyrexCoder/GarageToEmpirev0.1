@@ -283,33 +283,37 @@ local function arrive(payoutAt, seconds, onParked)
 		return
 	end
 	local folder = ReplicatedStorage:FindFirstChild("Vehicles")
-	local template = folder and folder:FindFirstChild("DeliveryVan")
+	local data = ClientState.data
+	local vip = data and data.gamepasses and data.gamepasses.VIPBrandPack
+	-- VIP Brand Pack: the gold van when there is one (else the normal van gets recoloured below)
+	local vipTemplate = vip and folder and folder:FindFirstChild("DeliveryVanVIP")
+	local template = vipTemplate or (folder and folder:FindFirstChild("DeliveryVan"))
 	van = if template then template:Clone() else placeholderVan()
 	for _, d in ipairs(van:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.Anchored, d.CanCollide = true, false
 		end
 	end
-	-- Brand name on the van's Sign part (Right face on the placeholder, Front otherwise)
-	local sign = van:FindFirstChild("Sign", true)
-	local data = ClientState.data
-	if sign and sign:IsA("BasePart") and data and data.brandName ~= "" then
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = if template then Enum.NormalId.Front else Enum.NormalId.Right
-		local text = Instance.new("TextLabel")
-		text.Size = UDim2.fromScale(1, 1)
-		-- Same sign style as the facility sign
-		local style = Constants.SIGN_STYLES[data.signStyle or 1] or Constants.SIGN_STYLES[1]
-		text.BackgroundColor3 = style.back
-		text.Font = Enum.Font[style.font]
-		text.TextScaled = true
-		text.TextColor3 = style.text
-		text.Text = data.brandName
-		text.Parent = gui
-		gui.Parent = sign
+	-- Brand name on every Sign part (one per side; Right face on the placeholder, Front otherwise)
+	for _, sign in ipairs(van:GetDescendants()) do
+		if sign.Name == "Sign" and sign:IsA("BasePart") and data and data.brandName ~= "" then
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = if template then Enum.NormalId.Front else Enum.NormalId.Right
+			local text = Instance.new("TextLabel")
+			text.Size = UDim2.fromScale(1, 1)
+			-- Same sign style as the facility sign
+			local style = Constants.SIGN_STYLES[data.signStyle or 1] or Constants.SIGN_STYLES[1]
+			text.BackgroundColor3 = style.back
+			text.Font = Enum.Font[style.font]
+			text.TextScaled = true
+			text.TextColor3 = style.text
+			text.Text = data.brandName
+			text.Parent = gui
+			gui.Parent = sign
+		end
 	end
-	-- VIP Brand Pack: gold van body
-	if data and data.gamepasses and data.gamepasses.VIPBrandPack then
+	-- VIP Brand Pack without a gold van model: recolour the body
+	if vip and not vipTemplate then
 		for _, d in ipairs(van:GetDescendants()) do
 			if d:IsA("BasePart") and (d.Name == "Body" or d.Name == "Cab" or d:GetAttribute("Paint") == "body") then
 				d.Color = Color3.fromRGB(212, 175, 55)

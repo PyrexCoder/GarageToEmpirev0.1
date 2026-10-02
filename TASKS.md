@@ -270,15 +270,19 @@ Packing stays automatic; AutoRestock gamepass and Buyer staff stay the automated
 - [x] Phone on narrow screens: fits the height, clear of the jump button; Phone button bottom centre on touch; Facility card collapses on phones
 - [ ] Verify with Studio's device emulator, iPhone and a small Android (PLAYTEST.md section U)
 
-## Phase 8 — Art pass (code-built placeholders; real models in ServerStorage still override them)
-Screenshot checkpoint after each group (PLAYTEST.md section W) before starting the next.
-- [x] Group 1 — Facilities: Garage (brick, rolled-up door, windows), Storage Unit (ribbed steel, orange roll-up door, bollards), Warehouse (concrete panels, steel columns, trusses + high-bay lights, dock bumpers), HQ (glass curtain wall, parapet, lit canopy, planters); shared header beam carrying the sign, wall cap, apron
-- [ ] Checkpoint 1: screenshots of all four tiers (W1–W6)
-- [ ] Group 2 — Stations: Shelf levels, Packing Table, Desk, Ops Computer, Ring Light, Conveyor, Server Rack
-- [ ] Group 3 — Decor: plants, palm, poster, couch, rug, neon sign/strip, gold plant
-- [ ] Group 4 — Product boxes on shelves, parcels and delivery van
-- [ ] Group 5 — World: plots, road, Top Brands board, lighting/sky
-- [ ] Group 6 — HUD polish pass (icons as Frames, spacing, colour check)
+## Phase 8 — Art pass (code-built part models — see ART.md)
+- [x] Preview harness: `tools/artpreview` renders the builders without Studio
+- [x] Group 1 — Facilities: Garage, Storage Unit, Warehouse, HQ (BuildArea, Dock, VanSpawn/VanDock, Sign + BrandGui)
+- [ ] Checkpoint 1 screenshots (ART.md checklist 1)
+- [x] Group 2 — Stations: Shelf (Wire / Metal / Pallet Rack look different), PackingTable, Desk + chair + monitor, RingLight, Conveyor, ServerRack, OpsComputer
+- [ ] Checkpoint 2 screenshots
+- [x] Group 3 — Delivery van + gold VIP van
+- [ ] Checkpoint 3 screenshots
+- [x] Group 4 — Product models for all 15 SKUs
+- [ ] Checkpoint 4 screenshots
+- [x] Group 5 — Decor items
+- [ ] Checkpoint 5 screenshots
+- [ ] Later: World (plots, road, board, lighting), HUD polish, meshes from the ART.md wishlist
 
 ## Phase 7 — Feel (built — test with PLAYTEST.md section V)
 - [x] Sounds (ids in `shared/Sounds.lua`): payout cha-ching sized by payout, order ding, phone buzz, creator good/bad, tier-up fanfare, Sell the Brand fanfare, purchase click, build place/sell, error buzz
