@@ -53,9 +53,7 @@ local function finish(m, primary)
 	local lo, hi = bounds(m)
 	local size = hi - lo
 	local biggest = math.max(size.X, size.Y, size.Z)
-	m.PrimaryPart = primary
-	m.WorldPivot = CFrame.new((lo.X + hi.X) / 2, lo.Y + 0.4 * biggest, (lo.Z + hi.Z) / 2)
-	return m
+	return Kit.setPivot(m, primary, CFrame.new((lo.X + hi.X) / 2, lo.Y + 0.4 * biggest, (lo.Z + hi.Z) / 2))
 end
 
 -- Folded garment: slab with a fold line, collar notch at the front (−X) end

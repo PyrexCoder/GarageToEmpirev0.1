@@ -28,13 +28,17 @@ Palette and part helpers live in `Art/ArtKit.lua`. Decorative pieces use `Kit.de
 not raycast, so the camera and clicks pass through).
 
 ## Contracts (don't break these when editing)
+- **Pivots:** set with `Kit.setPivot` / `Kit.finish`, which sets `PrimaryPart.PivotOffset` — Roblox
+  ignores `WorldPivot` when a model has a PrimaryPart. The preview tool warns if a pivot is off.
 - **Facilities:** pivot at base centre, open front facing −Z; `BuildArea` (cols×4 × rows×4,
   top y = 1.2); `Dock` on the BuildArea's front edge; `Wall…` parts take wall paint (nothing else
   is named Wall… or Sign); `Sign` with a `BrandGui` SurfaceGui on its Front face; `EntryPoint`,
   `VanDock` (on the apron), `VanSpawn` Attachments on `Floor`. Wall dressing stays inside the
   4-stud margin around the grid.
 - **Stations:** footprint = catalog cells × 4 studs (x by z at rotation 0), pivot at base centre.
-  Shelves need `Board1`–`Board3` and are open on ±X. Desk chair at z = −1.6, seat top y ≈ 2
+  Shelves need `Board1`–`Board3` and are open on ±X. Conveyor runs along Z with `Paint = "status"`
+  lights; `Conveyor_Junction` is used where a chain turns or branches. Colourable decor tags its
+  fabric parts `Paint = "fabric"`. Desk chair at z = −1.6, seat top y ≈ 2
   (seated staff). OpsComputer gets its prompt on the PrimaryPart.
 - **Van:** pivot on the ground under its centre, nose −Z; body panels `Paint = "body"`; a `Sign`
   part per side (brand on the Front face).

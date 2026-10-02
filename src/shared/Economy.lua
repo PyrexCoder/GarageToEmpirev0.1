@@ -46,7 +46,7 @@ function Economy.Layout(data)
 			for _, c in ipairs(cells) do
 				lowest = math.min(lowest, data.tiles[Grid.Key(c[1], c[2])] or 0)
 			end
-			local station = { id = entry.itemId, cells = cells, bonus = 1 + Constants.TILE_EFFECT_BONUS * lowest }
+			local station = { id = entry.itemId, uid = entry.uid, cells = cells, bonus = 1 + Constants.TILE_EFFECT_BONUS * lowest }
 			table.insert(stations, station)
 			for _, c in ipairs(cells) do
 				occupant[Grid.Key(c[1], c[2])] = station
@@ -115,6 +115,68 @@ function Economy.Layout(data)
 			result.followersPerMinute += (Constants.RINGLIGHT_FOLLOWERS_PER_MIN[tier] or 0) * s.bonus
 		elseif s.id == "ServerRack" then
 			result.serverRacks = math.min(StationCatalog.ServerRack.max, result.serverRacks + 1)
+		end
+	end
+
+	-- Conveyor network (for drawing and the boxes that ride it):
+	--   conveyors[cellKey] = { x, z, linked, e, w, n, s } — e/w/n/s: connects to a Conveyor, Shelf
+	--     or Packing Table on that side (e = +x, n = +z)
+	--   routes[shelfUid] = { cells = { cellKey… } along the conveyors, table = Packing Table uid }
+	--     for every Shelf that's linked (empty cells when it touches the table directly)
+	result.conveyors, result.routes = {}, {}
+	local SIDES = { e = { 1, 0 }, w = { -1, 0 }, n = { 0, 1 }, s = { 0, -1 } }
+	local dist, nextKey, tableOf = {}, {}, {} -- BFS from table-adjacent conveyors outward
+	local frontier = {}
+	for _, st in ipairs(stations) do
+		if st.id == "Conveyor" then
+			local c = st.cells[1]
+			local info = { x = c[1], z = c[2], linked = linked[st] == true }
+			for side, d in pairs(SIDES) do
+				local n = occupant[Grid.Key(c[1] + d[1], c[2] + d[2])]
+				info[side] = n ~= nil and (n.id == "Conveyor" or n.id == "Shelf" or n.id == "PackingTable")
+				if n and n.id == "PackingTable" and dist[Grid.Key(c[1], c[2])] == nil then
+					dist[Grid.Key(c[1], c[2])] = 0
+					tableOf[Grid.Key(c[1], c[2])] = n.uid
+					table.insert(frontier, Grid.Key(c[1], c[2]))
+				end
+			end
+			result.conveyors[Grid.Key(c[1], c[2])] = info
+		end
+	end
+	local head = 1
+	while head <= #frontier do
+		local key = frontier[head]
+		head += 1
+		local x, z = Grid.Parse(key)
+		for _, d in pairs(SIDES) do
+			local nk = Grid.Key(x + d[1], z + d[2])
+			local n = occupant[nk]
+			if n and n.id == "Conveyor" and dist[nk] == nil then
+				dist[nk] = dist[key] + 1
+				nextKey[nk] = key
+				tableOf[nk] = tableOf[key]
+				table.insert(frontier, nk)
+			end
+		end
+	end
+	for _, st in ipairs(stations) do
+		if st.id == "Shelf" and st.uid then
+			local best, bestDist, direct = nil, math.huge, nil
+			for key in pairs(neighbourKeys(st.cells)) do
+				local n = occupant[key]
+				if n and n.id == "PackingTable" then direct = n.uid end
+				if dist[key] and dist[key] < bestDist then best, bestDist = key, dist[key] end
+			end
+			if direct then
+				result.routes[st.uid] = { cells = {}, table = direct }
+			elseif best then
+				local cells, key = {}, best
+				while key do
+					table.insert(cells, key)
+					key = nextKey[key]
+				end
+				result.routes[st.uid] = { cells = cells, table = tableOf[best] }
+			end
 		end
 	end
 

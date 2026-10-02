@@ -1,6 +1,6 @@
 -- Station models (Phase 8 art pass), built at the origin, pivot at the base centre.
 --   Stations.Build(name) for: Shelf, Shelf_2, Shelf_3 (Metal, Pallet Rack), PackingTable, Desk,
---   OpsComputer, RingLight, Conveyor, ServerRack. Installed to ServerStorage/StationModels.
+--   OpsComputer, RingLight, Conveyor, Conveyor_Junction, ServerRack. Installed to ServerStorage/StationModels.
 -- Footprints match StationCatalog at rotation 0 (cells × 4 studs, x by z), inset 0.2 per side.
 -- Contracts:
 --   * Shelves: `Board1`–`Board3` parts (ShelfStockController stacks product on their tops);
@@ -264,24 +264,55 @@ local function ringLight()
 end
 
 -- Conveyor ------------------------------------------------------------------------------------
--- Roller conveyor running along Z (chains with the next tile), black frame, steel rollers
+-- FacilityService turns each Conveyor to follow its chain: straight pieces run along their
+-- neighbours, corners / branches use the junction. Parts tagged Paint = "status" light up in the
+-- accent when the chain reaches a Packing Table (and stay dark when it doesn't).
+local function statusLight(m, size, cf)
+	local p = Kit.deco(m, "Status", size, cf, Kit.CHARCOAL, Kit.Neon)
+	p:SetAttribute("Paint", "status")
+	return p
+end
+
+-- Straight roller conveyor running along Z
 local function conveyor()
 	local m = Kit.model("Conveyor")
-	local len, w, y = 3.8, 3.2, 1.3
+	local len, w, y = 4, 3.2, 1.3
 	local first
 	for _, sx in ipairs({ -1, 1 }) do
 		local rail = Kit.box(m, "Rail", Vector3.new(0.15, 0.5, len), CFrame.new(sx * w / 2, y, 0), Kit.BLACK, Kit.Metal)
 		first = first or rail
+		statusLight(m, Vector3.new(0.08, 0.06, len - 0.3), CFrame.new(sx * w / 2, y + 0.27, 0))
 		for _, sz in ipairs({ -1, 1 }) do
-			Kit.box(m, "Leg", Vector3.new(0.15, y - 0.25, 0.15), CFrame.new(sx * (w / 2 - 0.05), (y - 0.25) / 2, sz * (len / 2 - 0.3)), Kit.BLACK, Kit.Metal)
+			Kit.box(m, "Leg", Vector3.new(0.15, y - 0.25, 0.15), CFrame.new(sx * (w / 2 - 0.05), (y - 0.25) / 2, sz * (len / 2 - 0.4)), Kit.BLACK, Kit.Metal)
 		end
 	end
 	Kit.deco(m, "CrossBar", Vector3.new(w, 0.12, 0.12), CFrame.new(0, 0.4, 0), Kit.BLACK, Kit.Metal)
 	for _, z in ipairs(Kit.spaced(-len / 2 + 0.25, len / 2 - 0.25, 0.42)) do
 		Kit.cyl(m, "Roller", w - 0.15, 0.3, CFrame.new(0, y + 0.08, z), Color3.fromRGB(196, 198, 202), Kit.Metal, { collide = false, query = false })
 	end
+	-- Invisible walkable top surface
 	Kit.box(m, "Deck", Vector3.new(w - 0.2, 0.05, len), CFrame.new(0, y + 0.2, 0), Kit.CHARCOAL, Kit.Smooth, { transparency = 1 })
 	return Kit.finish(m, first)
+end
+
+-- Junction: a ball-transfer table where the chain turns or branches (no side rails)
+local function conveyorJunction()
+	local m = Kit.model("Conveyor_Junction")
+	local w, y = 3.6, 1.3
+	local top = Kit.box(m, "Table", Vector3.new(w, 0.25, w), CFrame.new(0, y, 0), Kit.CHARCOAL, Kit.Metal)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			Kit.box(m, "Leg", Vector3.new(0.15, y - 0.12, 0.15), CFrame.new(sx * (w / 2 - 0.25), (y - 0.12) / 2, sz * (w / 2 - 0.25)), Kit.BLACK, Kit.Metal)
+			Kit.deco(m, "CornerPost", Vector3.new(0.3, 0.45, 0.3), CFrame.new(sx * (w / 2 - 0.15), y + 0.3, sz * (w / 2 - 0.15)), Kit.BLACK, Kit.Metal)
+		end
+	end
+	for _, x in ipairs(Kit.spaced(-1.2, 1.2, 0.8)) do
+		for _, z in ipairs(Kit.spaced(-1.2, 1.2, 0.8)) do
+			Kit.ball(m, "Ball", 0.35, CFrame.new(x, y + 0.17, z), Color3.fromRGB(196, 198, 202), Kit.Metal, { collide = false, query = false })
+		end
+	end
+	statusLight(m, Vector3.new(1.2, 0.06, 1.2), CFrame.new(0, y + 0.14, 0))
+	return Kit.finish(m, top)
 end
 
 -- Server Rack ---------------------------------------------------------------------------------
@@ -312,9 +343,9 @@ end
 local BUILDERS = {
 	Shelf = shelfWire, Shelf_2 = shelfMetal, Shelf_3 = shelfPallet,
 	PackingTable = packingTable, Desk = desk, OpsComputer = opsComputer,
-	RingLight = ringLight, Conveyor = conveyor, ServerRack = serverRack,
+	RingLight = ringLight, Conveyor = conveyor, Conveyor_Junction = conveyorJunction, ServerRack = serverRack,
 }
-Stations.Names = { "Shelf", "Shelf_2", "Shelf_3", "PackingTable", "Desk", "OpsComputer", "RingLight", "Conveyor", "ServerRack" }
+Stations.Names = { "Shelf", "Shelf_2", "Shelf_3", "PackingTable", "Desk", "OpsComputer", "RingLight", "Conveyor", "Conveyor_Junction", "ServerRack" }
 
 function Stations.Build(name)
 	local builder = BUILDERS[name]

@@ -123,8 +123,9 @@ local function customerModel()
 	piece(Vector3.new(0.9, 2, 1), Vector3.new(-1.5, 3, 0), shirt) -- arms
 	piece(Vector3.new(0.9, 2, 1), Vector3.new(1.5, 3, 0), shirt)
 	piece(Vector3.new(1.2, 1.2, 1.2), Vector3.new(0, 4.6, 0), skin) -- head
+	torso.PivotOffset = torso.CFrame:Inverse() -- pivot at the feet (WorldPivot is ignored with a PrimaryPart)
 	model.PrimaryPart = torso
-	model.WorldPivot = CFrame.new(0, 0, 0) -- pivot at the feet
+	model.WorldPivot = CFrame.new(0, 0, 0)
 	return model
 end
 

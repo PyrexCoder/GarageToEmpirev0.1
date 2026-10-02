@@ -70,6 +70,11 @@ function render()
 	m.section(-3, "SOUND")
 	volumeRow(-2, "Master volume", "Everything the game plays", 1)
 	volumeRow(-1, "Sound effects", "Cha-chings, dings, buzzes, fanfares", 2)
+	local shakeOn = not (data and data.settings and data.settings.shake == false)
+	m.actionRow(0, "Camera shake", "A short shake on a huge payout (10x your usual van)", if shakeOn then "On" else "Off",
+		if shakeOn then "Primary" else "Secondary", function()
+			Remotes.SetShake:FireServer(not shakeOn)
+		end)
 	m.section(1, "TUTORIAL")
 	local active = Tutorial.Active(data)
 	local status = if active then ("On step %d of %d"):format(data.tutorialStep, #Tutorial.Steps) else "Finished or skipped"

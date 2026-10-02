@@ -28,7 +28,8 @@ local function shell(m, tier, s)
 	local wallH = s.wallHeight or H
 	local floor = Kit.box(m, "Floor", Vector3.new(W, 1, D), CFrame.new(0, 0.5, 0), Kit.CONCRETE, Kit.Concrete)
 	local walls = {
-		Kit.box(m, "WallBack", Vector3.new(W, wallH, 1), CFrame.new(0, wallH / 2 + 1, D / 2 - 0.5), Kit.WHITE, Kit.Plaster),
+		-- Back wall fits between the side walls (overlapping ends would share faces and flicker)
+		Kit.box(m, "WallBack", Vector3.new(W - 2, wallH, 1), CFrame.new(0, wallH / 2 + 1, D / 2 - 0.5), Kit.WHITE, Kit.Plaster),
 		Kit.box(m, "WallLeft", Vector3.new(1, wallH, D), CFrame.new(-W / 2 + 0.5, wallH / 2 + 1, 0), Kit.WHITE, Kit.Plaster),
 		Kit.box(m, "WallRight", Vector3.new(1, wallH, D), CFrame.new(W / 2 - 0.5, wallH / 2 + 1, 0), Kit.WHITE, Kit.Plaster),
 	}
@@ -44,11 +45,12 @@ local function shell(m, tier, s)
 		end
 		Kit.deco(m, "Coping", Vector3.new(W + 0.3, 0.35, 1.3), CFrame.new(0, H + 1.17, D / 2 - 0.5), Kit.BLACK)
 	end
-	-- Front portal: two posts and the header beam the sign sits on
+	-- Front portal: two posts and the header beam the sign sits on. They stand 0.05 proud of the
+	-- wall faces so no two faces share a plane (coplanar faces flicker)
 	for _, side in ipairs({ -1, 1 }) do
-		Kit.box(m, "PortalPost", Vector3.new(1.2, H, 1.2), CFrame.new(side * (W / 2 - 0.6), H / 2 + 1, -D / 2 + 0.6), Kit.BLACK)
+		Kit.box(m, "PortalPost", Vector3.new(1.3, H, 1.3), CFrame.new(side * (W / 2 - 0.6), H / 2 + 1, -D / 2 + 0.6), Kit.BLACK)
 	end
-	Kit.box(m, "HeaderBeam", Vector3.new(W, 1.6, 1.2), CFrame.new(0, H + 0.2, -D / 2 + 0.6), Kit.BLACK, Kit.Smooth, { query = false })
+	Kit.box(m, "HeaderBeam", Vector3.new(W + 0.1, 1.6, 1.3), CFrame.new(0, H + 0.2, -D / 2 + 0.6), Kit.BLACK, Kit.Smooth, { query = false })
 
 	-- Apron (where the van parks) with two white bay lines either side of the Dock
 	Kit.box(m, "Apron", Vector3.new(W, 1, APRON_LENGTH), CFrame.new(0, 0.5, -D / 2 - APRON_LENGTH / 2), Kit.STONE, Kit.Concrete)
@@ -105,11 +107,14 @@ end
 
 -- A window on a side wall: black frame and glass, on both faces of the wall
 local function sideWindow(m, side, W, z, y, w, h)
+	-- On both faces of the wall; frame, glass and bar each stand a little further out so no
+	-- faces are coplanar (which flickers)
 	for _, face in ipairs({ 1, -1 }) do
-		local x = side * (W / 2 - 0.5 + face * 0.55)
-		Kit.deco(m, "WindowFrame", Vector3.new(0.12, h + 0.6, w + 0.6), CFrame.new(x, y, z), Kit.BLACK)
-		Kit.deco(m, "WindowGlass", Vector3.new(0.14, h, w), CFrame.new(x, y, z), Kit.GLASS, Kit.Glass, { transparency = 0.15, reflectance = 0.1 })
-		Kit.deco(m, "WindowBar", Vector3.new(0.16, h, 0.15), CFrame.new(x, y, z), Kit.BLACK)
+		local wallFace = side * (W / 2 - 0.5 + face * 0.5)
+		local out = side * face
+		Kit.deco(m, "WindowFrame", Vector3.new(0.1, h + 0.6, w + 0.6), CFrame.new(wallFace + out * 0.07, y, z), Kit.BLACK)
+		Kit.deco(m, "WindowGlass", Vector3.new(0.04, h, w), CFrame.new(wallFace + out * 0.15, y, z), Kit.GLASS, Kit.Glass, { transparency = 0.15, reflectance = 0.1 })
+		Kit.deco(m, "WindowBar", Vector3.new(0.06, h, 0.15), CFrame.new(wallFace + out * 0.2, y, z), Kit.BLACK)
 	end
 end
 

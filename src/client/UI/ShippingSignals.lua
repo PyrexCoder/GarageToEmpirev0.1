@@ -4,4 +4,8 @@
 --   ShippingSignals.CashArrived:Fire(amount)  -- ShippingController, after the sequence
 local ShippingSignals = {}
 ShippingSignals.CashArrived = Instance.new("BindableEvent")
+-- Restock crates left at the Dock for the Packers to carry ({ [skuId] = units });
+-- HasPackers() is set by WarehouseActivity (number of walking Packers)
+ShippingSignals.Unload = Instance.new("BindableEvent")
+ShippingSignals.HasPackers = function() return 0 end
 return ShippingSignals

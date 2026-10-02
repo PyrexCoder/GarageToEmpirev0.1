@@ -47,7 +47,16 @@ def build(calls):
     if res.returncode != 0 or "error" in res.stderr.lower():
         print(res.stdout[-3000:], res.stderr[-3000:])
         sys.exit(1)
-    return [json.loads(line) for line in res.stdout.splitlines() if line.startswith("{")]
+    models = [json.loads(line) for line in res.stdout.splitlines() if line.startswith("{")]
+    for m in models:
+        # Pivot check: everything but products pivots at the base centre facing −Z
+        px, py, pz = m["pivot"]
+        lx, ly, lz = m["pivotLook"]
+        if abs(lx) > 1e-3 or abs(ly) > 1e-3 or lz > -0.999:
+            print(f"PIVOT WARNING {m['model']}: pivot is rotated (look {m['pivotLook']})")
+        if m.get("checkOrigin", True) and (abs(px) > 1e-3 or abs(pz) > 1e-3 or (abs(py) > 1e-3 and not m["model"].islower())):
+            print(f"PIVOT WARNING {m['model']}: pivot at {m['pivot']}, expected the base centre (0, 0, 0)")
+    return models
 
 
 # Geometry -------------------------------------------------------------------------------

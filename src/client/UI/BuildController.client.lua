@@ -250,6 +250,20 @@ moveBtn.ZIndex = 6
 local sellBtn = textButton(popup, "Sell", UDim2.new(1, 0, 0, 28), COLORS.Invalid)
 sellBtn.LayoutOrder = 3
 sellBtn.ZIndex = 6
+-- Colour swatches for colourable decor (Couch, Rug)
+local swatchRow = Instance.new("Frame")
+swatchRow.LayoutOrder = 4
+swatchRow.Size = UDim2.new(1, 0, 0, 0)
+swatchRow.AutomaticSize = Enum.AutomaticSize.Y
+swatchRow.BackgroundTransparency = 1
+swatchRow.Visible = false
+swatchRow.ZIndex = 6
+swatchRow.Parent = popup
+local swatchGrid = Instance.new("UIGridLayout")
+swatchGrid.CellSize = UDim2.new(0, 34, 0, 24)
+swatchGrid.CellPadding = UDim2.new(0, 4, 0, 4)
+swatchGrid.SortOrder = Enum.SortOrder.LayoutOrder
+swatchGrid.Parent = swatchRow
 local popupUid = nil
 
 -- Touch action bar (above the Build button while a tool is active)
@@ -608,6 +622,33 @@ local function openPopup(entry, screenPos)
 		popupTitle.Text ..= " · " .. (sku and sku.name or entry.assignedSku)
 	end
 	sellBtn.Visible = not (def and def.locked)
+	-- Fabric swatches (selected one outlined)
+	for _, child in ipairs(swatchRow:GetChildren()) do
+		if child:IsA("GuiButton") then child:Destroy() end
+	end
+	swatchRow.Visible = def ~= nil and def.colorable == true
+	if swatchRow.Visible then
+		for index, fabric in ipairs(Constants.FABRIC_COLORS) do
+			local swatch = Instance.new("TextButton")
+			swatch.LayoutOrder = index
+			swatch.Text = ""
+			swatch.BackgroundColor3 = fabric.color
+			swatch.ZIndex = 7
+			swatch.Parent = swatchRow
+			corner(swatch, 6)
+			if (entry.color or 1) == index then
+				local ring = Instance.new("UIStroke")
+				ring.Thickness = 2
+				ring.Color = COLORS.Text
+				ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+				ring.Parent = swatch
+			end
+			swatch.Activated:Connect(function()
+				Remotes.SetItemColor:FireServer(entry.uid, index)
+				popup.Visible = false
+			end)
+		end
+	end
 	sellBtn.Text = ("Sell for %s"):format(Format.Money(math.floor((entry.paid or 0) * Constants.SELL_REFUND)))
 	local k = Theme.ScreenScale() -- the Build screen is scaled; screen positions are not
 	popup.Position = UDim2.new(0, screenPos.X / k + 12, 0, screenPos.Y / k - 20)

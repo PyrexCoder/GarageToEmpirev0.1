@@ -20,8 +20,9 @@ return {
 	tutorialStep = 1,
 	tutorialReplay = false,
 
-	-- Player settings (Settings window): volumes 0–1; SFX plays at master × sfx
-	settings = { master = 1, sfx = 1 },
+	-- Player settings (Settings window): volumes 0–1; SFX plays at master × sfx; shake = camera
+	-- shake on huge payouts
+	settings = { master = 1, sfx = 1, shake = true },
 
 	cash = Constants.STARTING_CASH,
 	facilityTier = 1,

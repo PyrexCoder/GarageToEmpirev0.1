@@ -33,7 +33,7 @@ Kit.Neon = Enum.Material.Neon
 Kit.Concrete = Enum.Material.Concrete
 Kit.Fabric = Enum.Material.Fabric
 Kit.Cardboard = Enum.Material.Cardboard
-Kit.Grass = Enum.Material.LeafyGrass
+Kit.Grass = Enum.Material.Grass -- classic part grass takes the part colour (LeafyGrass looked like wood)
 Kit.Rubber = Enum.Material.Rubber
 Kit.Plaster = Enum.Material.Plaster
 
@@ -112,11 +112,18 @@ function Kit.spaced(from, to, step)
 	return out
 end
 
+-- Sets the model's pivot. With a PrimaryPart, Roblox uses PrimaryPart.CFrame * PivotOffset as
+-- the model's pivot and ignores WorldPivot, so the offset is what has to be set.
+function Kit.setPivot(model, primary, pivot)
+	primary.PivotOffset = primary.CFrame:Inverse() * pivot
+	model.PrimaryPart = primary
+	model.WorldPivot = pivot
+	return model
+end
+
 -- Pivot at the base centre (origin), facing −Z
 function Kit.finish(model, primary)
-	model.PrimaryPart = primary
-	model.WorldPivot = CFrame.new(0, 0, 0)
-	return model
+	return Kit.setPivot(model, primary, CFrame.new(0, 0, 0))
 end
 
 return Kit

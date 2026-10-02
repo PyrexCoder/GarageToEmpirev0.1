@@ -186,6 +186,12 @@ local van = nil
 
 -- Restock crates fly from the van to the product's first Shelf
 local function unloadCrates(delivered, onDone)
+	-- Packers carry restocks in on foot (WarehouseActivity); the van just drops them at the Dock
+	if ShippingSignals.HasPackers() > 0 and next(delivered or {}) then
+		ShippingSignals.Unload:Fire(delivered)
+		onDone()
+		return
+	end
 	local data = ClientState.data
 	local plot = myPlot()
 	local items = plot and plot:FindFirstChild("Items", true)
@@ -257,6 +263,7 @@ local function placeholderVan()
 	end
 	local sign = piece("Sign", Vector3.new(0.1, 3, 7), Vector3.new(3.06, 3.8, 1.5), Color3.fromRGB(248, 250, 252))
 	sign.Transparency = 1
+	body.PivotOffset = body.CFrame:Inverse() -- pivot at the base centre (WorldPivot is ignored with a PrimaryPart)
 	model.PrimaryPart = body
 	model.WorldPivot = CFrame.new(0, 0, 0)
 	return model

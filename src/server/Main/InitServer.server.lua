@@ -14,7 +14,7 @@ for _, name in ipairs({ "BuyProduct", "SetAdSpend", "RestockRequest", "RequestRe
 	"InboxUpdated", "InboxRespond",
 	"AcceptOrder", "DeclineOrder", "AssignShelf", "UpgradeShelf",
 	"InstantDelivery", "UnlockDecor", "SetSignStyle", "UnlockLoan", "TakeLoan", "RepayLoan",
-	"RelaunchProduct", "RebuildLayout", "ChoosePerk", "TutorialCommand", "SetVolume" }) do
+	"RelaunchProduct", "RebuildLayout", "ChoosePerk", "TutorialCommand", "SetVolume", "SetShake", "SetItemColor" }) do
 	if not Remotes:FindFirstChild(name) then
 		local r = Instance.new("RemoteEvent")
 		r.Name = name
@@ -144,6 +144,11 @@ Remotes.PlaceItem.OnServerEvent:Connect(function(player, itemId, cellKey, rotati
 	reply(player, "PlaceItem", BuildService.PlaceItem(player, itemId, cellKey, rotation))
 end)
 
+Remotes.SetItemColor.OnServerEvent:Connect(function(player, uid, colorIndex)
+	if type(uid) ~= "number" or type(colorIndex) ~= "number" then return end
+	reply(player, "SetItemColor", BuildService.SetItemColor(player, uid, colorIndex))
+end)
+
 Remotes.MoveItem.OnServerEvent:Connect(function(player, uid, cellKey, rotation)
 	if type(uid) ~= "number" then return end
 	reply(player, "MoveItem", BuildService.MoveItem(player, uid, cellKey, rotation))
@@ -255,6 +260,14 @@ Remotes.SetVolume.OnServerEvent:Connect(function(player, master, sfx)
 	if master ~= master or sfx ~= sfx then return end -- NaN
 	data.settings.master = math.clamp(math.round(master * 20) / 20, 0, 1)
 	data.settings.sfx = math.clamp(math.round(sfx * 20) / 20, 0, 1)
+	DataService.Sync(player)
+end)
+
+-- Settings: camera shake on huge payouts on / off
+Remotes.SetShake.OnServerEvent:Connect(function(player, on)
+	local data = DataService.Get(player)
+	if not data or type(on) ~= "boolean" then return end
+	data.settings.shake = on
 	DataService.Sync(player)
 end)
 

@@ -4,8 +4,8 @@
 --                                        RingLight, Conveyor, ServerRack + all decor ids (Stations, Decor)
 --   ReplicatedStorage/Vehicles           DeliveryVan, DeliveryVanVIP           (Vehicles)
 --   ReplicatedStorage/ProductModels      one model per SKU id                  (Products)
--- A model that's already in the folder is left alone, so models you make or import in Studio win.
--- Generated models carry the attribute GeneratedArt = true.
+-- Generated models carry GeneratedArt = true and are rebuilt every boot (so fixes reach baked
+-- copies); a model without that attribute (made or imported in Studio) is left alone and wins.
 --
 -- InitServer calls ArtLibrary.Install() at boot. To keep them in the place (to look at or tweak in
 -- Studio), run this in the Studio command bar while NOT playing:
@@ -39,9 +39,9 @@ local SETS = {
 	{ ReplicatedStorage, "ProductModels", Products, Products.Names },
 }
 
--- options.replace: rebuild models that were generated earlier (GeneratedArt attribute)
+-- options.replace (default true): rebuild models generated earlier (GeneratedArt attribute)
 function ArtLibrary.Install(options)
-	local replace = options and options.replace == true
+	local replace = not (options and options.replace == false)
 	local added, kept = 0, 0
 	for _, set in ipairs(SETS) do
 		local service, folderName, module, ids, nameOf = set[1], set[2], set[3], set[4], set[5]

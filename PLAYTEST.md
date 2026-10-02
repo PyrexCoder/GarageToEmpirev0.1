@@ -249,6 +249,22 @@ Output on Play: `[ArtLibrary] Installed N models (M already there, kept)` with n
 | W7 | Stock a few products | Each shows as its own shape on the boards (folded tees, candle jars, sneakers…), flush on the board | Floating or sunk into the board |
 | W8 | Place every decor item | Snake plant, palm, easel print, sofa, rug, neon "#", floor light strip, gold planter with tree; nothing overlaps neighbouring cells badly | — |
 
+## X. Art playtest fixes
+| ID | Do | Pass | Fail |
+|---|---|---|---|
+| X1 | Wait for a van | Wheels on the apron, whole van visible; brand on both sides | Sunk into the ground |
+| X2 | Place a Desk, a Ring Light, a Server Rack (HQ) and every decor item | Desk at desk height with chair; Ring Light upright on its tripod; Server Rack fills exactly its 1×2 tiles; plants upright in their pots | Anything sunk, on its side or half a tile off |
+| X3 | Build → click a Shelf → Move → place it elsewhere | Moves; you stay where you are unless it lands on you (then you step out beside it) | Can't select it, or you're sent to the Dock |
+| X4 | Garage from outside, walk around the corners and front | No flickering between the black posts / header and the white walls; windows clean | Stripes flicker |
+| X5 | HQ planters | Green tree crowns on light-oak planters | Trees look like wood |
+| X6 | Hire a Packer at a Desk | You stay at the Desk; no one sits there; a figure in a blue apron with "Name · Packer" walks the floor | You're teleported to the Dock |
+| X7 | Accept orders with a Packer and a Packing Table | The Packer walks to the Shelf, picks up a box, packs it at the Table (~1s, box turns kraft), carries it to the Dock and drops it on the pile; walks around Shelves, not through | Walks through items, stands still |
+| X8 | Restock, wait for the van (with a Packer) | Crates are left at the Dock and the Packer carries them to the Shelf | Crates fly in as well |
+| X9 | Warehouse: Shelf → 3 Conveyors in a line → Packing Table | Conveyors line up along the chain, their rail lights turn blue; accepting an order sends a box along the rollers to the Table (a Packer then takes it to the Dock) | Conveyors face the wrong way, lights stay dark |
+| X10 | Add a Conveyor that turns a corner, and one that doesn't reach a Table | The corner piece becomes a ball table; the unconnected chain's lights stay dark | — |
+| X11 | Build → click a Couch (and a Rug) | Popup has 8 colour swatches; picking one recolours the cushions/rug; kept after Stop → Play | No swatches |
+| X12 | Play a few minutes | The camera only shakes on a payout at least 10× your usual van (with a "Huge payout!" toast); Settings → Camera shake Off stops it | Random shakes |
+
 ## S. Save system (ProfileStore, Phase 5)
 Needs **Enable Studio Access to API Services** on (a published place). Do S1 **before** pulling the update.
 | ID | Do | Pass | Fail |

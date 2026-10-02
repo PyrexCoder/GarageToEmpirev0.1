@@ -282,6 +282,8 @@ Packing stays automatic; AutoRestock gamepass and Buyer staff stay the automated
 - [ ] Checkpoint 4 screenshots
 - [x] Group 5 — Decor items
 - [ ] Checkpoint 5 screenshots
+- [x] Playtest fixes: pivots (van in the ground, desk, ring light, server rack, decor), Garage wall flicker, HQ tree material, hire/restock no longer teleports you, couch + rug colours, conveyors follow their chain and light up when linked with boxes riding them, Packers walk and work, shake rarer + toggle
+- [ ] Verify the playtest fixes (PLAYTEST.md section X)
 - [ ] Later: World (plots, road, board, lighting), HUD polish, meshes from the ART.md wishlist
 
 ## Phase 7 — Feel (built — test with PLAYTEST.md section V)

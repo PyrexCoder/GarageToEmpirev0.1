@@ -41,7 +41,7 @@ end
 local placeFreeShelf -- defined below (used by starterLayout)
 
 local function toStorage(entry)
-	return { uid = entry.uid, itemId = entry.itemId, paid = entry.paid, level = entry.level, assignedSku = entry.assignedSku }
+	return { uid = entry.uid, itemId = entry.itemId, paid = entry.paid, level = entry.level, assignedSku = entry.assignedSku, color = entry.color }
 end
 
 -- Best free spot for the Ops Computer: the middle of the back wall, or as far back as the
@@ -186,7 +186,7 @@ function BuildService.SaveLayout(data)
 	local items = {}
 	for _, entry in ipairs(data.placed) do
 		if entry.itemId ~= "OpsComputer" then
-			table.insert(items, { itemId = entry.itemId, cell = entry.cell, rotation = entry.rotation, level = entry.level })
+			table.insert(items, { itemId = entry.itemId, cell = entry.cell, rotation = entry.rotation, level = entry.level, color = entry.color })
 		end
 	end
 	data.savedLayouts[tostring(data.facilityTier)] = { tiles = table.clone(data.tiles), items = items }
@@ -249,6 +249,7 @@ function BuildService.RebuildLayout(player)
 					entry = { uid = newUid(data), itemId = item.itemId, paid = cost }
 				end
 				entry.cell, entry.rotation = item.cell, item.rotation
+				entry.color = item.color or entry.color
 				if item.itemId == "Shelf" then
 					entry.level = entry.level or 1
 					entry.assignedSku = entry.assignedSku or ""
@@ -362,6 +363,21 @@ function BuildService.PlaceItem(player, itemId, cellKey, rotation)
 	entry.rotation = rotation
 	table.insert(data.placed, entry)
 	changed(player, data)
+	return true
+end
+
+-- Colourable decor (Couch, Rug): pick one of Constants.FABRIC_COLORS. Free, cosmetic.
+function BuildService.SetItemColor(player, uid, colorIndex)
+	local data = DataService.Get(player)
+	if not data then return false, "no_data" end
+	local entry = findPlaced(data, uid)
+	if not entry then return false, "invalid_item" end
+	local def = BuildRules.Item(entry.itemId)
+	if not def or not def.colorable then return false, "not_colorable" end
+	if type(colorIndex) ~= "number" or not Constants.FABRIC_COLORS[colorIndex] then return false, "invalid_paint" end
+	entry.color = colorIndex
+	FacilityService.RenderLayout(player)
+	DataService.Sync(player)
 	return true
 end
 

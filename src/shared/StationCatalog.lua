@@ -31,7 +31,7 @@ return {
 		height = 6, color = Color3.fromRGB(250, 250, 250),
 	},
 	Conveyor = {
-		name = "Conveyor", description = "Links Shelves to Packing Tables along a chain",
+		name = "Conveyor", description = "Chain from a Shelf to a Packing Table: the chain lights up blue, boxes ride it, and the Shelf counts as linked (+5% sales)",
 		footprint = { 1, 1 }, tierUnlock = 3, baseCost = 250, costGrowth = 1,
 		height = 1.5, color = Color3.fromRGB(30, 41, 59),
 	},

@@ -167,7 +167,7 @@ function Instance.new(class, parent)
 	if PART_CLASSES[class] then
 		o.Size = V(4, 1, 2); o.CFrame = CFrame.new(); o.Color = Color3.fromRGB(163, 162, 165)
 		o.Transparency = 0; o.Material = Enum.Material.Plastic; o.Shape = Enum.PartType.Block
-		o.CanCollide = true; o.CanQuery = true
+		o.CanCollide = true; o.CanQuery = true; o.PivotOffset = CFrame.new()
 	end
 	if parent then o.Parent = parent end
 	return o
@@ -199,8 +199,13 @@ function ExportModel(model)
 			table.insert(extras, string.format('{"name":"%s","pos":[%s,%s,%s]}', d.Name, num(p.X), num(p.Y), num(p.Z)))
 		end
 	end
-	return string.format('{"model":"%s","primary":"%s","parts":[%s],"attachments":[%s]}',
-		model.Name, model.PrimaryPart and model.PrimaryPart.Name or "", table.concat(parts, ","), table.concat(extras, ","))
+	-- Roblox's real pivot: PrimaryPart.CFrame * PivotOffset when there's a PrimaryPart (WorldPivot is ignored)
+	local primary = model.PrimaryPart
+	local pivot = if primary then primary.CFrame * primary.PivotOffset else (model.WorldPivot or CFrame.new())
+	local look = pivot.LookVector
+	return string.format('{"model":"%s","primary":"%s","pivot":[%s,%s,%s],"pivotLook":[%s,%s,%s],"parts":[%s],"attachments":[%s]}',
+		model.Name, primary and primary.Name or "", num(pivot.p.X), num(pivot.p.Y), num(pivot.p.Z), num(look.X), num(look.Y), num(look.Z),
+		table.concat(parts, ","), table.concat(extras, ","))
 end
 
 -- require(script.Parent.X) / require(ReplicatedStorage.Shared.X): modules registered by run.py

@@ -57,6 +57,7 @@ local ERROR_TEXT = {
 	shelf_not_empty = "Sell that Shelf's stock first",
 	invalid_sku = "Unknown product",
 	tutorial_off = "The tutorial isn't running",
+	not_colorable = "That item can't be recoloured",
 }
 
 local gui = Instance.new("ScreenGui")

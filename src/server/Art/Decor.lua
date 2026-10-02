@@ -82,7 +82,13 @@ function Decor.Poster()
 	return Kit.finish(m, frame)
 end
 
--- Two-seat sofa (8 × 4): oak plinth on black legs, off-white cushions, two pillows
+-- Parts players can recolour (Build popup swatches → Constants.FABRIC_COLORS)
+local function fabric(part)
+	part:SetAttribute("Paint", "fabric")
+	return part
+end
+
+-- Two-seat sofa (8 × 4): oak plinth on black legs, off-white cushions (recolourable), two pillows
 function Decor.Couch()
 	local m = Kit.model("Couch")
 	local W, D = 7.4, 3.4
@@ -91,13 +97,13 @@ function Decor.Couch()
 		for _, sz in ipairs({ -1, 1 }) do
 			Kit.box(m, "Leg", Vector3.new(0.2, 0.7, 0.2), CFrame.new(sx * (W / 2 - 0.4), 0.35, sz * (D / 2 - 0.4)), Kit.BLACK)
 		end
-		Kit.box(m, "Arm", Vector3.new(0.7, 1.3, D), CFrame.new(sx * (W / 2 - 0.35), 1.65, 0), Kit.OFFWHITE, Kit.Fabric)
+		fabric(Kit.box(m, "Arm", Vector3.new(0.7, 1.3, D), CFrame.new(sx * (W / 2 - 0.35), 1.65, 0), Kit.OFFWHITE, Kit.Fabric))
 	end
-	Kit.box(m, "Back", Vector3.new(W - 1.4, 1.7, 0.75), CFrame.new(0, 1.85, D / 2 - 0.4), Kit.OFFWHITE, Kit.Fabric)
+	fabric(Kit.box(m, "Back", Vector3.new(W - 1.4, 1.7, 0.75), CFrame.new(0, 1.85, D / 2 - 0.4), Kit.OFFWHITE, Kit.Fabric))
 	for _, sx in ipairs({ -1, 1 }) do
-		Kit.box(m, "SeatCushion", Vector3.new((W - 1.5) / 2, 0.55, D - 0.85), CFrame.new(sx * (W - 1.4) / 4, 1.3, -0.35), Kit.OFFWHITE, Kit.Fabric)
-		Kit.box(m, "BackCushion", Vector3.new((W - 1.5) / 2, 1.2, 0.5), CFrame.new(sx * (W - 1.4) / 4, 2.15, D / 2 - 1.0) * CFrame.Angles(math.rad(-10), 0, 0),
-			Kit.OFFWHITE, Kit.Fabric, { collide = false, query = false })
+		fabric(Kit.box(m, "SeatCushion", Vector3.new((W - 1.5) / 2, 0.55, D - 0.85), CFrame.new(sx * (W - 1.4) / 4, 1.3, -0.35), Kit.OFFWHITE, Kit.Fabric))
+		fabric(Kit.box(m, "BackCushion", Vector3.new((W - 1.5) / 2, 1.2, 0.5), CFrame.new(sx * (W - 1.4) / 4, 2.15, D / 2 - 1.0) * CFrame.Angles(math.rad(-10), 0, 0),
+			Kit.OFFWHITE, Kit.Fabric, { collide = false, query = false }))
 	end
 	deco(m, "Pillow", Vector3.new(1.1, 1, 0.35), CFrame.new(-2.3, 2.05, 0.35) * CFrame.Angles(math.rad(-15), math.rad(15), 0), Kit.ACCENT, Kit.Fabric)
 	deco(m, "Pillow", Vector3.new(1.1, 1, 0.35), CFrame.new(2.3, 2.05, 0.35) * CFrame.Angles(math.rad(-15), math.rad(-15), 0), Kit.BLACK, Kit.Fabric)
@@ -108,7 +114,7 @@ end
 function Decor.Rug()
 	local m = Kit.model("Rug")
 	local W, D = 7.6, 11.6
-	local rug = Kit.box(m, "Rug", Vector3.new(W, 0.12, D), CFrame.new(0, 0.06, 0), Kit.OFFWHITE, Kit.Fabric)
+	local rug = fabric(Kit.box(m, "Rug", Vector3.new(W, 0.12, D), CFrame.new(0, 0.06, 0), Kit.OFFWHITE, Kit.Fabric))
 	for _, sx in ipairs({ -1, 1 }) do
 		deco(m, "Border", Vector3.new(0.25, 0.02, D - 0.8), CFrame.new(sx * (W / 2 - 0.5), 0.13, 0), Kit.BLACK, Kit.Fabric)
 		deco(m, "Border", Vector3.new(W - 0.75, 0.02, 0.25), CFrame.new(0, 0.13, sx * (D / 2 - 0.5)), Kit.BLACK, Kit.Fabric)

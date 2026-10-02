@@ -21,6 +21,7 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local DataService = require(script.Parent.DataService)
 local Facilities = require(script.Parent.Parent.Art.Facilities)
+local ArtKit = require(script.Parent.Parent.Art.ArtKit)
 
 local PLACEHOLDER_PLOT_COUNT = 6
 local PLACEHOLDER_PLOT_SIZE = Vector3.new(100, 1, 100)
@@ -183,6 +184,7 @@ local function shelfModel(entry, def)
 		local board = part(model, "Board" .. i, Vector3.new(width, 0.25, depth - 0.6), CFrame.new(0, y, 0), color:Lerp(Color3.new(1, 1, 1), 0.35))
 		if i == 1 then base = board end
 	end
+	base.PivotOffset = base.CFrame:Inverse() -- pivot at the base centre (WorldPivot is ignored with a PrimaryPart)
 	model.PrimaryPart = base
 	model.WorldPivot = CFrame.new(0, 0, 0)
 	return model
@@ -208,6 +210,7 @@ local function opsComputerModel(def, ownerUserId)
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("OwnerUserId", ownerUserId)
 	prompt.Parent = screen
+	desk.PivotOffset = desk.CFrame:Inverse() -- pivot at the base centre (WorldPivot is ignored with a PrimaryPart)
 	model.PrimaryPart = desk
 	model.WorldPivot = CFrame.new(0, 0, 0)
 	return model
@@ -223,6 +226,7 @@ local function deskModel(def)
 	part(model, "Monitor", Vector3.new(2.4, 1.6, 0.2), CFrame.new(0, 3.9, 1.9), Color3.fromRGB(30, 41, 59))
 	part(model, "Seat", Vector3.new(2, 0.4, 2), CFrame.new(0, 1.8, -1.6), Color3.fromRGB(51, 65, 85))
 	part(model, "Backrest", Vector3.new(2, 2, 0.3), CFrame.new(0, 3, -2.6), Color3.fromRGB(51, 65, 85))
+	top.PivotOffset = top.CFrame:Inverse() -- pivot at the base centre (WorldPivot is ignored with a PrimaryPart)
 	model.PrimaryPart = top
 	model.WorldPivot = CFrame.new(0, 0, 0)
 	return model
@@ -284,7 +288,8 @@ local function addPrompt(model, entry, data, ownerUserId)
 		end
 		action = if hire then "Manage " .. hire.name else "Post Job"
 		object = "Desk"
-		if hire then addStaff(model, hire) end
+		-- Packers don't sit: they walk the floor packing and unloading (client WarehouseActivity)
+		if hire and hire.role ~= "Packer" then addStaff(model, hire) end
 	else
 		return
 	end
@@ -325,6 +330,7 @@ local function itemModel(entry, def, ownerUserId)
 	local model = Instance.new("Model")
 	local block = part(model, "Body", Vector3.new(w * Grid.CELL - 0.4, def.height, d * Grid.CELL - 0.4), CFrame.new(0, def.height / 2, 0), def.color)
 	if def.neon then block.Material = Enum.Material.Neon end
+	block.PivotOffset = block.CFrame:Inverse() -- pivot at the base centre (WorldPivot is ignored with a PrimaryPart)
 	model.PrimaryPart = block
 	model.WorldPivot = CFrame.new(0, 0, 0)
 
@@ -345,6 +351,29 @@ local function itemModel(entry, def, ownerUserId)
 	return model
 end
 
+local lastLayout = {} -- [userId] = { [uid] = "cell/rotation" } from the last redraw
+
+-- Moves any character standing inside `box` ({ cframe, size }) just outside its nearest side
+local function nudgeOut(box)
+	local cf, size = box[1], box[2]
+	for _, other in ipairs(Players:GetPlayers()) do
+		local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			local p = cf:PointToObjectSpace(root.Position)
+			local half = size / 2
+			if math.abs(p.X) < half.X + 0.5 and math.abs(p.Z) < half.Z + 0.5 and p.Y < half.Y + 1 and p.Y > -half.Y - 3 then
+				-- Shortest way out along X or Z (the item's own axes), plus room for the body
+				local outX, outZ = half.X + 2 - math.abs(p.X), half.Z + 2 - math.abs(p.Z)
+				local offset = if outX < outZ
+					then Vector3.new(if p.X >= 0 then outX else -outX, 0, 0)
+					else Vector3.new(0, 0, if p.Z >= 0 then outZ else -outZ)
+				local target = root.Position + cf:VectorToWorldSpace(offset)
+				other.Character:PivotTo(CFrame.new(target) * (other.Character:GetPivot() - other.Character:GetPivot().Position))
+			end
+		end
+	end
+end
+
 -- Redraws every placed station/decor item for the player
 function FacilityService.RenderLayout(player)
 	local data = DataService.Get(player)
@@ -357,18 +386,46 @@ function FacilityService.RenderLayout(player)
 	local folder = Instance.new("Folder")
 	folder.Name = "Items"
 	local boxes = {} -- { cframe, size } per item
-	for _, entry in ipairs(data.placed) do
+	local layout = Economy.Layout(data)
+	local stationModels = ServerStorage:FindFirstChild("StationModels")
+	for index, entry in ipairs(data.placed) do
 		local def = BuildRules.Item(entry.itemId)
 		local x, z = Grid.Parse(entry.cell)
 		if def and x then
-			local m = itemModel(entry, def, player.UserId)
+			-- Conveyors follow their chain: straight along their neighbours, a junction where the
+			-- chain turns or branches; status lights glow when the chain reaches a Packing Table
+			local rotation, conveyor, m = entry.rotation, nil, nil
+			if entry.itemId == "Conveyor" then
+				conveyor = layout.conveyors[entry.cell]
+				local alongX = conveyor ~= nil and (conveyor.e or conveyor.w)
+				local alongZ = conveyor ~= nil and (conveyor.n or conveyor.s)
+				local junction = alongX and alongZ and stationModels and stationModels:FindFirstChild("Conveyor_Junction")
+				if junction then m = junction:Clone() end
+				rotation = if alongX and not alongZ then 1 elseif alongZ then 0 else entry.rotation
+			end
+			m = m or itemModel(entry, def, player.UserId)
+			if conveyor then
+				for _, d in ipairs(m:GetDescendants()) do
+					if d:IsA("BasePart") and d:GetAttribute("Paint") == "status" then
+						d.Color = if conveyor.linked then ArtKit.ACCENT else ArtKit.CHARCOAL
+					end
+				end
+				m:SetAttribute("Linked", conveyor.linked)
+			end
 			m.Name = entry.itemId
+			-- Colourable decor: parts tagged Paint = "fabric" take the chosen fabric colour
+			local fabric = entry.color and Constants.FABRIC_COLORS[entry.color]
+			if fabric then
+				for _, d in ipairs(m:GetDescendants()) do
+					if d:IsA("BasePart") and d:GetAttribute("Paint") == "fabric" then d.Color = fabric.color end
+				end
+			end
 			m:SetAttribute("ItemUid", entry.uid)
 			m:SetAttribute("ItemId", entry.itemId)
-			m:PivotTo(Grid.FootprintCFrame(buildArea, data.facilityTier, def.footprint, x, z, entry.rotation))
+			m:PivotTo(Grid.FootprintCFrame(buildArea, data.facilityTier, def.footprint, x, z, rotation))
 			addPrompt(m, entry, data, player.UserId)
 			m.Parent = folder
-			table.insert(boxes, { m:GetBoundingBox() })
+			boxes[index] = { m:GetBoundingBox() }
 		end
 	end
 	-- One solid, invisible box per item: open racks (Shelf) and desks have gaps a character
@@ -376,7 +433,7 @@ function FacilityService.RenderLayout(player)
 	-- stock and Build's click raycast (CanQuery off) only see the real parts.
 	local colliders = Instance.new("Folder")
 	colliders.Name = "Colliders"
-	for _, box in ipairs(boxes) do
+	for _, box in pairs(boxes) do
 		local c = Instance.new("Part")
 		c.Name = "Collider"
 		c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch = true, true, false, false
@@ -387,24 +444,17 @@ function FacilityService.RenderLayout(player)
 	colliders.Parent = folder
 	folder.Parent = model
 
-	-- Anyone standing where an item now is (e.g. a Shelf placed on top of them) goes out
-	-- to the front of the plot
-	local plot = playerPlot[player.UserId]
-	if not plot then return end
-	for _, other in ipairs(Players:GetPlayers()) do
-		local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
-		if root then
-			for _, box in ipairs(boxes) do
-				local p = box[1]:PointToObjectSpace(root.Position)
-				local half = box[2] / 2 + Vector3.new(1, 2.5, 1) -- body around the root
-				if math.abs(p.X) < half.X and math.abs(p.Y) < half.Y and math.abs(p.Z) < half.Z then
-					local spot = plotTop(plot) * CFrame.new(0, 4, -plot.Size.Z / 2 + 6)
-					other.Character:PivotTo(CFrame.lookAt(spot.Position, plotTop(plot).Position * Vector3.new(1, 0, 1) + Vector3.new(0, spot.Y, 0)))
-					break
-				end
-			end
+	-- Someone standing where an item was just placed or moved to (not every redraw: hiring
+	-- or restocking redraws too) is nudged out of it by the shortest way, not teleported away
+	local before = lastLayout[player.UserId] or {}
+	local now = {}
+	for i, entry in ipairs(data.placed) do
+		now[entry.uid] = entry.cell .. "/" .. tostring(entry.rotation)
+		if before[entry.uid] ~= now[entry.uid] and boxes[i] then
+			nudgeOut(boxes[i])
 		end
 	end
+	lastLayout[player.UserId] = now
 end
 
 -- Paint + brand sign ---------------------------------------------------------
@@ -510,6 +560,7 @@ function FacilityService.Assign(player)
 end
 
 function FacilityService.Release(player)
+	lastLayout[player.UserId] = nil
 	local plot = playerPlot[player.UserId]
 	if plot then
 		plots[plot] = false

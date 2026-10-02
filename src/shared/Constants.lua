@@ -169,6 +169,17 @@ return {
 		{ id = "followers", name = "Loyal Fans", text = "+10% followers kept on Sell the Brand" },
 	},
 	PERK_EFFECT = { creator = 0.1, van = 3, stars = 5, restock = 0.1, followers = 0.1 },
+	-- Fabric colours for colourable decor (Couch, Rug); index 1 is the default
+	FABRIC_COLORS = {
+		{ name = "Oat", color = Color3.fromRGB(232, 228, 218) },
+		{ name = "Charcoal", color = Color3.fromRGB(70, 72, 76) },
+		{ name = "Sage", color = Color3.fromRGB(156, 175, 136) },
+		{ name = "Terracotta", color = Color3.fromRGB(196, 120, 90) },
+		{ name = "Navy", color = Color3.fromRGB(44, 62, 98) },
+		{ name = "Blush", color = Color3.fromRGB(226, 180, 170) },
+		{ name = "Mustard", color = Color3.fromRGB(214, 170, 70) },
+		{ name = "Blue", color = Color3.fromRGB(37, 99, 235) },
+	},
 	PAINT_COLORS = {
 		{ name = "White", color = Color3.fromRGB(241, 245, 249) },
 		{ name = "Slate", color = Color3.fromRGB(100, 116, 139) },
